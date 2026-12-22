@@ -1,0 +1,89 @@
+# Builds Unburned.exe in public, on the project's own Forgejo, from the tagged source.
+# Anyone can read this file and the build log, and compare the SHA-256 with the file they downloaded.
+name: Build (Windows · command line · Docker)
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  exe:
+    runs-on: wine   # Debian + Wine + Windows Python 3.12 (image tobix/pywine)
+    steps:
+      - name: Get the source of this commit
+        run: |
+          apt-get update -qq && apt-get install -y -qq git ca-certificates curl jq >/dev/null
+          git -c http.extraHeader="Authorization: token ${{ github.token }}" clone -q "${{ github.server_url }}/${{ github.repository }}.git" src
+          cd src && git checkout -q "${{ github.sha }}" && git log -1 --format="Building %H (%s)"
+
+      - name: Build Unburned.exe
+        run: |
+          cd src
+          wine python -m pip install -q --disable-pip-version-check "pyinstaller==6.22.3" "libtorrent==2.1.3.0" "certifi==2026.11.20"
+          wine python -m PyInstaller --noconfirm --clean --onefile --console --name Unburned \
+            --icon assets/unburned.ico --add-data "ui.html;." --collect-all libtorrent unburned.py
+          cd dist && sha256sum Unburned.exe | tee Unburned.exe.sha256
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          cd src/dist
+          API="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
+          AUTH="Authorization: token ${{ github.token }}"
+          TAG="${{ github.ref_name }}"
+          SUMA=$(cut -d' ' -f1 Unburned.exe.sha256)
+          NOTAS="Built by this repository's public workflow from commit ${{ github.sha }}.\n\nSHA-256 of Unburned.exe:\n\`$SUMA\`\n\nCheck it on Windows: \`certutil -hashfile Unburned.exe SHA256\`"
+          ID=$(curl -s -H "$AUTH" "$API/releases/tags/$TAG" | jq -r '.id // empty')
+          [ -n "$ID" ] || ID=$(curl -s -H "$AUTH" -H "Content-Type: application/json" -X POST "$API/releases" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"The Unburned $TAG\",\"body\":\"$NOTAS\"}" | jq -r .id)
+          for f in Unburned.exe Unburned.exe.sha256; do
+            curl -sf -H "$AUTH" -F "attachment=@$f" "$API/releases/$ID/assets?name=$f" | jq -r '"uploaded " + .name'
+          done
+
+  cli:
+    # Linux · macOS · anywhere with Python 3.9+: the source package that runs with ./unburned.sh
+    needs: exe
+    runs-on: docker
+    steps:
+      - name: Package the command-line version
+        run: |
+          apt-get update -qq && apt-get install -y -qq zip jq >/dev/null
+          git -c http.extraHeader="Authorization: token ${{ github.token }}" clone -q "${{ github.server_url }}/${{ github.repository }}.git" src
+          cd src && git checkout -q "${{ github.sha }}"
+          V="${{ github.ref_name }}"; N="unburned-$V"
+          mkdir -p "../$N" && cp unburned.py unburned_nucleo.py motor_piezas.py ui.html unburned.sh Unburned.bat README.md README.es.md LICENSE "../$N/"
+          cd .. && tar czf "$N.tar.gz" "$N" && zip -qr "$N.zip" "$N"
+          sha256sum "$N.tar.gz" "$N.zip" | tee "$N.sha256"
+
+      - name: Add it to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          API="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
+          AUTH="Authorization: token ${{ github.token }}"
+          ID=$(curl -s -H "$AUTH" "$API/releases/tags/${{ github.ref_name }}" | jq -r .id)
+          for f in unburned-*.tar.gz unburned-*.zip unburned-*.sha256; do
+            curl -sf -H "$AUTH" -F "attachment=@$f" "$API/releases/$ID/assets?name=$f" | jq -r '"uploaded " + .name'
+          done
+
+  docker:
+    # Docker image, published in this Forgejo's registry:
+    #   docker pull git.theunburned.org/theunburned/unburned:latest
+    needs: exe
+    runs-on: kaniko   # builds the image without a Docker daemon
+    steps:
+      - name: Build and publish the image
+        shell: sh
+        run: |
+          set -e
+          mkdir -p /workspace && cd /workspace
+          wget -q --header "Authorization: token ${{ github.token }}" -O src.tgz "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/archive/${{ github.sha }}.tar.gz"
+          tar xzf src.tgz && cd unburned
+          REG=127.0.0.1:3300; IMG=$REG/theunburned/unburned
+          AUTH=$(printf "%s:%s" unburned-bot "${{ secrets.REGISTRY_TOKEN }}" | base64 | tr -d "\n")
+          echo "{\"auths\":{\"$REG\":{\"auth\":\"$AUTH\"}}}" > /kaniko/.docker/config.json
+          DEST="--destination $IMG:${{ github.sha }}"
+          case "${{ github.ref }}" in refs/tags/*) DEST="$DEST --destination $IMG:${{ github.ref_name }} --destination $IMG:latest";; esac
+          /kaniko/executor --context dir://$PWD --dockerfile Dockerfile $DEST --insecure --skip-tls-verify \
+            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} --digest-file /workspace/digest
+          echo "Image digest: $(cat /workspace/digest)"

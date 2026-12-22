@@ -1,0 +1,12 @@
+data
+mis_datos
+downloads
+datos
+descargas
+qbittorrent
+catalogo
+*.db
+*.jsonl
+torrents.json
+.env
+__pycache__

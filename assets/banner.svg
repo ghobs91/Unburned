@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-label="The Unburned — Keep what you read. Share what you keep.">
+  <defs>
+    <radialGradient id="brasa" cx="50%" cy="110%" r="75%">
+      <stop offset="0" stop-color="#ea580c" stop-opacity=".45"/>
+      <stop offset=".45" stop-color="#f59e0b" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#14110d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="madera" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a16207"/><stop offset="1" stop-color="#854d0e"/></linearGradient>
+  </defs>
+  <rect width="1280" height="400" rx="22" fill="#14110d"/>
+  <rect width="1280" height="400" rx="22" fill="url(#brasa)"/>
+  <g fill="#fbbf24" opacity=".7">
+    <circle cx="180" cy="300" r="2"/><circle cx="260" cy="220" r="1.5"/><circle cx="1010" cy="250" r="2"/><circle cx="1100" cy="170" r="1.5"/>
+    <circle cx="640" cy="350" r="1.6"/><circle cx="880" cy="330" r="2"/><circle cx="400" cy="345" r="1.4"/>
+  </g>
+  <!-- el estante -->
+  <g transform="translate(140 92) scale(3.4)">
+    <rect x="42" y="41" width="17" height="8" rx="1.5" fill="#10b981"/>
+    <g transform="rotate(-20 19 49)"><rect x="12" y="23" width="10" height="26" rx="1.5" fill="#3b82f6"/></g>
+    <rect x="26" y="9" width="13" height="40" rx="1.8" fill="#f59e0b"/>
+    <rect x="28.5" y="14" width="8" height="2" fill="#78350f" opacity=".55"/>
+    <rect x="28.5" y="41" width="8" height="2" fill="#78350f" opacity=".55"/>
+    <rect x="4" y="49" width="56" height="6" rx="2" fill="url(#madera)"/>
+  </g>
+  <text x="400" y="178" fill="#f3ece2" font-family="Iowan Old Style, Palatino Linotype, Palatino, Georgia, serif" font-size="78" font-weight="700">The Unburned</text>
+  <text x="403" y="232" fill="#b9ad9c" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="29">Keep what you read. <tspan fill="#fbbf24">Share what you keep.</tspan></text>
+  <g font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="19" fill="#8a7f70">
+    <text x="403" y="298"><tspan fill="#f3ece2" font-weight="700" font-size="24">157M</tspan> books and papers</text>
+    <text x="640" y="298"><tspan fill="#f3ece2" font-weight="700" font-size="24">25,497</tspan> torrents</text>
+    <text x="840" y="298"><tspan fill="#f3ece2" font-weight="700" font-size="24">1.56 PB</tspan> within reach</text>
+    <text x="1060" y="298"><tspan fill="#f3ece2" font-weight="700" font-size="24">0</tspan> accounts</text>
+  </g>
+</svg>

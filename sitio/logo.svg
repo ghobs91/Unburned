@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="The Unburned">
+  <title>The Unburned</title>
+  <!-- un libro caído, uno inclinado y el último de pie -->
+  <rect x="42" y="41" width="17" height="8" rx="1.5" fill="#10b981"/>
+  <rect x="44" y="43.5" width="13" height="1.4" fill="#065f46" opacity=".5"/>
+  <g transform="rotate(-20 19 49)"><rect x="12" y="23" width="10" height="26" rx="1.5" fill="#3b82f6"/>
+    <rect x="14" y="27" width="6" height="1.4" fill="#1e3a8a" opacity=".5"/></g>
+  <rect x="26" y="9" width="13" height="40" rx="1.8" fill="#f59e0b"/>
+  <rect x="28.5" y="14" width="8" height="2" fill="#78350f" opacity=".55"/>
+  <rect x="28.5" y="41" width="8" height="2" fill="#78350f" opacity=".55"/>
+  <rect x="4" y="49" width="56" height="6" rx="2" fill="#a16207"/>
+  <rect x="8" y="55" width="4" height="5" rx="1" fill="#854d0e"/>
+  <rect x="52" y="55" width="4" height="5" rx="1" fill="#854d0e"/>
+</svg>

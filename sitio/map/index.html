@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<!-- The Unburned · torrent map · SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map · The Unburned</title>
+<meta name="description" content="Every public library torrent, coloured by how many people seed it today, and the blocks kept alive by The Unburned users.">
+<meta name="theme-color" content="#14110d">
+<link rel="icon" href="../logo.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Map · The Unburned">
+<meta property="og:image" content="https://theunburned.org/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+html{scrollbar-gutter:stable}
+:root{--fondo:#14110d;--fondo2:#1c1813;--carta:#221d17;--linea:#3a3128;--tinta:#f3ece2;--suave:#b9ad9c;--tenue:#8a7f70;--ambar:#f59e0b;--ambar2:#fbbf24;
+  --c0:#78716c;--c1:#ef4444;--c2:#f97316;--c3:#eab308;--c4:#10b981;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--ambar2);text-decoration:none}a:hover{text-decoration:underline}
+.ancho{max-width:1180px;margin:0 auto;padding:0 20px}
+.barra{position:sticky;top:0;z-index:10;background:rgba(20,17,13,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--linea)}
+.barra .ancho{display:flex;align-items:center;gap:18px;height:58px}
+.marca{display:flex;align-items:center;gap:9px;color:var(--tinta);font:700 18px var(--serif);white-space:nowrap}.marca img{width:26px;height:26px}.marca:hover{text-decoration:none}
+.marca span{color:var(--tenue);font:400 15px var(--sans)}
+.barra nav{margin-left:auto;display:flex;gap:16px;font-size:15px}.barra nav a{color:var(--suave)}
+select,button{font:inherit;color:var(--tinta);background:var(--carta);border:1px solid var(--linea);border-radius:8px;padding:6px 10px;cursor:pointer}
+h1{font:700 clamp(30px,4.4vw,46px)/1.1 var(--serif);margin:40px 0 10px}
+.sub{color:var(--suave);max-width:760px;margin:0 0 18px}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--suave);margin:10px 0}
+.leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.leyenda .g i{background:transparent;box-shadow:inset 0 0 0 2px #fff}
+.controles{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 14px;font-size:14px;color:var(--suave)}
+.lienzo{position:relative;background:var(--fondo2);border:1px solid var(--linea);border-radius:12px;padding:12px}
+canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
+.globo{position:fixed;pointer-events:none;background:#0d0b08;border:1px solid var(--linea);border-radius:8px;padding:7px 10px;font-size:13px;z-index:30;max-width:340px;display:none}
+.panel{position:fixed;top:74px;right:18px;width:min(440px,calc(100vw - 36px));max-height:calc(100vh - 92px);overflow:auto;z-index:20;
+  background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:18px;display:none;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow-x:hidden;overflow-wrap:anywhere}
+.panel .cerrar{position:sticky;top:0;float:right;margin:-6px -6px 0 8px;background:var(--fondo2);border-radius:99px;width:32px;height:32px;padding:0;font-size:18px;line-height:1}
+@media (max-width:760px){.panel{top:auto;bottom:0;right:0;left:0;width:auto;max-height:62vh;border-radius:16px 16px 0 0}}
+.panel h2{font:700 17px/1.3 var(--serif);margin:0 0 4px;word-break:break-all}
+.panel .datos{color:var(--suave);font-size:14.5px;margin-bottom:12px}
+.bloques{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--t,16px),1fr));gap:3px;margin:10px 0}
+.bloques b{height:var(--t,16px);border-radius:2px;background:#2a241d;position:relative}
+.bloques b.si{background:#10b981}.bloques b.mia{background:#f59e0b;box-shadow:0 0 0 1px #fde68a inset}.bloques b.medio{background:linear-gradient(90deg,#10b981 var(--p),#2a241d var(--p))}
+.bloques b:hover{outline:2px solid var(--ambar2)}
+.lista{font-size:14px;color:var(--suave)}.lista li{margin:2px 0}
+.cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.cifra{background:var(--fondo2);border:1px solid var(--linea);border-radius:12px;padding:12px 14px}
+.cifra b{display:block;font:700 24px/1.1 var(--serif)}.cifra span{color:var(--suave);font-size:13.5px}
+@media (max-width:760px){.cifras{grid-template-columns:1fr 1fr}}
+.cargando{color:var(--tenue);padding:40px;text-align:center}
+
+/* menú común a todas las páginas */
+.barra nav.menu{display:flex;gap:18px;margin-left:auto;font-size:15px}
+.barra nav.menu a{color:var(--suave);white-space:nowrap}.barra nav.menu a:hover{color:var(--tinta);text-decoration:none}
+.barra nav.menu a.dl{color:var(--ambar2);font-weight:700}.barra nav.menu a.aqui{color:var(--tinta);box-shadow:inset 0 -2px 0 var(--ambar)}
+@media (max-width:1180px){.barra .ancho{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:6px}
+  .barra nav.menu{display:flex!important;order:3;width:100%;margin:0;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+  .barra select{margin-left:auto}}
+
+.barra .marca{white-space:nowrap;flex-shrink:0}
+@media (min-width:1021px){.barra .marca span{display:none}}
+
+/* menú de arriba: idéntico en todas las páginas (no depende del ancho del contenido de cada una) */
+.barra{background:rgba(20,17,13,.9)}
+.barra>.ancho{max-width:1180px;padding:0 22px;height:62px;gap:22px}
+.barra .marca{font:700 19px var(--serif);gap:10px;color:var(--tinta)}
+.barra .marca img{width:30px;height:30px}
+.barra nav.menu{display:flex;gap:18px;margin-left:auto;font-size:15px}
+.barra nav.menu a{color:var(--suave);white-space:nowrap}.barra nav.menu a:hover{color:var(--tinta);text-decoration:none}
+.barra nav.menu a.dl{color:var(--ambar2);font-weight:700}.barra nav.menu a.aqui{color:var(--tinta);box-shadow:inset 0 -2px 0 var(--ambar)}
+.barra select{background:var(--carta);color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;flex:none}
+.barra .marca span{display:none}
+.barra .marca,.barra nav.menu{line-height:24px}
+@media (max-width:1180px){.barra>.ancho{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:6px}
+  .barra nav.menu{display:flex!important;order:3;width:100%;margin:0;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+  .barra select{margin-left:auto}}
+</style>
+</head>
+<body>
+<header class="barra"><div class="ancho">
+  <a class="marca" href="../"><img src="../logo.svg" alt="">The Unburned <span data-t="mapa">Map</span></a>
+  <nav class="menu">
+    <a href="../search/" data-n="buscar">Search</a>
+    <a href="../#how" data-n="como">How it works</a>
+    <a href="../#shelf" data-n="estante">The shelf</a>
+    <a href="../#preservation" data-n="pres">Preservation</a>
+    <a href="../#support" data-n="donar">Donate</a>
+    <a href="../community/" data-n="comunidad">Community</a>
+    <a href="../map/" data-n="mapa">Map</a>
+    <a href="../guardians/" data-n="guardianes">Guardians</a>
+    <a href="https://git.theunburned.org/theunburned/unburned" data-n="codigo">Code</a>
+    <a href="../#download" data-n="descargar" class="dl">Download</a>
+  </nav>
+  <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+</div></header>
+<main class="ancho">
+  <h1 data-t="titulo">Every torrent, today.</h1>
+  <p class="sub" data-t="intro">Each square is one public library torrent, coloured by how many people seed it today (checked every day with the tracker). A white ring means people using The Unburned keep blocks of it. Click any square to see its blocks and who keeps them.</p>
+  <div class="cifras" id="cifras"></div>
+  <div class="leyenda">
+    <span><i style="background:var(--c0)"></i><span data-t="l0">nobody seeds it</span></span>
+    <span><i style="background:var(--c1)"></i><span data-t="l1">1 seeder</span></span>
+    <span><i style="background:var(--c2)"></i><span data-t="l2">2–3</span></span>
+    <span><i style="background:var(--c3)"></i><span data-t="l3">4–10</span></span>
+    <span><i style="background:var(--c4)"></i><span data-t="l4">more than 10</span></span>
+    <span class="g"><i></i><span data-t="lg">kept by The Unburned users</span></span>
+  </div>
+  <div class="controles"><label><input type="checkbox" id="solo"> <span data-t="solo">Only torrents with kept blocks</span></label> <span id="fecha"></span></div>
+  <div class="lienzo"><canvas id="mapa" height="10"></canvas><div class="cargando" id="cargando" data-t="cargando">Loading the map…</div></div>
+  <div class="panel" id="panel"></div>
+</main>
+<div class="globo" id="globo"></div>
+<script>
+const API = "https://catalog.theunburned.org";
+const EN = {tuyo:"yours", tuya:"yours", tu:"you", d_tuyas:"Your pieces are the amber ones.", cubre:"{p}% kept by {n} on The Unburned", tiene_p:"{n} pieces ({p}%)", pieza_i:"Piece {i} of {n}", piezas_r:"Pieces {a}–{b} of {n}", d_grupo:"Too many pieces to draw one by one: each square is {g} pieces.", d_sin_pieza:"We don't have this torrent's piece size yet, so it is drawn by blocks for now.", d_pieza:"Each square is one piece ({p}). Whoever donates space keeps a block of ~1 GB = {n} pieces in a row.", mapa:"Map", inicio:"Home", comunidad:"Community", guardianes:"Guardians", descargar:"Download", titulo:"Every torrent, today.",
+  intro:"Each square is one public library torrent, coloured by how many people seed it today (checked every day with the tracker). A white ring means people using The Unburned keep blocks of it. Click any square to see its blocks and who keeps them.",
+  l0:"nobody seeds it", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"more than 10", lg:"kept by The Unburned users", solo:"Only torrents we keep pieces of",
+  cargando:"Loading the map…", fecha:"Seeders checked {f}", c_t:"torrents", c_cero:"with nobody seeding", c_riesgo:"with 1–3 seeders", c_kept:"with pieces kept by us",
+  seeders:"{n} seeders", bloque:"Block {i} of {n}", nadie:"nobody from The Unburned keeps it yet", guardan:"kept by: {q}", anon:"anonymous",
+  d_seed:"{s} seeders today · {b} · {n} blocks of ~1 GB", d_sin_meta:"Blocks estimated by size: we are still fetching this torrent's file list, then they adjust to its real files.",
+  d_ayuda:"Help keep it: in the app, Download → Donate space hands out the blocks nobody has yet.", lista:"Who keeps what", sin:"No blocks kept yet.",
+  err:"The map isn't available right now."};
+const T = {
+ es: {tuyo:"tuyo", tuya:"tuya", tu:"tú", d_tuyas:"Tus piezas son las de color ámbar.", cubre:"{p}% lo guardan {n} de The Unburned", tiene_p:"{n} piezas ({p} %)", pieza_i:"Pieza {i} de {n}", piezas_r:"Piezas {a}–{b} de {n}", d_grupo:"Son demasiadas piezas para dibujarlas una por una: cada cuadrito son {g} piezas.", d_sin_pieza:"Aún no tenemos el tamaño de pieza de este torrent; por ahora se dibuja por bloques.", d_pieza:"Cada cuadrito es una pieza ({p}). Quien dona espacio guarda un bloque de ~1 GB = {n} piezas seguidas.", mapa:"Mapa", inicio:"Inicio", comunidad:"Comunidad", guardianes:"Guardianes", descargar:"Descargar", titulo:"Todos los torrents, hoy.",
+  intro:"Cada cuadrito es un torrent público de las bibliotecas, de color según cuánta gente lo comparte hoy (lo revisamos cada día con el tracker). Un anillo blanco quiere decir que gente de The Unburned guarda bloques de él. Da clic en cualquiera para ver sus bloques y quién los guarda.",
+  l0:"nadie lo comparte", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"más de 10", lg:"guardado por gente de The Unburned", solo:"Solo torrents de los que guardamos piezas",
+  cargando:"Cargando el mapa…", fecha:"Seeders revisados {f}", c_t:"torrents", c_cero:"sin nadie compartiendo", c_riesgo:"con 1–3 seeders", c_kept:"con piezas guardadas por nosotros",
+  seeders:"{n} seeders", bloque:"Bloque {i} de {n}", nadie:"nadie de The Unburned lo guarda todavía", guardan:"lo guardan: {q}", anon:"anonymous",
+  d_seed:"{s} seeders hoy · {b} · {n} bloques de ~1 GB", d_sin_meta:"Bloques calculados por tamaño: aún estamos bajando la lista de archivos de este torrent; al tenerla se ajustan a sus archivos reales.",
+  d_ayuda:"Ayuda a guardarlo: en el programa, Descargar → Donar espacio reparte los bloques que nadie tiene.", lista:"Quién guarda qué", sin:"Todavía nadie guarda bloques.",
+  err:"El mapa no está disponible ahora."},
+ pt: {tuyo:"seu", tuya:"sua", tu:"você", d_tuyas:"Suas peças são as cor de âmbar.", cubre:"{p}% guardado por {n} do The Unburned", tiene_p:"{n} peças ({p} %)", pieza_i:"Peça {i} de {n}", piezas_r:"Peças {a}–{b} de {n}", d_grupo:"São peças demais para desenhar uma a uma: cada quadradinho são {g} peças.", d_sin_pieza:"Ainda não temos o tamanho de peça deste torrent; por enquanto é desenhado por blocos.", d_pieza:"Cada quadradinho é uma peça ({p}). Quem doa espaço guarda um bloco de ~1 GB = {n} peças seguidas.", mapa:"Mapa", inicio:"Início", comunidad:"Comunidade", guardianes:"Guardiões", descargar:"Baixar", titulo:"Todos os torrents, hoje.",
+  intro:"Cada quadradinho é um torrent público das bibliotecas, colorido por quantas pessoas o semeiam hoje (verificado todo dia com o tracker). Um anel branco quer dizer que gente do The Unburned guarda blocos dele. Clique em qualquer um para ver seus blocos e quem os guarda.",
+  l0:"ninguém semeia", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"mais de 10", lg:"guardado por gente do The Unburned", solo:"Só torrents dos quais guardamos peças",
+  cargando:"Carregando o mapa…", fecha:"Seeders verificados {f}", c_t:"torrents", c_cero:"sem ninguém semeando", c_riesgo:"com 1–3 seeders", c_kept:"com peças guardadas por nós",
+  seeders:"{n} seeders", bloque:"Bloco {i} de {n}", nadie:"ninguém do The Unburned guarda ainda", guardan:"guardam: {q}", anon:"anonymous",
+  d_seed:"{s} seeders hoje · {b} · {n} blocos de ~1 GB", d_sin_meta:"Blocos calculados pelo tamanho: ainda estamos baixando a lista de arquivos deste torrent; depois se ajustam aos arquivos reais.",
+  d_ayuda:"Ajude a guardá-lo: no app, Baixar → Doar espaço distribui os blocos que ninguém tem.", lista:"Quem guarda o quê", sin:"Ninguém guarda blocos ainda.",
+  err:"O mapa não está disponível agora."}};
+let LANG = "en", D = null, SOLO = false, CAJAS = [], SEL = -1, MI_IDX = -1;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t = (k, v) => { let s = (T[LANG] || {})[k] ?? EN[k] ?? k; for (const [a, b] of Object.entries(v || {})) s = s.split("{" + a + "}").join(b); return s; };
+const n = x => Number(x || 0).toLocaleString(LANG);
+const tam = gb => gb >= 1000 ? (gb / 1000).toFixed(1) + " TB" : gb >= 1 ? gb.toFixed(1) + " GB" : Math.round(gb * 1000) + " MB";
+const COL = ["#78716c", "#ef4444", "#f97316", "#eab308", "#10b981"];
+const color = s => s <= 0 ? COL[0] : s === 1 ? COL[1] : s <= 3 ? COL[2] : s <= 10 ? COL[3] : COL[4];
+
+function cifras() {
+  const c = D.celdas, cero = c.filter(x => x[0] <= 0), riesgo = c.filter(x => x[0] >= 1 && x[0] <= 3), kept = c.filter(x => x[2] > 0);
+  const suma = a => a.reduce((s, x) => s + x[1], 0);
+  $("#cifras").innerHTML = [[n(c.length), t("c_t") + " · " + tam(suma(c))], [n(cero.length), t("c_cero") + " · " + tam(suma(cero))],
+    [n(riesgo.length), t("c_riesgo") + " · " + tam(suma(riesgo))], [n(kept.length), t("c_kept")]]
+    .map(([a, b]) => `<div class="cifra"><b>${a}</b><span>${esc(b)}</span></div>`).join("");
+  $("#fecha").textContent = "· " + t("fecha", {f: D.fecha});
+}
+function dibujar() {
+  if (!D) return;
+  const cv = $("#mapa"), ancho = cv.parentElement.clientWidth - 24, px = 8, gap = 2, por = Math.max(20, Math.floor(ancho / (px + gap)));
+  const dpr = window.devicePixelRatio || 1;
+  // disposición: un título por colección y luego sus cuadritos
+  let y = 0; const pos = [], titulos = [];
+  for (const [g, ini, cnt] of D.grupos) {
+    const idx = []; for (let i = ini; i < ini + cnt; i++) if (!SOLO || D.celdas[i][2] > 0) idx.push(i);
+    if (!idx.length) continue;
+    titulos.push([g, y + 13, cnt]); y += 20;
+    idx.forEach((i, k) => pos.push([i, (k % por) * (px + gap), y + Math.floor(k / por) * (px + gap)]));
+    y += Math.ceil(idx.length / por) * (px + gap) + 10;
+  }
+  cv.style.height = y + "px"; cv.width = ancho * dpr; cv.height = y * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, ancho, y);
+  g.font = "600 12px system-ui, sans-serif"; g.fillStyle = "#b9ad9c";
+  for (const [nom, yy, cnt] of titulos) g.fillText(`${nom} · ${n(cnt)}`, 0, yy);
+  CAJAS = pos;
+  for (const [i, x, yy] of pos) {
+    const c = D.celdas[i];
+    g.fillStyle = color(c[0]); g.fillRect(x, yy, px, px);
+    if (c[2] > 0) { g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.strokeRect(x + .75, yy + .75, px - 1.5, px - 1.5); }
+    if (i === SEL) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(x - 2, yy - 2, px + 4, px + 4); }
+  }
+  // tu torrent (enlace desde el programa): anillo ámbar grueso y etiqueta encima para encontrarlo
+  const mio = pos.find(p => p[0] === MI_IDX);
+  if (mio) {
+    const [, x, yy] = mio;
+    g.strokeStyle = "#f59e0b"; g.lineWidth = 3; g.strokeRect(x - 4, yy - 4, px + 8, px + 8);
+    const txt = "★ " + t("tuyo"), w = g.measureText(txt).width + 12, lx = Math.min(Math.max(0, x + px / 2 - w / 2), ancho - w), ly = Math.max(0, yy - 26);
+    g.fillStyle = "#f59e0b"; g.beginPath(); g.roundRect(lx, ly, w, 18, 9); g.fill();
+    g.fillStyle = "#1c1300"; g.font = "700 11.5px system-ui, sans-serif"; g.fillText(txt, lx + 6, ly + 13);
+  }
+  $("#cargando").style.display = "none";
+}
+function celdaEn(ev) {
+  const r = $("#mapa").getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+  for (const [i, cx, cy] of CAJAS) if (x >= cx - 1 && x <= cx + 9 && y >= cy - 1 && y <= cy + 9) return i;
+  return -1;
+}
+$("#mapa").addEventListener("mousemove", ev => {
+  const i = celdaEn(ev), gl = $("#globo");
+  if (i < 0) { gl.style.display = "none"; return; }
+  const c = D.celdas[i]; gl.dataset.i = i;
+  gl.innerHTML = `${c[4] ? `<b style="display:block;overflow-wrap:anywhere">${esc(c[4])}</b>` : ""}${esc(t("seeders", {n: c[0]}))} · ${tam(c[1])}${c[2] ? ` · ${esc(t("cubre", {p: c[2], n: c[3]}))}` : ""}`;
+  gl.style.display = "block"; gl.style.left = (ev.clientX + 14) + "px"; gl.style.top = (ev.clientY + 14) + "px";
+  if (!c[4]) pedirNombre(i, ev);
+});
+// nombre del torrent al pasar el cursor (si el mapa no lo trae, se pide una vez y se guarda)
+const NOMBRES = {}; let ESPERA = null;
+function corto(r) { return String(r || "").split("/").pop().replace(/\.torrent$/, "").replace(/annas_archive_(data|meta)__aacid__/, ""); }
+function pedirNombre(i, ev) {
+  if (NOMBRES[i]) return ponerNombre(i);
+  clearTimeout(ESPERA);
+  ESPERA = setTimeout(async () => {
+    try { NOMBRES[i] = corto((await (await fetch(API + "/api/c/map/" + i)).json()).ruta); ponerNombre(i); } catch (_) {}
+  }, 120);
+}
+function ponerNombre(i) {
+  const gl = $("#globo"); if (gl.style.display === "none" || gl.dataset.i != i) return;
+  if (!gl.querySelector("b.nom")) gl.insertAdjacentHTML("afterbegin", `<b class="nom" style="display:block;overflow-wrap:anywhere">${esc(NOMBRES[i])}</b>`);
+}
+$("#mapa").addEventListener("mouseleave", () => $("#globo").style.display = "none");
+$("#mapa").addEventListener("click", ev => { const i = celdaEn(ev); if (i >= 0) abrir(i); });
+// piezas tuyas (vienen en el # del enlace del programa; nunca se mandan al servidor)
+const MIAS = (() => {
+  const q = new URLSearchParams(location.hash.slice(1)), out = [];
+  for (const r of (q.get("mine") || "").split(".")) { if (!r) continue; const [a, b] = r.split("-").map(Number); if (!isNaN(a)) out.push([a, isNaN(b) ? a : b]); }
+  return {btih: (q.get("t") || "").toLowerCase(), rangos: out};
+})();
+async function abrir(i, pre) {
+  SEL = i; dibujar();
+  const p = $("#panel");
+  p.style.display = "block"; p.innerHTML = `<div class="cargando">${esc(t("cargando"))}</div>`;
+  try {
+    const d = pre || await (await fetch(API + "/api/c/map/" + i)).json();
+    const yo = MIAS.btih && MIAS.rangos.length && MIAS.btih === d.btih ? MIAS.rangos : null;
+    const esMia = (p0, p1) => yo && yo.some(([a, b]) => a <= p1 && b >= p0);
+    const nb = d.de || 1, cajas = [];
+    const estado = b => { const q = d.bloques[b] || []; return [Math.max(0, ...q.map(x => x.progreso)), q.map(x => x.apodo || t("anon")).join(", "), q.length]; };
+    const caja = (mejor, titulo) => `<b class="${titulo.startsWith("★") ? "mia" : mejor >= 1 ? "si" : mejor > 0 ? "medio" : ""}" style="--p:${Math.round(mejor * 100)}%" title="${esc(titulo)}"></b>`;
+    let n = nb, nota = "";
+    const PZ = d.piezas && d.piezas.total ? d.piezas : {total: 0, quien: []};
+    if (yo && !PZ.total && d.pieza && d.bytes) { PZ.total = Math.ceil(d.bytes / d.pieza); PZ.quien = [{apodo: t("tu"), rangos: yo}]; }
+    if (PZ.total && PZ.quien.length) {
+      // piezas reales que reportan los programas: cada casilla es una pieza (o un grupo si son muchas)
+      const np = PZ.total, g = Math.ceil(np / 2500);
+      n = Math.ceil(np / g);
+      if (g > 1) nota = t("d_grupo", {g});
+      const cuenta = new Uint16Array(np);
+      for (const q of PZ.quien) for (const [a, b] of q.rangos) for (let i = a; i <= b && i < np; i++) cuenta[i]++;
+      for (let k = 0; k < n; k++) {
+        const p0 = k * g, p1 = Math.min(np, p0 + g) - 1;
+        let con = 0; for (let i = p0; i <= p1; i++) if (cuenta[i]) con++;
+        const quien = PZ.quien.filter(q => q.rangos.some(([a, b]) => a <= p1 && b >= p0)).map(q => q.apodo || t("anon"));
+        cajas.push(caja(con / (p1 - p0 + 1), (esMia(p0, p1) ? "★ " + t("tuya") + " · " : "") + `${g > 1 ? t("piezas_r", {a: p0 + 1, b: p1 + 1, n: np}) : t("pieza_i", {i: p0 + 1, n: np})} — ${quien.length ? t("guardan", {q: [...new Set(quien)].join(", ")}) : t("nadie")}`));
+      }
+    } else if (d.pieza && d.bytes) {
+      // una casilla por pieza (o por grupo de piezas si son demasiadas); su color es el de su bloque
+      const np = Math.ceil(d.bytes / d.pieza), g = Math.ceil(np / 2500), G = 2 ** 30;
+      n = Math.ceil(np / g);
+      if (g > 1) nota = t("d_grupo", {g});
+      for (let k = 0; k < n; k++) {
+        const p0 = k * g, p1 = Math.min(np, p0 + g) - 1, b = Math.min(nb - 1, Math.floor(p0 * d.pieza / G));
+        const [mejor, quien, hay] = estado(b);
+        cajas.push(caja(mejor, `${g > 1 ? t("piezas_r", {a: p0 + 1, b: p1 + 1, n: np}) : t("pieza_i", {i: p0 + 1, n: np})} · ${t("bloque", {i: b + 1, n: nb})} — ${hay ? t("guardan", {q: quien}) : t("nadie")}`));
+      }
+    } else {
+      for (let b = 0; b < nb; b++) {
+        const [mejor, quien, hay] = estado(b);
+        cajas.push(caja(mejor, `${t("bloque", {i: b + 1, n: nb})}${d.tam_bloques && d.tam_bloques[b] ? " · " + tam(d.tam_bloques[b] / 1e9) : ""} — ${hay ? t("guardan", {q: quien}) : t("nadie")}`));
+      }
+      nota = t("d_sin_pieza");
+    }
+    const listaP = PZ.quien.map(q => { const tot = q.rangos.reduce((s2, [a, b]) => s2 + b - a + 1, 0); return `<li>${esc(q.apodo || t("anon"))}: ${esc(t("tiene_p", {n: tot, p: (x => x > 0 && x < 1 ? "<1" : Math.round(x))(100 * tot / (PZ.total || 1))}))}</li>`; }).join("");
+    const lista = listaP || Object.entries(d.bloques).map(([b, q]) => `<li>${esc(t("bloque", {i: +b + 1, n: nb}))}: ${q.map(x => `${esc(x.apodo || t("anon"))} (${Math.round(x.progreso * 100)} %)`).join(", ")}</li>`).join("");
+    p.innerHTML = `<button class="cerrar" aria-label="Close" onclick="cerrarPanel()">×</button><h2>${esc(d.ruta.split("/").pop())}</h2><div class="datos">${esc(d.ruta)}<br>${esc(t("d_seed", {s: d.seeders ?? "?", b: tam((d.bytes || 0) / 1e9), n: nb}))}</div>
+      ${d.pieza ? `<p class="datos">${esc(t("d_pieza", {p: d.pieza >= 2**20 ? d.pieza / 2**20 + " MB" : d.pieza / 1024 + " KB", n: Math.max(1, Math.round(2**30 / d.pieza))}))}</p>` : ""}
+      ${nota ? `<p class="datos">${esc(nota)}</p>` : ""}${yo ? `<p class="datos" style="color:var(--ambar2)">${esc(t("d_tuyas"))}</p>` : ""}
+      <div class="bloques" style="--t:${n > 1500 ? 8 : n > 700 ? 10 : n > 300 ? 12 : n > 120 ? 16 : n > 40 ? 20 : 26}px">${cajas.join("")}</div>
+      <h3 style="margin:14px 0 4px;font-size:15px">${esc(t("lista"))}</h3>${lista ? `<ul class="lista">${lista}</ul>` : `<p class="lista">${esc(t("sin"))}</p>`}
+      <p class="datos">${esc(t("d_ayuda"))}</p>`;
+  } catch (_) { p.innerHTML = `<p class="datos">${esc(t("err"))}</p>`; }
+}
+function cerrarPanel() { $("#panel").style.display = "none"; SEL = -1; dibujar(); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarPanel(); });
+$("#solo").addEventListener("change", e => { SOLO = e.target.checked; dibujar(); });
+window.addEventListener("resize", () => dibujar());
+function idioma(l) {
+  LANG = ["en", "es", "pt"].includes(l) ? l : "en"; document.documentElement.lang = LANG; $("#idioma").value = LANG;
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  if (D) { cifras(); dibujar(); }
+  try { localStorage.setItem("idioma", LANG); } catch (_) {}
+}
+$("#idioma").addEventListener("change", () => idioma($("#idioma").value));
+let g0 = null; try { g0 = localStorage.getItem("idioma"); } catch (_) {}
+idioma(g0 || (navigator.language || "en").slice(0, 2));
+fetch(API + "/api/c/map").then(r => r.json()).then(async d => {
+  D = d; cifras(); dibujar();
+  if (/^[0-9a-f]{40}$/.test(MIAS.btih)) {
+    try {
+      const x = await (await fetch(API + "/api/c/map/b/" + MIAS.btih)).json();
+      if (x.indice >= 0) {
+        if (MIAS.rangos.length) MI_IDX = x.indice;
+        await abrir(x.indice, x);
+        const caja = CAJAS.find(c => c[0] === x.indice), r = $("#mapa").getBoundingClientRect();
+        if (caja) window.scrollTo({top: window.scrollY + r.top + caja[2] - window.innerHeight / 2, behavior: "smooth"});
+      }
+    } catch (_) {}
+  }
+})
+  .catch(() => { $("#cargando").textContent = t("err"); });
+</script>
+<script>
+// menú común: traduce según el idioma de la página y marca dónde estás
+(function () {
+  const N = {en: {buscar: "Search", como: "How it works", estante: "The shelf", pres: "Preservation", donar: "Donate", comunidad: "Community", mapa: "Map", guardianes: "Guardians", codigo: "Code", descargar: "Download"},
+    es: {buscar: "Buscar", como: "Cómo funciona", estante: "El estante", pres: "Preservación", donar: "Donar", comunidad: "Comunidad", mapa: "Mapa", guardianes: "Guardianes", codigo: "Código", descargar: "Descargar"},
+    pt: {buscar: "Buscar", como: "Como funciona", estante: "A estante", pres: "Preservação", donar: "Doar", comunidad: "Comunidade", mapa: "Mapa", guardianes: "Guardiões", codigo: "Código", descargar: "Baixar"}};
+  const pinta = () => { const l = N[document.documentElement.lang] || N.en; document.querySelectorAll("nav.menu [data-n]").forEach(a => a.textContent = l[a.dataset.n]); };
+  const aqui = location.pathname.split("/").filter(Boolean)[0];
+  document.querySelectorAll("nav.menu a").forEach(a => { if (aqui && a.getAttribute("href") === "../" + aqui + "/") a.classList.add("aqui"); });
+  pinta(); new MutationObserver(pinta).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
+})();
+</script>
+</body>
+</html>
