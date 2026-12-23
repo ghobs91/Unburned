@@ -68,7 +68,9 @@ def test_gen_key_and_dry_run(tmp_path):
     parsed = cp.parse_announcement_event(event)
     assert parsed["pubkey"] == pub and parsed["sequence"] == 0
     assert parsed["manifest_sha256"] == digest and parsed["infohash"] == info["infohash"]
-    assert parsed["files"] == ["manifest.json", "catalog.tsv.gz", "torrents.json.gz"]
+    assert parsed["files"] == ["manifest.json", "shards/lang-es.sqlite"]
+    assert manifest["format"] == cp.CATALOG_FORMAT
+    assert manifest["catalog"]["shards"][0]["id"] == "lang-es"
 
     # default sequence reads previous local snapshot + 1 and chains prev hash
     r3 = _run("--catalog", export, "--key-file", key, "--output-dir", out_dir, "--dry-run")

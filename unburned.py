@@ -62,6 +62,8 @@ CONFIG_DEF = {
     "check_updates": True,
     # Catálogo descentralizado: fuente "nostr" (Nostr + torrent firmado, con HTTP como respaldo) o "http".
     "catalogo_fuente": "nostr",
+    # Idiomas/colecciones a bajar del catálogo por shards (vacío = todos; p. ej. ["es"]).
+    "catalogo_shards": [],
     # Editores de confianza (lista ordenada): [{"pubkey_hex": "...", "npub": "npub1...", "label": "..."}]
     "catalogo_pubs": [],
     # Relays Nostr (vacío = los públicos por defecto)
@@ -87,7 +89,7 @@ CLAVES = {
     "config.json": {"metodo_descarga": "download_method", "servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
                     "carpeta": "folder", "categoria": "category", "nombres_legibles": "readable_names", "piezas": "pieces",
                     "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map",
-                    "catalogo_fuente": "catalog_source", "catalogo_pubs": "catalog_publishers", "catalogo_relays": "catalog_relays",
+                    "catalogo_fuente": "catalog_source", "catalogo_shards": "catalog_shards", "catalogo_pubs": "catalog_publishers", "catalogo_relays": "catalog_relays",
                     "catalogo_refresco_h": "catalog_refresh_hours", "catalogo_conservar": "catalog_keep",
                     "catalogo_nostr_timeout": "catalog_nostr_timeout", "catalogo_torrent_timeout": "catalog_torrent_timeout",
                     "catalogo_http_timeout": "catalog_http_timeout"},
@@ -140,7 +142,8 @@ ENTORNO = {"metodo_descarga": ("UNBURNED_DOWNLOAD_METHOD",), "servidor": ("UNBUR
            "qbit_url": ("QBIT_URL",), "qbit_usuario": ("QBIT_USER", "QBIT_USUARIO"), "qbit_clave": ("QBIT_PASSWORD", "QBIT_CLAVE"),
            "carpeta": ("UNBURNED_FOLDER", "UNBURNED_CARPETA"), "carpeta_piezas": ("UNBURNED_PIECES_FOLDER", "UNBURNED_CARPETA_PIEZAS"),
            "puerto_piezas": ("UNBURNED_PIECES_PORT", "UNBURNED_PUERTO_PIEZAS"),
-           "catalogo_fuente": ("UNBURNED_CATALOG_SOURCE",), "catalogo_pubs": ("UNBURNED_CATALOG_PUBLISHERS",),
+           "catalogo_fuente": ("UNBURNED_CATALOG_SOURCE",), "catalogo_shards": ("UNBURNED_CATALOG_SHARDS",),
+           "catalogo_pubs": ("UNBURNED_CATALOG_PUBLISHERS",),
            "catalogo_relays": ("UNBURNED_CATALOG_RELAYS",), "catalogo_refresco_h": ("UNBURNED_CATALOG_REFRESH_HOURS",),
            "catalogo_conservar": ("UNBURNED_CATALOG_KEEP",)}
 
@@ -2521,6 +2524,14 @@ class Local(BaseHTTPRequestHandler):
                 if not isinstance(c.get("catalogo_relays"), list):
                     raise ValueError("catalog_relays must be a list")
                 c["catalogo_relays"] = [str(x).strip() for x in c["catalogo_relays"] if str(x).strip()]
+                raw_shards = c.get("catalogo_shards")
+                if isinstance(raw_shards, str):
+                    raw_shards = [x for x in raw_shards.replace("\n", ",").replace(" ", ",").split(",") if x.strip()]
+                if raw_shards is None:
+                    raw_shards = []
+                if not isinstance(raw_shards, list):
+                    raise ValueError("catalog_shards must be a list")
+                c["catalogo_shards"] = [str(x).strip() for x in raw_shards if str(x).strip()]
                 guardar_json("config.json", c)
                 try:
                     mgr = catalogo_manager()

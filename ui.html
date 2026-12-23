@@ -542,6 +542,7 @@ table.t-motor th:nth-child(6){width:11%}
     <p class="gris peq" style="margin-top:0" data-t="cat.ayuda"></p>
     <label class="campo"><span data-t="cat.fuente"></span>
       <select id="c-catalogo_fuente"><option value="nostr" data-t="cat.opcion.nostr"></option><option value="http" data-t="cat.opcion.http"></option></select></label>
+    <label class="campo"><span data-t="cat.shards"></span><textarea id="c-catalogo_shards" rows="2" spellcheck="false" data-tp="cat.shards.ayuda" placeholder="es, en"></textarea></label>
     <label class="campo"><span data-t="cat.relays"></span><textarea id="c-catalogo_relays" rows="3" spellcheck="false" data-tp="cat.relays.ayuda"></textarea></label>
     <h4 style="margin-bottom:4px" data-t="cat.pubs"></h4>
     <p class="gris peq" style="margin-top:0" data-t="cat.pubs.ayuda"></p>
@@ -1089,6 +1090,8 @@ Object.assign(TXT.es, {
   "cat.fuente":"Fuente del catálogo",
   "cat.opcion.nostr":"Nostr + torrent (recomendado)",
   "cat.opcion.http":"Solo HTTP (servidor del catálogo)",
+  "cat.shards":"Idiomas o colecciones (shards) del catálogo",
+  "cat.shards.ayuda":"Lista separada por comas (p. ej. es, en). Vacío = descargar todos los shards. Solo se bajan y verifican los shards elegidos.",
   "cat.relays":"Relays Nostr (uno por línea)",
   "cat.relays.ayuda":"Vacío = relays públicos conocidos.",
   "cat.pubs":"Editores de confianza",
@@ -1126,6 +1129,8 @@ Object.assign(TXT.en, {
   "cat.fuente":"Catalog source",
   "cat.opcion.nostr":"Nostr + torrent (recommended)",
   "cat.opcion.http":"HTTP only (catalog server)",
+  "cat.shards":"Catalog languages or collections (shards)",
+  "cat.shards.ayuda":"Comma-separated list (e.g. en, es). Empty = download all shards. Only selected shards are downloaded and verified.",
   "cat.relays":"Nostr relays (one per line)",
   "cat.relays.ayuda":"Empty = well-known public relays.",
   "cat.pubs":"Trusted publishers",
@@ -1163,6 +1168,8 @@ Object.assign(TXT.pt, {
   "cat.fuente":"Fonte do catálogo",
   "cat.opcion.nostr":"Nostr + torrent (recomendado)",
   "cat.opcion.http":"Só HTTP (servidor do catálogo)",
+  "cat.shards":"Idiomas ou coleções (shards) do catálogo",
+  "cat.shards.ayuda":"Lista separada por vírgulas (ex.: pt, en). Vazio = baixar todos os shards. Só os shards escolhidos são baixados e verificados.",
   "cat.relays":"Relays Nostr (um por linha)",
   "cat.relays.ayuda":"Vazio = relays públicos conhecidos.",
   "cat.pubs":"Editores de confiança",
@@ -2318,6 +2325,9 @@ function cargarFormCatalogo(c) {
   let r = c && c.catalogo_relays;
   if (typeof r === "string") r = r.split(/[\n,]+/);
   $("#c-catalogo_relays").value = (Array.isArray(r) ? r : []).map(x => String(x).trim()).filter(Boolean).join("\n");
+  let sh = c && c.catalogo_shards;
+  if (typeof sh === "string") sh = sh.split(/[\n,;\s]+/);
+  $("#c-catalogo_shards").value = (Array.isArray(sh) ? sh : []).map(x => String(x).trim()).filter(Boolean).join(", ");
   CAT_PUBS = catPubs(c && c.catalogo_pubs);
 }
 function catEstadoPub(p) {
@@ -2485,6 +2495,7 @@ async function guardarAjustes() {
   CASILLAS.forEach(k => c[k] = $("#c-" + k).checked);
   if ($("#c-catalogo_fuente")) {
     c.catalogo_fuente = $("#c-catalogo_fuente").value === "http" ? "http" : "nostr";
+    c.catalogo_shards = $("#c-catalogo_shards").value.split(/[\n,;\s]+/).map(x => x.trim()).filter(Boolean);
     c.catalogo_relays = $("#c-catalogo_relays").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
     c.catalogo_pubs = CAT_PUBS.map(p => {
       const o = {label: p.label || ""};

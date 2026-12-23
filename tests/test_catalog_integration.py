@@ -23,9 +23,9 @@ class FakeMotor:
         self.added = []
         self.removed = []
 
-    def agregar_catalogo(self, btih, magnet, carpeta, raiz=None, torrent_bytes=None):
+    def agregar_catalogo(self, btih, magnet, carpeta, raiz=None, torrent_bytes=None, archivos=None):
         h = btih.lower()
-        self.added.append((h, carpeta, raiz, bool(torrent_bytes)))
+        self.added.append((h, carpeta, raiz, bool(torrent_bytes), archivos))
         self.handles[h] = object()
         return True
 

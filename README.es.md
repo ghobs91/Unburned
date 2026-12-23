@@ -95,9 +95,11 @@ flowchart LR
     E --> F
 ```
 
-El catálogo es una instantánea firmada distribuida como torrent de BitTorrent y descubrible por
-relays de Nostr; el programa la verifica, la mantiene activa y la comparte, y luego busca y planea
-localmente. Los espejos HTTP del catálogo siguen como respaldo, y las descargas usan el motor
+El catálogo es una instantánea firmada y dividida en shards, distribuida como torrent de BitTorrent y
+descubrible por relays de Nostr; el programa la verifica, la mantiene activa y la comparte, y luego
+busca y planea localmente. Cada shard es una base SQLite + FTS5 autónoma por idioma o colección, así
+que puedes descargar y verificar solo los shards que suscribes (por ejemplo `es`) en lugar del
+catálogo completo. Los espejos HTTP del catálogo siguen como respaldo, y las descargas usan el motor
 propio o tu qBittorrent si lo prefieres.
 
 ## 🖼️ Por dentro
@@ -171,14 +173,15 @@ marcan ese tipo de archivo. Comprueba su SHA-256, o ábrelo desde el código: es
 ## 🗂️ El catálogo
 
 Las instantáneas del catálogo se firman con la clave secp256k1 de un editor y se distribuyen como
-torrents BitTorrent v1; los espejos HTTP del mismo paquete son web seeds opcionales. Los clientes
+torrents BitTorrent; los espejos HTTP del mismo paquete son web seeds opcionales. Los clientes
 pueden descubrir el último anuncio por relays de Nostr (kind 30078, NIP-78) de una lista ordenada de
 npubs editores de confianza, verificar la firma del manifiesto, la cadena de secuencias y el hash de
-cada archivo, y compartir la instantánea activa y la anterior. En **Ajustes → Catálogo** eliges
-Nostr + torrent o solo HTTP, gestionas editores y relays de confianza, y ves la instantánea activa y
-si se está compartiendo. La lista de espejos HTTP (**Ajustes → Servidor del catálogo**) sigue como
-respaldo y cuando no hay ningún editor de confianza. Publicar una instantánea y montar un espejo se
-explica en [docs/DECENTRALIZED_CATALOG.md](docs/DECENTRALIZED_CATALOG.md).
+cada archivo seleccionado, y compartir la instantánea activa y la anterior. En **Ajustes → Catálogo**
+eliges Nostr + torrent o solo HTTP, seleccionas los shards/idiomas del catálogo (vacío = todos),
+gestionas editores y relays de confianza, y ves la instantánea activa y si se está compartiendo. La
+lista de espejos HTTP (**Ajustes → Servidor del catálogo**) sigue como respaldo y cuando no hay ningún
+editor de confianza. Publicar una instantánea y montar un espejo se explica en
+[docs/DECENTRALIZED_CATALOG.md](docs/DECENTRALIZED_CATALOG.md).
 
 **Límites conocidos:** el catálogo viene del último volcado público de metadatos (2026-02-08), así
 que los archivos posteriores salen sin ficha; faltan las posiciones de los 33 paquetes de scihub de

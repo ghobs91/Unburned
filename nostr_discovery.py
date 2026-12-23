@@ -13,7 +13,7 @@ import time
 import uuid
 
 from catalog_protocol import (
-    ANNOUNCE_D_TAG, ANNOUNCE_KIND, ProtocolError, build_announcement,
+    ANNOUNCE_D_TAG, ANNOUNCE_FORMAT, ANNOUNCE_KIND, ProtocolError, build_announcement,
     parse_announcement_event, parse_pubkey, sign_event, verify_event,
 )
 
@@ -174,7 +174,7 @@ def publish_event(relays, event, timeout=8.0):
 def make_announcement_event(private_key, created_at, manifest_sha256, sequence, infohash, magnet,
                             size, files, mirrors, notes="", aux=b""):
     content = {
-        "format": "unburned-announce/1",
+        "format": ANNOUNCE_FORMAT,
         "manifest_sha256": manifest_sha256,
         "sequence": int(sequence),
         "infohash": infohash.lower(),

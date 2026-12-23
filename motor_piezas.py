@@ -35,7 +35,7 @@ NORMAL = 4  # archivos sueltos y torrents completos
 #   destino   carpeta de descarga pedida; pedido: claves que aún no se han buscado en la lista de archivos
 #   archivos  {índice: {"clave","nombre","tam","estado": bajando|listo|borrado, "extra"}}
 #   todo      se quiere el torrent completo; donado: es espacio prestado; completo: ya se tiene entero
-EXTRA_ESTADO = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root", "catalogo")
+EXTRA_ESTADO = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root", "catalogo", "catalogo_archivos")
 MOTIVOS = {112: "no queda espacio en el disco", 28: "no queda espacio en el disco", 39: "no queda espacio en el disco",
            5: "no tengo permiso para escribir en esa carpeta", 13: "no tengo permiso para escribir en esa carpeta",
            2: "falta un archivo o la carpeta", 3: "falta un archivo o la carpeta",
@@ -303,9 +303,14 @@ class Motor:
         self._guardar()
         return nuevo
 
-    def agregar_catalogo(self, btih, magnet, carpeta, raiz=None, torrent_bytes=None):
+    def agregar_catalogo(self, btih, magnet, carpeta, raiz=None, torrent_bytes=None, archivos=None):
         """Piggyback a catalog snapshot on the same libtorrent session and seed it while the app runs.
-        Catalog jobs are marked and excluded from My books / sharing totals."""
+        Catalog jobs are marked and excluded from My books / sharing totals.
+
+        archivos=None downloads the whole snapshot (legacy behavior). A list of
+        relative file paths (e.g. ["manifest.json", "shards/lang-es.sqlite"])
+        prioritizes only those files and completes once they are verified.
+        """
         h = (btih or "").lower()
         if not h or not magnet:
             raise RuntimeError("catálogo sin btih/magnet")
@@ -314,8 +319,14 @@ class Motor:
             t = self.trabajos.setdefault(h, {"ruta": raiz or magnet, "magnet": magnet, "libros": {}})
             t["ruta"] = raiz or t.get("ruta") or magnet
             t["carpeta"] = carpeta
-            t["todo"] = True
             t["catalogo"] = True
+            if archivos is None:
+                t["todo"] = True
+                t.pop("catalogo_archivos", None)
+            else:
+                t["todo"] = False
+                t["catalogo_archivos"] = sorted({str(x).replace("\\", "/").lstrip("/")
+                                                 for x in archivos if str(x).strip()})
             os.makedirs(carpeta, exist_ok=True)
             hd = self.handles.get(h)
             needs = h not in self.handles or not hd or not hd.is_valid()
@@ -340,9 +351,46 @@ class Motor:
             return {"complete": False, "progress": 0, "metadata": False, "peers": 0, "seeds": 0,
                     "download_rate": 0, "upload_rate": 0, "path": t.get("carpeta") or ""}
         st = hd.status()
-        complete = bool(st.has_metadata and (st.is_seeding or st.is_finished or
-                                             (st.total_wanted and st.total_wanted_done >= st.total_wanted)))
-        return {"complete": complete, "progress": round(float(st.progress), 4),
+        wanted = t.get("catalogo_archivos")
+        if st.has_metadata and wanted is not None:
+            ti = hd.torrent_file()
+            fs = ti.files()
+            plen = ti.piece_length()
+            bits = self.tengo(hd)
+            base = self._base(h)
+            indices, total, got, complete = [], 0, 0, True
+            for i in range(fs.num_files()):
+                raw_name = fs.file_path(i)
+                name = raw_name.replace("\\", "/").lstrip("/")
+                if not any(name == w or name.endswith("/" + w) for w in wanted):
+                    continue
+                indices.append(i)
+                size, ini = fs.file_size(i), fs.file_offset(i)
+                total += size
+                # file_progress is piece-granular: with small snapshots adjacent
+                # shards can share a boundary piece and look complete before they
+                # were ever materialized on disk. Require both verified pieces and
+                # the final file written by libtorrent.
+                disk = os.path.join(base, raw_name)
+                disk_ok = os.path.isfile(disk) and os.path.getsize(disk) == size
+                file_got = 0
+                if size:
+                    for p in range(ini // plen, (ini + size - 1) // plen + 1):
+                        if p < len(bits) and bits[p]:
+                            a, b = max(ini, p * plen), min(ini + size, (p + 1) * plen)
+                            file_got += max(0, b - a)
+                if not disk_ok or file_got < size:
+                    complete = False
+                got += file_got
+            complete = complete and bool(indices)
+            progress = (got / total) if total else (1.0 if complete else 0.0)
+            if not complete:
+                progress = min(progress, 0.999)
+        else:
+            complete = bool(st.has_metadata and (st.is_seeding or st.is_finished or
+                                                 (st.total_wanted and st.total_wanted_done >= st.total_wanted)))
+            progress = float(st.progress)
+        return {"complete": complete, "progress": round(progress, 4),
                 "metadata": bool(st.has_metadata), "peers": st.num_peers, "seeds": st.num_seeds,
                 "download_rate": st.download_rate, "upload_rate": st.upload_rate,
                 "path": self._base(h), "state": str(st.state)}
@@ -542,6 +590,13 @@ class Motor:
     def _prioridades_archivos(self, t, mapa):
         """Qué archivos se escriben en tu carpeta. Lo que sobra de las piezas compartidas con sus vecinos
         lo guarda libtorrent aparte, en un archivo .parts, para poder seguir compartiendo esas piezas."""
+        if t.get("catalogo") and t.get("catalogo_archivos") is not None:
+            wanted = set(t.get("catalogo_archivos") or [])
+            fp = []
+            for _ini, _tam, nombre in mapa:
+                name = (nombre or "").replace("\\", "/").lstrip("/")
+                fp.append(NORMAL if name and any(name == w or name.endswith("/" + w) for w in wanted) else 0)
+            return fp
         fp = [NORMAL if t.get("todo") and x[2] is not None else 0 for x in mapa]
         for i, a in (t.get("archivos") or {}).items():
             fp[int(i)] = 0 if a["estado"] == "borrado" else NORMAL

@@ -14,6 +14,8 @@ import json
 import os
 import re
 import shutil
+import sqlite3
+import tempfile
 import threading
 import time
 import urllib.error
@@ -174,6 +176,219 @@ def build_catalog_torrent(bundle_dir, mirrors=()):
     return raw, ih, magnet
 
 
+SHARD_SCHEMA_VERSION = 1
+SHARD_COLUMNS = list(COLS) + ["descripcion"]
+_LANG_ALIASES = {
+    "español": "es", "espanol": "es", "spanish": "es", "es": "es",
+    "inglés": "en", "ingles": "en", "english": "en", "en": "en",
+    "francés": "fr", "frances": "fr", "french": "fr", "fr": "fr",
+    "alemán": "de", "aleman": "de", "german": "de", "de": "de",
+    "portugués": "pt", "portugues": "pt", "portuguese": "pt", "pt": "pt",
+    "italiano": "it", "italian": "it", "it": "it",
+    "ruso": "ru", "russian": "ru", "ru": "ru",
+    "chino": "zh", "chinese": "zh", "zh": "zh",
+    "japonés": "ja", "japones": "ja", "japanese": "ja", "ja": "ja",
+}
+
+
+def _slug(value):
+    value = re.sub(r"[^a-z0-9]+", "-", str(value or "").strip().lower()).strip("-")
+    return value or "other"
+
+
+def _language_tokens(raw):
+    out = []
+    for part in re.split(r"[,;/|]+|[ \t]+", str(raw or "")):
+        tok = part.strip().lower()
+        if not tok:
+            continue
+        tok = _LANG_ALIASES.get(tok, tok)
+        tok = _slug(tok)
+        if tok and tok not in out:
+            out.append(tok)
+    return out
+
+
+def _collection_tokens(raw):
+    out = []
+    for part in re.split(r"[,;|]+", str(raw or "")):
+        tok = part.strip().lower()
+        if tok and tok not in out:
+            out.append(tok)
+    return out
+
+
+def _normalize_shard_row(row):
+    out = {c: row.get(c, "") if row.get(c) is not None else "" for c in COLS}
+    out["md5"] = str(out.get("md5") or "").lower()
+    if not out["md5"]:
+        return None
+    try:
+        out["tamano"] = int(float(out.get("tamano") or 0))
+    except (TypeError, ValueError):
+        out["tamano"] = 0
+    out["descripcion"] = str(row.get("descripcion") or "")
+    for c in COLS:
+        if c != "tamano":
+            out[c] = str(out.get(c) or "")
+    return out
+
+
+def _write_shard_db(path, rows, entries_for_row):
+    """Build one deterministic SQLite FTS5 shard. rows are normalized dicts sorted by md5."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path):
+        os.remove(path)
+    db = sqlite3.connect(path)
+    try:
+        db.execute("PRAGMA page_size=4096")
+        db.execute("PRAGMA journal_mode=OFF")
+        db.execute("PRAGMA synchronous=OFF")
+        db.executescript("""
+            CREATE TABLE shard_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE books (
+                id INTEGER PRIMARY KEY,
+                md5 TEXT NOT NULL UNIQUE,
+                tipo TEXT NOT NULL DEFAULT '',
+                anio TEXT NOT NULL DEFAULT '',
+                idiomas TEXT NOT NULL DEFAULT '',
+                extension TEXT NOT NULL DEFAULT '',
+                tamano INTEGER NOT NULL DEFAULT 0,
+                titulo TEXT NOT NULL DEFAULT '',
+                autor TEXT NOT NULL DEFAULT '',
+                editorial TEXT NOT NULL DEFAULT '',
+                edicion TEXT NOT NULL DEFAULT '',
+                isbn13 TEXT NOT NULL DEFAULT '',
+                colecciones TEXT NOT NULL DEFAULT '',
+                torrents TEXT NOT NULL DEFAULT '',
+                aacids TEXT NOT NULL DEFAULT '',
+                descripcion TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE torrent_refs (
+                md5 TEXT NOT NULL,
+                entry TEXT NOT NULL,
+                PRIMARY KEY (md5, entry)
+            );
+            CREATE INDEX idx_torrent_refs_md5 ON torrent_refs(md5);
+        """)
+        fts = True
+        try:
+            db.execute("""CREATE VIRTUAL TABLE books_fts USING fts5(
+                md5, titulo, autor, editorial, isbn13, colecciones, descripcion,
+                tokenize='unicode61 remove_diacritics 2')""")
+        except sqlite3.OperationalError:
+            fts = False
+        db.executemany("INSERT INTO shard_meta(key, value) VALUES(?, ?)",
+                       [("format", "unburned-shard/1"), ("fts5", "1" if fts else "0"),
+                        ("schema_version", str(SHARD_SCHEMA_VERSION))])
+        cols = ("md5", "tipo", "anio", "idiomas", "extension", "tamano", "titulo", "autor",
+                "editorial", "edicion", "isbn13", "colecciones", "torrents", "aacids", "descripcion")
+        placeholders = ",".join("?" for _ in cols)
+        for row in sorted(rows, key=lambda r: r["md5"]):
+            cur = db.execute(f"INSERT INTO books({','.join(cols)}) VALUES({placeholders})",
+                             [row.get(c, "") for c in cols])
+            if fts:
+                db.execute("""INSERT INTO books_fts(rowid, md5, titulo, autor, editorial, isbn13,
+                              colecciones, descripcion) VALUES(?,?,?,?,?,?,?,?)""",
+                           (cur.lastrowid, row.get("md5", ""), row.get("titulo", ""),
+                            row.get("autor", ""), row.get("editorial", ""), row.get("isbn13", ""),
+                            row.get("colecciones", ""), row.get("descripcion", "")))
+            entries = entries_for_row(row)
+            seen = set()
+            for entry in entries:
+                ej = json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                if ej in seen:
+                    continue
+                seen.add(ej)
+                db.execute("INSERT OR IGNORE INTO torrent_refs(md5, entry) VALUES(?, ?)", (row["md5"], ej))
+        db.commit()
+    finally:
+        db.close()
+
+
+def write_sharded_bundle(rows, torrents_raw, out_dir, publisher, sequence, created_at=None,
+                         prev_manifest_sha256=None, private_key=None, mirrors=(),
+                         shard_by="language", snapshot_date=None):
+    """Build a v2 snapshot with self-contained SQLite/FTS5 shards, manifest, torrent.
+
+    Each row belongs to one shard by primary language. Torrent references needed by
+    rows are embedded in the same shard, so downloading one shard is sufficient for
+    local search and sparse-plan generation over that shard.
+    """
+    from datetime import datetime, timezone
+    normalized = []
+    seen_md5 = set()
+    for row in rows or []:
+        n = _normalize_shard_row(row)
+        if n and n["md5"] not in seen_md5:
+            seen_md5.add(n["md5"])
+            normalized.append(n)
+    if not normalized:
+        raise ProtocolError("no valid catalog rows to shard")
+    index = _torrent_index(torrents_raw)
+    groups = {}
+    for row in normalized:
+        langs = _language_tokens(row.get("idiomas"))
+        if shard_by == "collection":
+            cols = _collection_tokens(row.get("colecciones"))
+            key = cols[0] if cols else "other"
+            sid = "col-" + _slug(key)
+        else:
+            key = langs[0] if langs else "other"
+            sid = "lang-" + _slug(key)
+        groups.setdefault(sid, {"rows": [], "languages": set(), "collections": set()})["rows"].append(row)
+        groups[sid]["languages"].update(langs)
+        groups[sid]["collections"].update(_collection_tokens(row.get("colecciones")))
+
+    work = tempfile.mkdtemp(prefix="unburned-shards-")
+    try:
+        data_files = {}
+        shard_meta = []
+        for sid in sorted(groups):
+            g = groups[sid]
+            rel = f"shards/{sid}.sqlite"
+            path = os.path.join(work, sid + ".sqlite")
+
+            def entries_for_row(row):
+                md5 = row["md5"]
+                out, seen = [], set()
+                for key in (md5, "/torrents/" + md5):
+                    for entry in index.get(key, []):
+                        marker = json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                        if marker not in seen:
+                            seen.add(marker)
+                            out.append(entry)
+                return out
+
+            _write_shard_db(path, g["rows"], entries_for_row)
+            data_files[rel] = path
+            shard_meta.append({
+                "id": sid, "path": rel, "books": len(g["rows"]),
+                "bytes": os.path.getsize(path),
+                "languages": sorted(g["languages"]), "collections": sorted(g["collections"]),
+            })
+        if snapshot_date is None:
+            snapshot_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        summary = {
+            "format_version": 2,
+            "books": len(normalized),
+            "torrents": _count_torrent_entries(torrents_raw),
+            "snapshot_date": snapshot_date,
+            "shards": shard_meta,
+        }
+        return write_bundle(data_files, out_dir, publisher, sequence, created_at=created_at,
+                            prev_manifest_sha256=prev_manifest_sha256, catalog_summary=summary,
+                            private_key=private_key, mirrors=mirrors)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _count_torrent_entries(raw):
+    if isinstance(raw, (dict, list)):
+        return len(raw)
+    return 0
+
+
 def write_bundle(data_files, out_dir, publisher, sequence, created_at=None, prev_manifest_sha256=None,
                  catalog_summary=None, private_key=None, mirrors=()):
     """Create a snapshot directory, manifest, signed manifest and torrent. Used by tools/publish_catalog.py."""
@@ -209,14 +424,15 @@ def write_bundle(data_files, out_dir, publisher, sequence, created_at=None, prev
     return manifest, manifest_bytes, raw, infohash, magnet
 
 
-def download_http_bundle(announcement, dest_root, timeout=90):
-    """Fetch and verify a snapshot from announcement mirrors. Returns bundle_dir."""
+def download_http_bundle(announcement, dest_root, timeout=90, wanted_shards=None):
+    """Fetch and verify a snapshot from announcement mirrors. Returns bundle_dir.
+
+    For sharded v2 manifests only the selected shards (plus shared files and
+    manifest.json) are fetched when wanted_shards is set.
+    """
     name = cp.bundle_name(announcement["pubkey"], announcement["sequence"])
     bundle_dir = os.path.join(dest_root, name)
     last_err = "no mirrors"
-    files = announcement.get("files") or ["manifest.json", CATALOG_DATA_FILE]
-    if "manifest.json" not in files:
-        files = ["manifest.json"] + list(files)
     for mirror in announcement.get("mirrors") or []:
         base = (mirror or "").strip().rstrip("/") + "/"
         if not base:
@@ -235,6 +451,7 @@ def download_http_bundle(announcement, dest_root, timeout=90):
             if manifest["publisher"] != announcement["pubkey"]:
                 raise ProtocolError("manifest publisher is not trusted")
             expected = {e["path"]: e for e in manifest["files"]}
+            files = cp.bundle_required_paths(manifest, wanted_shards)
             for path in files:
                 if path == "manifest.json":
                     continue
@@ -246,7 +463,10 @@ def download_http_bundle(announcement, dest_root, timeout=90):
                 with open(full, "wb") as fh:
                     fh.write(data)
             # verify hashes before moving into place
-            for entry in manifest["files"]:
+            for path in files:
+                if path == "manifest.json":
+                    continue
+                entry = expected[path]
                 full = _safe_rel(entry["path"], tmp)
                 if not os.path.isfile(full):
                     raise ProtocolError(f"mirror missing {entry['path']}")
@@ -276,42 +496,87 @@ def _sha256_file(path):
     return h.hexdigest()
 
 
-class SnapshotCatalog:
-    """In-memory query shim over an activated snapshot's catalog.tsv(.gz)."""
+def _open_shard(path):
+    uri = "file:" + urllib.parse.quote(os.path.abspath(path), safe="/") + "?mode=ro"
+    con = sqlite3.connect(uri, uri=True)
+    con.row_factory = sqlite3.Row
+    return con
 
-    def __init__(self, bundle_dir):
+
+def _like_pattern(value):
+    value = str(value).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return "%" + value + "%"
+
+
+class SnapshotCatalog:
+    """Query shim over an activated snapshot.
+
+    Legacy v1 snapshots are loaded from catalog.tsv(.gz) as before. Sharded v2
+    snapshots query SQLite FTS5 shards directly; only selected shards are opened
+    and the full row set is materialized lazily for the planner/back-compat.
+    """
+
+    def __init__(self, bundle_dir, wanted_shards=None):
         self.bundle_dir = bundle_dir
         self.manifest = _load_json(os.path.join(bundle_dir, "manifest.json"), {})
-        self.rows = []
-        self.by_md5 = {}
-        self.torrents = {}
-        self._load()
+        self._wanted_shards = wanted_shards
+        self._rows = None
+        self._by_md5 = None
+        self._torrents = None
+        self._fts_cache = {}
+        shards = ((self.manifest.get("catalog") or {}).get("shards") or [])
+        self._shards = cp.shard_selection(self.manifest, wanted_shards) if shards else []
+        self._shard_paths = []
+        for shard in self._shards:
+            full = _safe_rel(shard["path"], bundle_dir)
+            if not os.path.isfile(full):
+                raise ProtocolError(f"missing shard file: {shard['path']}")
+            self._shard_paths.append((shard, full))
+        if not shards:
+            self._load_legacy()
 
-    def _load(self):
+    # ---------------------------------------------------------------- memory view
+    @property
+    def rows(self):
+        self._ensure_memory()
+        return self._rows
+
+    @property
+    def by_md5(self):
+        self._ensure_memory()
+        return self._by_md5
+
+    @property
+    def torrents(self):
+        self._ensure_memory()
+        return self._torrents
+
+    def _load_legacy(self):
+        rows, by_md5, torrents = [], {}, {}
         path = os.path.join(self.bundle_dir, CATALOG_DATA_FILE)
         if not os.path.isfile(path):
             path_plain = os.path.join(self.bundle_dir, "catalog.tsv")
             path = path_plain if os.path.isfile(path_plain) else path
-        if not os.path.isfile(path):
-            return
-        opener = gzip.open if path.endswith(".gz") else open
-        with opener(path, "rt", encoding="utf-8", errors="replace", newline="") as fh:
-            reader = csv.reader(fh, delimiter="\t")
-            try:
-                header = next(reader)
-            except StopIteration:
-                return
-            if header and header[0] in COLS:
-                names = header
-            else:
-                names = COLS
-                row0 = header
-                if row0:
-                    self._add_row(dict(zip(names, row0)))
-            for row in reader:
-                if not row:
-                    continue
-                self._add_row(dict(zip(names, row)))
+        if os.path.isfile(path):
+            opener = gzip.open if path.endswith(".gz") else open
+            with opener(path, "rt", encoding="utf-8", errors="replace", newline="") as fh:
+                reader = csv.reader(fh, delimiter="\t")
+                try:
+                    header = next(reader)
+                except StopIteration:
+                    header = None
+                names = None
+                if header:
+                    if header[0] in COLS:
+                        names = header
+                    else:
+                        names = COLS
+                        if header:
+                            self._add_legacy_row(rows, by_md5, dict(zip(names, header)))
+                if names:
+                    for row in reader:
+                        if row:
+                            self._add_legacy_row(rows, by_md5, dict(zip(names, row)))
         tp = os.path.join(self.bundle_dir, CATALOG_TORRENTS_FILE)
         if not os.path.isfile(tp):
             tp2 = os.path.join(self.bundle_dir, "torrents.json")
@@ -320,11 +585,13 @@ class SnapshotCatalog:
             try:
                 opener = gzip.open if tp.endswith(".gz") else open
                 with opener(tp, "rt", encoding="utf-8") as fh:
-                    self.torrents = json.load(fh)
+                    torrents = json.load(fh)
             except Exception:  # noqa: BLE001
-                self.torrents = {}
+                torrents = {}
+        self._rows, self._by_md5, self._torrents = rows, by_md5, torrents
 
-    def _add_row(self, row):
+    @staticmethod
+    def _add_legacy_row(rows, by_md5, row):
         row = {c: row.get(c, "") for c in COLS}
         row["md5"] = (row.get("md5") or "").lower()
         if not row["md5"]:
@@ -333,8 +600,48 @@ class SnapshotCatalog:
             row["tamano"] = int(float(row.get("tamano") or 0))
         except ValueError:
             row["tamano"] = 0
-        self.rows.append(row)
-        self.by_md5[row["md5"]] = row
+        rows.append(row)
+        by_md5[row["md5"]] = row
+
+    def _ensure_memory(self):
+        if self._rows is not None:
+            return
+        rows, by_md5, torrents = [], {}, {}
+        for _shard, path in self._shard_paths:
+            con = _open_shard(path)
+            try:
+                for r in con.execute("SELECT * FROM books ORDER BY id"):
+                    d = {c: r[c] for c in SHARD_COLUMNS}
+                    try:
+                        d["tamano"] = int(d.get("tamano") or 0)
+                    except (TypeError, ValueError):
+                        d["tamano"] = 0
+                    rows.append(d)
+                    by_md5[d["md5"]] = d
+                for r in con.execute("SELECT md5, entry FROM torrent_refs ORDER BY md5, entry"):
+                    try:
+                        entry = json.loads(r["entry"])
+                    except (TypeError, ValueError):
+                        continue
+                    bucket = torrents.setdefault(r["md5"], [])
+                    marker = json.dumps(entry, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                    if all(json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(",", ":")) != marker
+                           for x in bucket):
+                        bucket.append(entry)
+            finally:
+                con.close()
+        self._rows, self._by_md5, self._torrents = rows, by_md5, torrents
+
+    def _fts_available(self, con, path):
+        if path not in self._fts_cache:
+            val = "0"
+            try:
+                row = con.execute("SELECT value FROM shard_meta WHERE key='fts5'").fetchone()
+                val = row[0] if row else "0"
+            except sqlite3.Error:
+                pass
+            self._fts_cache[path] = val == "1"
+        return self._fts_cache[path]
 
     def _item(self, row, detail=False):
         md5 = row["md5"]
@@ -354,29 +661,62 @@ class SnapshotCatalog:
         return item
 
     def _torrents_for(self, md5):
-        if isinstance(self.torrents, dict):
-            t = self.torrents.get(md5) or self.torrents.get("/torrents/" + md5) or []
+        if self._shards:
+            out, seen = [], set()
+            for _shard, path in self._shard_paths:
+                con = _open_shard(path)
+                try:
+                    for r in con.execute("SELECT entry FROM torrent_refs WHERE md5=?", (md5,)):
+                        try:
+                            entry = json.loads(r["entry"])
+                        except (TypeError, ValueError):
+                            continue
+                        marker = json.dumps(entry, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                        if marker not in seen:
+                            seen.add(marker)
+                            out.append(entry)
+                finally:
+                    con.close()
+            return out
+        raw = self._torrents
+        t = []
+        if isinstance(raw, dict):
+            t = raw.get(md5) or raw.get("/torrents/" + md5) or []
             if isinstance(t, dict):
                 t = t.get("torrents") or [t]
-        elif isinstance(self.torrents, list):
-            t = [x for x in self.torrents if isinstance(x, dict) and x.get("md5") == md5]
-        else:
-            t = []
+        elif isinstance(raw, list):
+            t = [x for x in raw if isinstance(x, dict) and x.get("md5") == md5]
         return t or []
+
+    def _count_sharded_books(self):
+        if not self._shards:
+            return len(self.rows)
+        total = 0
+        for _shard, path in self._shard_paths:
+            con = _open_shard(path)
+            try:
+                total += con.execute("SELECT COUNT(*) FROM books").fetchone()[0]
+            finally:
+                con.close()
+        return total
 
     def info(self):
         m = self.manifest
         cat = m.get("catalog") or {}
+        n = self._count_sharded_books()
         return {
             "nombre": "The Unburned", "local": True, "servidor_ok": True,
-            "registros": len(self.rows), "libros": len(self.rows), "torrents": cat.get("torrents", 0),
+            "registros": n, "libros": n, "torrents": cat.get("torrents", 0),
             "portadas": 0, "catalogo": cat, "snapshot_date": cat.get("snapshot_date", ""),
+            "shards": [s["id"] for s in self._shards] if self._shards else None,
         }
 
-    def search(self, query_string):
+    def _parse_search(self, query_string):
         qs = urllib.parse.parse_qs(query_string or "")
+
         def one(k, default=""):
             return (qs.get(k) or [default])[0]
+
         q = (one("q") or "").strip().lower()
         autor = one("autor").strip().lower()
         titulo = one("titulo").strip().lower()
@@ -393,6 +733,20 @@ class SnapshotCatalog:
             por_pagina = max(1, min(200, int(one("por_pagina", "25"))))
         except ValueError:
             por_pagina = 25
+        orden = one("orden", "").lower()
+        return {"q": q, "autor": autor, "titulo": titulo, "editorial": editorial, "isbn": isbn,
+                "tipo": tipo, "idioma": idioma, "formato": formato, "pagina": pagina,
+                "por_pagina": por_pagina, "orden": orden}
+
+    def search(self, query_string):
+        p = self._parse_search(query_string)
+        if self._shards:
+            return self._search_sharded(p)
+        return self._search_legacy(p)
+
+    def _search_legacy(self, p):
+        q, autor, titulo, editorial = p["q"], p["autor"], p["titulo"], p["editorial"]
+        isbn, tipo, idioma, formato = p["isbn"], p["tipo"], p["idioma"], p["formato"]
         coincidencias = []
         for row in self.rows:
             if tipo and (row.get("tipo") or "").lower() != tipo:
@@ -427,17 +781,114 @@ class SnapshotCatalog:
                 for v in vals:
                     counts[v] = counts.get(v, 0) + 1
             facets[field] = [[k, v] for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
-        orden = one("orden", "").lower()
+        orden = p["orden"]
         if orden:
             coincidencias.sort(key=lambda r: str(r.get(orden) or ""), reverse=orden.startswith("-"))
         total = len(coincidencias)
-        start = (pagina - 1) * por_pagina
-        page = coincidencias[start:start + por_pagina]
-        return {"total": total, "coincidencias": total, "tope": 10000, "ms": 0, "pagina": pagina,
-                "por_pagina": por_pagina, "resultados": [self._item(r) for r in page], "facetas": facets}
+        start = (p["pagina"] - 1) * p["por_pagina"]
+        page = coincidencias[start:start + p["por_pagina"]]
+        return {"total": total, "coincidencias": total, "tope": 10000, "ms": 0, "pagina": p["pagina"],
+                "por_pagina": p["por_pagina"], "resultados": [self._item(r) for r in page], "facetas": facets}
+
+    def _shard_where(self, p, fts_ok):
+        join, where, args = "", [], []
+        q = p["q"]
+        if q:
+            if fts_ok:
+                terms = [t for t in q.split() if t]
+                expr = " AND ".join('"' + t.replace('"', '""') + '"*' for t in terms)
+                join = " JOIN books_fts ON books_fts.rowid = books.id"
+                where.append("books_fts MATCH ?")
+                args.append(expr)
+            else:
+                blob = ("lower(books.titulo || ' ' || books.autor || ' ' || books.editorial || ' ' || "
+                        "books.isbn13 || ' ' || books.md5 || ' ' || books.colecciones || ' ' || books.descripcion)")
+                for term in q.split():
+                    where.append(blob + " LIKE ? ESCAPE '\\'")
+                    args.append(_like_pattern(term))
+        if p["tipo"]:
+            where.append("lower(books.tipo) = ?"); args.append(p["tipo"])
+        if p["idioma"]:
+            where.append("lower(books.idiomas) LIKE ? ESCAPE '\\'"); args.append(_like_pattern(p["idioma"]))
+        if p["formato"]:
+            where.append("lower(books.extension) = ?"); args.append(p["formato"].lstrip("."))
+        if p["autor"]:
+            where.append("lower(books.autor) LIKE ? ESCAPE '\\'"); args.append(_like_pattern(p["autor"]))
+        if p["titulo"]:
+            where.append("lower(books.titulo) LIKE ? ESCAPE '\\'"); args.append(_like_pattern(p["titulo"]))
+        if p["editorial"]:
+            where.append("lower(books.editorial) LIKE ? ESCAPE '\\'"); args.append(_like_pattern(p["editorial"]))
+        if p["isbn"]:
+            where.append("(lower(books.isbn13) || ' ' || books.md5) LIKE ? ESCAPE '\\'")
+            args.append(_like_pattern(p["isbn"]))
+        return join, (" WHERE " + " AND ".join(where)) if where else "", args
+
+    def _search_sharded(self, p):
+        started = time.time()
+        total = 0
+        facet_counts = {"tipo": {}, "formato": {}, "idioma": {}}
+        collected = []
+        limit = p["pagina"] * p["por_pagina"]
+        orden = p["orden"]
+        order_col = orden.lstrip("-") if orden else ""
+        if orden and order_col not in SHARD_COLUMNS:
+            order_col = ""
+        for _shard, path in self._shard_paths:
+            con = _open_shard(path)
+            try:
+                fts_ok = self._fts_available(con, path)
+                join, where_sql, args = self._shard_where(p, fts_ok)
+                total += con.execute(f"SELECT COUNT(*) FROM books{join}{where_sql}", args).fetchone()[0]
+                # facets aggregate over all filtered matches in this shard
+                for field, col in (("tipo", "tipo"), ("formato", "extension"), ("idioma", "idiomas")):
+                    rows = con.execute(
+                        f"SELECT {col} AS v, COUNT(*) AS c FROM books{join}{where_sql} GROUP BY {col}", args)
+                    for r in rows:
+                        v = str(r["v"] or "")
+                        vals = [x.strip() for x in v.split(",")] if field == "idioma" else [v.strip()]
+                        for token in vals:
+                            if token:
+                                facet_counts[field][token] = facet_counts[field].get(token, 0) + int(r["c"])
+                if order_col:
+                    sql_order = f"ORDER BY books.{order_col} {'DESC' if orden.startswith('-') else 'ASC'}, books.md5 ASC"
+                else:
+                    sql_order = "ORDER BY books.md5 ASC"
+                sql = f"SELECT books.* FROM books{join}{where_sql} {sql_order} LIMIT ?"
+                for r in con.execute(sql, args + [limit]):
+                    collected.append({c: r[c] for c in SHARD_COLUMNS})
+            finally:
+                con.close()
+        if orden and order_col:
+            collected.sort(key=lambda r: str(r.get(order_col) or ""), reverse=orden.startswith("-"))
+        else:
+            collected.sort(key=lambda r: str(r.get("md5") or ""))
+        start = (p["pagina"] - 1) * p["por_pagina"]
+        page = collected[start:start + p["por_pagina"]]
+        facets = {field: [[k, v] for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+                  for field, counts in facet_counts.items()}
+        return {"total": total, "coincidencias": total, "tope": 10000,
+                "ms": int(round((time.time() - started) * 1000)), "pagina": p["pagina"],
+                "por_pagina": p["por_pagina"], "resultados": [self._item(r) for r in page],
+                "facetas": facets}
+
+    def _find_row(self, md5):
+        md5 = (md5 or "").lower()
+        if not md5:
+            return None
+        if self._shards:
+            for _shard, path in self._shard_paths:
+                con = _open_shard(path)
+                try:
+                    r = con.execute("SELECT * FROM books WHERE md5=?", (md5,)).fetchone()
+                    if r:
+                        return {c: r[c] for c in SHARD_COLUMNS}
+                finally:
+                    con.close()
+            return None
+        return self.by_md5.get(md5)
 
     def book(self, md5):
-        row = self.by_md5.get((md5 or "").lower())
+        row = self._find_row(md5)
         if not row:
             return {"error": "no encontrado"}
         return self._item(row, detail=True)
@@ -446,19 +897,34 @@ class SnapshotCatalog:
         out = {}
         for key in claves or []:
             k = str(key).lower()
-            row = self.by_md5.get(k)
+            row = self._find_row(k)
             if row:
                 out[key] = self._item(row)
                 continue
             # match an md5 embedded in the filename (e.g. 32 hex chars)
             found = None
             for part in str(key).replace("-", " ").replace("_", " ").split():
-                if part.lower() in self.by_md5:
-                    found = self.by_md5[part.lower()]
+                if not re.fullmatch(r"[0-9a-f]{32}", part.lower()):
+                    continue
+                found = self._find_row(part.lower())
+                if found:
                     break
             if found:
                 out[key] = self._item(found)
         return out
+
+
+def _wanted_shard_tokens(cfg):
+    raw = (cfg or {}).get("catalogo_shards")
+    if raw is None:
+        raw = (cfg or {}).get("catalog_shards")
+    if raw is None or raw == "" or raw == []:
+        raw = os.environ.get("UNBURNED_CATALOG_SHARDS") or ""
+    if isinstance(raw, str):
+        return [x.strip().lower() for x in re.split(r"[,;\s]+", raw) if x.strip()]
+    if isinstance(raw, (list, tuple)):
+        return [str(x).strip().lower() for x in raw if str(x).strip()]
+    return []
 
 
 _SNAPSHOT = {"key": None, "catalog": None, "lock": threading.Lock()}
@@ -476,14 +942,15 @@ def active_bundle_path(datos=None):
     return path if os.path.isdir(path) else None, info, reg
 
 
-def get_snapshot(datos=None):
+def get_snapshot(datos=None, cfg=None):
     path, info, _reg = active_bundle_path(datos)
     if not path:
         return None
-    key = (path, os.path.getmtime(os.path.join(path, "manifest.json")) if os.path.exists(os.path.join(path, "manifest.json")) else 0)
+    wanted = tuple(_wanted_shard_tokens(cfg))
+    key = (path, os.path.getmtime(os.path.join(path, "manifest.json")) if os.path.exists(os.path.join(path, "manifest.json")) else 0, wanted)
     with _SNAPSHOT["lock"]:
         if _SNAPSHOT["key"] != key or _SNAPSHOT["catalog"] is None:
-            _SNAPSHOT["catalog"] = SnapshotCatalog(path)
+            _SNAPSHOT["catalog"] = SnapshotCatalog(path, wanted_shards=wanted)
             _SNAPSHOT["key"] = key
         return _SNAPSHOT["catalog"]
 
@@ -671,7 +1138,7 @@ def build_local_plan(reglas, contenedores=False, piezas=False, skip=None, datos=
     import unburned as app
     import unburned_nucleo as fa
     datos = datos or _datos_root()
-    snap = snap or get_snapshot(datos)
+    snap = snap or get_snapshot(datos, cfg)
     if snap is None:
         raise RuntimeError("sin catálogo local activo")
     rules = fa.Reglas(reglas, base=datos, permitir_archivos=False)
@@ -815,7 +1282,7 @@ def local_response(camino, cuerpo=None, datos=None, cfg=None):
     path_active, info, _reg = active_bundle_path(datos)
     if not path_active or (info or {}).get("publisher") not in {p["pubkey_hex"] for p in pubs}:
         return NO_LOCAL
-    snap = get_snapshot(datos)
+    snap = get_snapshot(datos, cfg)
     if snap is None:
         return NO_LOCAL
     path = camino.split("?", 1)[0]
@@ -936,10 +1403,18 @@ class CatalogManager:
         bundle = info.get("bundle")
         root = catalogs_root(self.datos)
         path = bundle if os.path.isabs(bundle) else os.path.join(root, bundle or "")
-        if not path or not os.path.isfile(os.path.join(path, "manifest.json")):
+        manifest_path = os.path.join(path, "manifest.json") if path else ""
+        if not manifest_path or not os.path.isfile(manifest_path):
             return
         src_bundle = os.path.normpath(path)
         torrent_bytes = None
+        archivos = None
+        try:
+            manifest = _load_json(manifest_path, {})
+            wanted = _wanted_shard_tokens(self._cfg()) or None
+            archivos = cp.bundle_required_paths(manifest, wanted) if manifest.get("catalog", {}).get("shards") else None
+        except Exception:  # noqa: BLE001
+            archivos = None
         try:
             raw, ih, _magnet = build_catalog_torrent(src_bundle, ())
             if info.get("infohash") and ih.lower() == info["infohash"].lower():
@@ -949,18 +1424,61 @@ class CatalogManager:
         try:
             m.agregar_catalogo(info.get("infohash"), info.get("magnet"),
                                os.path.dirname(os.path.normpath(path)), info.get("bundle_name") or os.path.basename(path),
-                               torrent_bytes=torrent_bytes)
+                               torrent_bytes=torrent_bytes, archivos=archivos)
         except Exception as exc:  # noqa: BLE001
             self.log(f"Catálogo: no pude sembrar {info.get('bundle')}: {exc}")
 
-    def _download_torrent(self, announcement, dest_root, timeout):
+    def _download_torrent(self, announcement, dest_root, timeout, wanted_shards=None):
         m = self.motor_fn(True)
         h = announcement["infohash"].lower()
-        m.agregar_catalogo(h, announcement["magnet"], dest_root,
-                           cp.bundle_name(announcement["pubkey"], announcement["sequence"]))
+        bundle_name = cp.bundle_name(announcement["pubkey"], announcement["sequence"])
+        bundle_dir = os.path.join(dest_root, bundle_name)
         deadline = time.time() + timeout
         last_progress = -1
         last_move = time.time()
+        if wanted_shards:
+            # Phase 1: fetch only manifest.json, then compute which shards the
+            # subscriber wants and narrow file priorities before downloading them.
+            m.agregar_catalogo(h, announcement["magnet"], dest_root, bundle_name,
+                               archivos=["manifest.json"])
+            manifest_path = os.path.join(bundle_dir, "manifest.json")
+            while time.time() < deadline and not self.stop_event.is_set():
+                st = m.estado_catalogo(h)
+                if st.get("complete") and os.path.isfile(manifest_path):
+                    break
+                prog = st.get("progress") or 0
+                if prog != last_progress:
+                    last_progress, last_move = prog, time.time()
+                    deadline = max(deadline, time.time() + timeout)
+                if time.time() - last_move > max(10, timeout / 3):
+                    break
+                time.sleep(0.5)
+            else:
+                st = {}
+            if self.stop_event.is_set() or not os.path.isfile(manifest_path):
+                try:
+                    m.quitar(h)
+                except Exception:  # noqa: BLE001
+                    pass
+                shutil.rmtree(dest_root, ignore_errors=True)
+                return False
+            try:
+                manifest = _load_json(manifest_path, {})
+                cp.validate_manifest_fields(manifest)
+                required = cp.bundle_required_paths(manifest, wanted_shards)
+            except Exception:  # noqa: BLE001
+                try:
+                    m.quitar(h)
+                except Exception:  # noqa: BLE001
+                    pass
+                shutil.rmtree(dest_root, ignore_errors=True)
+                return False
+            m.agregar_catalogo(h, announcement["magnet"], dest_root, bundle_name, archivos=required)
+            last_progress = -1
+            last_move = time.time()
+            deadline = time.time() + timeout
+        else:
+            m.agregar_catalogo(h, announcement["magnet"], dest_root, bundle_name)
         while time.time() < deadline and not self.stop_event.is_set():
             st = m.estado_catalogo(h)
             if st.get("complete"):
@@ -968,6 +1486,7 @@ class CatalogManager:
             prog = st.get("progress") or 0
             if prog != last_progress:
                 last_progress, last_move = prog, time.time()
+                deadline = max(deadline, time.time() + timeout)
             if time.time() - last_move > max(10, timeout / 3):
                 break
             time.sleep(0.5)
@@ -1038,7 +1557,7 @@ class CatalogManager:
             with self.lock:
                 self.busy = False
 
-    def _existing_valid(self, pk, state):
+    def _existing_valid(self, pk, state, wanted_shards=None):
         if not state or not state.get("bundle") or state.get("sequence") is None:
             return None
         root = catalogs_root(self.datos)
@@ -1047,7 +1566,8 @@ class CatalogManager:
         if not os.path.isfile(os.path.join(path, "manifest.json")):
             return None
         try:
-            manifest, raw, digest = cp.verify_bundle(path, state.get("manifest_sha256"), pk, None)
+            manifest, raw, digest = cp.verify_bundle(
+                path, state.get("manifest_sha256"), pk, None, wanted_shards=wanted_shards)
             if int(manifest["sequence"]) != int(state["sequence"]):
                 return None
             return manifest, raw, digest, path
@@ -1092,17 +1612,23 @@ class CatalogManager:
         reg.setdefault("publishers", {})
         last_error = None
         outdated_only = False
+        wanted = _wanted_shard_tokens(cfg) or None
         for pub in pubs:
             pk = pub["pubkey_hex"]
             state = reg["publishers"].get(pk) or {}
-            existing = self._existing_valid(pk, state)
+            existing = self._existing_valid(pk, state, wanted)
             ann = announcements.get(pk)
-            # Reject rollback announcements even before touching the network.
-            if ann and state and state.get("sequence") is not None and int(ann["sequence"]) <= int(state["sequence"]):
-                outdated_only = True
-                last_error = "anuncio antiguo (rollback rechazado)"
-                ann = None
-            if existing is not None and ann is None:
+            # Reject sequence rollback and equivocation for the accepted sequence.
+            if ann and state and state.get("sequence") is not None:
+                same_manifest = ann.get("manifest_sha256") == state.get("manifest_sha256")
+                if int(ann["sequence"]) < int(state["sequence"]) or (
+                        int(ann["sequence"]) == int(state["sequence"]) and not same_manifest):
+                    outdated_only = True
+                    last_error = "anuncio antiguo (rollback rechazado)"
+                    ann = None
+            if existing is not None and (ann is None or (
+                    int(ann["sequence"]) == int(state.get("sequence")) and
+                    ann.get("manifest_sha256") == state.get("manifest_sha256"))):
                 manifest, raw, digest, path = existing
                 if reg.get("active") != pk:
                     self._activate(reg, pub, {
@@ -1138,7 +1664,8 @@ class CatalogManager:
             # 1) already downloaded but not yet activated?
             if os.path.isdir(bundle_dir):
                 try:
-                    manifest, raw, digest = cp.verify_bundle(bundle_dir, ann["manifest_sha256"], pk, state_for_chain)
+                    manifest, raw, digest = cp.verify_bundle(
+                        bundle_dir, ann["manifest_sha256"], pk, state_for_chain, wanted_shards=wanted)
                     if int(manifest["sequence"]) != int(ann["sequence"]):
                         raise ProtocolError("announcement/manifest sequence mismatch")
                     verified = (manifest, raw, digest)
@@ -1148,9 +1675,12 @@ class CatalogManager:
             # 2) torrent via existing session
             if verified is None:
                 try:
-                    got = self._download_torrent(ann, dest_root, float(cfg.get("catalogo_torrent_timeout") or 30))
+                    got = self._download_torrent(ann, dest_root,
+                                                 float(cfg.get("catalogo_torrent_timeout") or 30),
+                                                 wanted_shards=wanted)
                     if got and os.path.isdir(bundle_dir):
-                        manifest, raw, digest = cp.verify_bundle(bundle_dir, ann["manifest_sha256"], pk, state_for_chain)
+                        manifest, raw, digest = cp.verify_bundle(
+                            bundle_dir, ann["manifest_sha256"], pk, state_for_chain, wanted_shards=wanted)
                         if int(manifest["sequence"]) != int(ann["sequence"]):
                             raise ProtocolError("announcement/manifest sequence mismatch")
                         verified = (manifest, raw, digest)
@@ -1161,8 +1691,11 @@ class CatalogManager:
                 source = "http"
                 try:
                     os.makedirs(dest_root, exist_ok=True)
-                    bundle_dir = download_http_bundle(ann, dest_root, timeout=float(cfg.get("catalogo_http_timeout") or 90))
-                    manifest, raw, digest = cp.verify_bundle(bundle_dir, ann["manifest_sha256"], pk, state_for_chain)
+                    bundle_dir = download_http_bundle(ann, dest_root,
+                                                      timeout=float(cfg.get("catalogo_http_timeout") or 90),
+                                                      wanted_shards=wanted)
+                    manifest, raw, digest = cp.verify_bundle(
+                        bundle_dir, ann["manifest_sha256"], pk, state_for_chain, wanted_shards=wanted)
                     if int(manifest["sequence"]) != int(ann["sequence"]):
                         raise ProtocolError("announcement/manifest sequence mismatch")
                     verified = (manifest, raw, digest)
@@ -1186,6 +1719,7 @@ class CatalogManager:
             try:
                 m = self.motor_fn(True)
                 info = dict(new_state)
+                archivos = cp.bundle_required_paths(manifest, wanted) if manifest.get("catalog", {}).get("shards") else None
                 if source == "http":
                     tb = None
                     try:
@@ -1195,7 +1729,7 @@ class CatalogManager:
                     except Exception:  # noqa: BLE001
                         pass
                     m.agregar_catalogo(ann["infohash"], ann["magnet"], dest_root,
-                                       bundle_name, torrent_bytes=tb)
+                                       bundle_name, torrent_bytes=tb, archivos=archivos)
                 else:
                     self._seed_bundle(m, info)
             except Exception as exc:  # noqa: BLE001

@@ -16,7 +16,8 @@ except ImportError:  # the HTTP-only path still works without coincurve
     PrivateKey = None
     PublicKeyXOnly = None
 
-CATALOG_FORMAT = "unburned-catalog/1"
+CATALOG_FORMAT = "unburned-catalog/2"
+CATALOG_FORMAT_V1 = "unburned-catalog/1"
 ANNOUNCE_FORMAT = "unburned-announce/1"
 ANNOUNCE_KIND = 30078
 ANNOUNCE_D_TAG = "unburned/catalog/1"
@@ -175,7 +176,8 @@ def manifest_signing_hash(manifest):
 def validate_manifest_fields(manifest):
     if not isinstance(manifest, dict):
         raise ProtocolError("manifest must be an object")
-    if manifest.get("format") != CATALOG_FORMAT:
+    fmt = manifest.get("format")
+    if fmt not in (CATALOG_FORMAT, CATALOG_FORMAT_V1):
         raise ProtocolError("unsupported manifest format")
     pubkey = manifest.get("publisher")
     if not isinstance(pubkey, str) or not HEX64_RE.match(pubkey):
@@ -206,7 +208,83 @@ def validate_manifest_fields(manifest):
             raise ProtocolError("invalid file sha256")
     if not isinstance(manifest.get("catalog"), dict):
         raise ProtocolError("invalid catalog summary")
+    shards = manifest["catalog"].get("shards")
+    if shards is not None:
+        if fmt != CATALOG_FORMAT:
+            raise ProtocolError("shards require catalog format v2")
+        if not isinstance(shards, list) or not shards:
+            raise ProtocolError("invalid catalog shards")
+        shard_ids = set()
+        for shard in shards:
+            if not isinstance(shard, dict):
+                raise ProtocolError("invalid shard entry")
+            sid = shard.get("id")
+            if not isinstance(sid, str) or not sid or sid in shard_ids:
+                raise ProtocolError("invalid or duplicate shard id")
+            shard_ids.add(sid)
+            spath = shard.get("path")
+            if not isinstance(spath, str) or not spath or spath.startswith("/") or "\\" in spath or ".." in spath.split("/"):
+                raise ProtocolError("unsafe shard path in manifest")
+            if spath not in seen:
+                raise ProtocolError("shard path not listed in manifest files")
+            if not isinstance(shard.get("books"), int) or isinstance(shard.get("books"), bool) or shard["books"] < 0:
+                raise ProtocolError("invalid shard book count")
+            for field in ("languages", "collections"):
+                vals = shard.get(field, [])
+                if not isinstance(vals, list) or any(not isinstance(x, str) for x in vals):
+                    raise ProtocolError(f"invalid shard {field}")
     return True
+
+
+def shard_selection(manifest, wanted_shards=None):
+    """Return selected shard records for a manifest.
+
+    wanted_shards=None/empty selects all shards. A token matches a shard id, one of
+    its languages, or one of its collections. Raises ProtocolError on unknown tokens.
+    """
+    shards = ((manifest.get("catalog") or {}).get("shards") or [])
+    if not shards:
+        if wanted_shards:
+            raise ProtocolError("snapshot has no shards")
+        return []
+    tokens = []
+    if wanted_shards:
+        if isinstance(wanted_shards, str):
+            wanted_shards = [x for x in re.split(r"[,\s]+", wanted_shards) if x]
+        tokens = [str(x).strip().lower() for x in wanted_shards if str(x).strip()]
+    if not tokens:
+        return list(shards)
+    selected, matched = [], set()
+    for shard in shards:
+        vals = {shard["id"].lower()}
+        vals.update(str(x).lower() for x in shard.get("languages") or [])
+        vals.update(str(x).lower() for x in shard.get("collections") or [])
+        if vals & set(tokens):
+            selected.append(shard)
+            matched |= vals & set(tokens)
+    if not selected:
+        raise ProtocolError(f"no catalog shards match: {', '.join(tokens)}")
+    unknown = sorted(set(tokens) - matched)
+    # A token like "en" may match the shard id "lang-en" via the language metadata;
+    # if a configured token did not match anything, fail loudly rather than silently
+    # downloading an incomplete catalog.
+    if unknown:
+        raise ProtocolError(f"unknown catalog shard selector: {', '.join(unknown)}")
+    return selected
+
+
+def bundle_required_paths(manifest, wanted_shards=None):
+    """Relative file paths that must exist for a (possibly selective) snapshot."""
+    declared = [entry["path"] for entry in manifest["files"]]
+    shards = (manifest.get("catalog") or {}).get("shards") or []
+    if not shards:
+        return list(declared)
+    selected = shard_selection(manifest, wanted_shards)
+    shard_paths = {s["path"] for s in shards}
+    required = [s["path"] for s in selected]
+    # Any non-shard files in the manifest (e.g. shared metadata) are always required.
+    required.extend(p for p in declared if p not in shard_paths)
+    return required
 
 
 def sign_manifest(manifest, private_key):
@@ -241,7 +319,7 @@ def bundle_name(publisher_hex, sequence):
     return f"unburned-catalog-{publisher_hex[:8]}-{int(sequence)}"
 
 
-def verify_bundle(bundle_dir, expected_manifest_sha256=None, trusted_publisher=None, state=None):
+def verify_bundle(bundle_dir, expected_manifest_sha256=None, trusted_publisher=None, state=None, wanted_shards=None):
     """Verify a snapshot directory and anti-rollback chain.
 
     state: None or {"sequence": int, "manifest_sha256": str} of the last accepted snapshot.
@@ -269,7 +347,10 @@ def verify_bundle(bundle_dir, expected_manifest_sha256=None, trusted_publisher=N
         if manifest.get("prev_manifest_sha256") != state.get("manifest_sha256"):
             raise ProtocolError("manifest chain mismatch")
     declared = {entry["path"] for entry in manifest["files"]}
+    required = set(bundle_required_paths(manifest, wanted_shards))
     for entry in manifest["files"]:
+        if entry["path"] not in required:
+            continue
         full = os.path.join(bundle_dir, *entry["path"].split("/"))
         if not os.path.isfile(full):
             raise ProtocolError(f"missing bundle file: {entry['path']}")

@@ -375,10 +375,21 @@ def main(argv=None):
         if bundle_dir.exists():
             shutil.rmtree(bundle_dir)
         mirrors = [m.strip() for m in a.mirror_url if m.strip()]
-        manifest, manifest_bytes, torrent_bytes, infohash, magnet = ct.write_bundle(
-            data_files, str(bundle_dir), pub, sequence,
-            created_at=a.created_at, prev_manifest_sha256=prev_sha,
-            catalog_summary=summary, private_key=key, mirrors=mirrors)
+        rows = _read_tsv_rows(Path(data_files[ct.CATALOG_DATA_FILE])) if ct.CATALOG_DATA_FILE in data_files else []
+        torrents_raw = []
+        if ct.CATALOG_TORRENTS_FILE in data_files:
+            try:
+                with gzip.open(data_files[ct.CATALOG_TORRENTS_FILE], "rt", encoding="utf-8") as fh:
+                    torrents_raw = json.load(fh)
+            except Exception as exc:  # noqa: BLE001
+                _die(f"invalid normalized torrents data: {exc}")
+        try:
+            manifest, manifest_bytes, torrent_bytes, infohash, magnet = ct.write_sharded_bundle(
+                rows, torrents_raw, str(bundle_dir), pub, sequence, created_at=a.created_at,
+                prev_manifest_sha256=prev_sha, private_key=key, mirrors=mirrors,
+                snapshot_date=summary.get("snapshot_date"))
+        except cp.ProtocolError as exc:
+            _die(str(exc))
         torrent_path = out_dir / f"{bundle_name}.torrent"
         torrent_path.write_bytes(torrent_bytes)
         manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()

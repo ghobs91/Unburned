@@ -93,9 +93,11 @@ flowchart LR
     E --> F
 ```
 
-The catalog is a signed snapshot distributed as a BitTorrent torrent and discoverable through
+The catalog is a signed, sharded snapshot distributed as a BitTorrent torrent and discoverable through
 Nostr relays; the app verifies it, keeps it active and seeds it, then answers searches and plans
-locally. HTTP catalog mirrors remain as a fallback, and downloads still use the built-in engine or
+locally. Snapshots are split into self-contained SQLite + FTS5 shards by language/collection, so a
+client can download and verify only the shards it subscribes to (for example `es`) instead of the
+whole catalog. HTTP catalog mirrors remain as a fallback, and downloads still use the built-in engine or
 your own qBittorrent if you prefer.
 
 ## 🖼️ A look inside
@@ -167,12 +169,13 @@ antivirus flag that kind of file. Check its SHA-256, or run it from source: it i
 
 ## 🗂️ The catalog
 
-Catalog snapshots are signed with a publisher's secp256k1 key and distributed as v1 BitTorrent
+Catalog snapshots are signed with a publisher's secp256k1 key and distributed as BitTorrent
 torrents; HTTP mirrors of the same bundle are optional web seeds. Clients can discover the latest
 announcement through Nostr relays (kind 30078, NIP-78) from an ordered list of trusted publisher
-npubs, verify the manifest signature, sequence chain and every file hash, then seed the active and
-previous snapshots. In **Settings → Catalog** you choose Nostr + torrent or HTTP only, manage trusted
-publishers and relays, and see the active snapshot and whether it is seeding. The existing HTTP
+npubs, verify the manifest signature, sequence chain and every selected file hash, then seed the
+active and previous snapshots. **Settings → Catalog** lets you choose Nostr + torrent or HTTP only,
+select catalog shards/languages (empty downloads all), manage trusted publishers and relays, and see
+the active snapshot and whether it is seeding. The existing HTTP
 mirror list (**Settings → Catalog server**) is still used as a fallback and whenever no publisher is
 trusted. Publishing a snapshot and running a mirror are described in
 [docs/DECENTRALIZED_CATALOG.md](docs/DECENTRALIZED_CATALOG.md).

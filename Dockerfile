@@ -2,7 +2,9 @@
 #   docker build -t unburned .
 FROM python:3.12-slim
 RUN pip install --no-cache-dir libtorrent coincurve websockets certifi \
- && useradd -m -u 1000 unburned
+ && useradd -m -u 1000 unburned \
+ && mkdir -p /data /downloads \
+ && chown unburned:unburned /data /downloads
 WORKDIR /app
 COPY unburned_nucleo.py unburned.py motor_piezas.py catalog_protocol.py nostr_discovery.py catalog_torrent.py ui.html ./
 USER unburned

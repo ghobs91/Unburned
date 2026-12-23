@@ -1,10 +1,11 @@
 # Decentralized catalog
 
-The catalog is metadata, not books: one compressed TSV (`catalog.tsv.gz`) and one compressed
-torrent index (`torrents.json.gz`), exported from the same backing dataset the HTTP catalog server
-serves. A snapshot is a signed manifest plus those files. The app can obtain a snapshot from a
-BitTorrent swarm seeded by any client and discover announcements through Nostr relays, while the
-existing HTTP catalog mirrors remain as a fallback.
+The catalog is metadata, not books. Current v2 snapshots are self-contained SQLite + FTS5 shards
+(keyed by language or collection), plus a signed `manifest.json` that describes their hashes and
+metadata. The legacy v1 (`catalog.tsv.gz` + `torrents.json.gz`) remains accepted for existing
+snapshots. A snapshot is distributed as a BitTorrent torrent and discovered through Nostr relays,
+while the existing HTTP catalog mirrors remain as a fallback. Clients can subscribe to selected
+shards (for example `es`) and download only those files, both over BitTorrent and HTTP.
 
 ## How the catalog was fetched before
 
@@ -18,7 +19,8 @@ existing HTTP catalog mirrors remain as a fallback.
   `/api/neighbors`, `/api/plan`) so search, book details and planning work with no catalog server.
 - Settings live in `data/config.json` (English keys on disk; the app maps them to Spanish internal
   keys in `CLAVES`). Catalog settings: `catalog_source` (`nostr` or `http`), `catalog_publishers`
-  (ordered `[{"pubkey_hex","npub","label"}]`), `catalog_relays`, `catalog_refresh_hours` (default
+  (ordered `[{"pubkey_hex","npub","label"}]`), `catalog_relays`, `catalog_shards` (list of
+  shard ids/languages/collections; empty = all shards), `catalog_refresh_hours` (default
   24), `catalog_keep` (default 2), `catalog_nostr_timeout`, `catalog_torrent_timeout`,
   `catalog_http_timeout`.
 - The libtorrent session is created once by `motor_piezas.Motor` (via `unburned.motor()`) and used
@@ -37,9 +39,16 @@ existing HTTP catalog mirrors remain as a fallback.
 
 ```
 manifest.json
-catalog.tsv.gz
-torrents.json.gz
+shards/lang-es.sqlite
+shards/lang-en.sqlite
+...
 ```
+
+Each shard is a standalone SQLite database with a `books` table and an FTS5 index over titles,
+authors, descriptions and other searchable metadata. Torrent references needed by its rows are
+embedded in the shard, so a selected shard is sufficient for local search, book details and
+sparse-plan generation. Legacy v1 bundles contain `manifest.json`, `catalog.tsv.gz` and
+`torrents.json.gz` and are still accepted.
 
 `manifest.json` is UTF-8 JSON. The signature covers the canonical form: JSON with sorted keys, no
 whitespace, `ensure_ascii=false`, excluding `sig`; the digest signed is
@@ -47,13 +56,24 @@ whitespace, `ensure_ascii=false`, excluding `sig`; the digest signed is
 
 ```json
 {
-  "format": "unburned-catalog/1",
+  "format": "unburned-catalog/2",
   "publisher": "<64-hex x-only secp256k1 pubkey>",
   "sequence": 42,
   "created_at": 1790000000,
   "prev_manifest_sha256": "<64-hex or null>",
-  "files": [{"path": "catalog.tsv.gz", "size": 1234, "sha256": "<64-hex>"}],
-  "catalog": {"books": 123456, "torrents": 789, "snapshot_date": "2026-02-08"},
+  "files": [
+    {"path": "shards/lang-es.sqlite", "size": 123456, "sha256": "<64-hex>"}
+  ],
+  "catalog": {
+    "format_version": 2,
+    "books": 123456,
+    "torrents": 789,
+    "snapshot_date": "2026-02-08",
+    "shards": [
+      {"id": "lang-es", "path": "shards/lang-es.sqlite", "books": 1000,
+       "bytes": 123456, "languages": ["es"], "collections": ["clasicos"]}
+    ]
+  },
   "sig": "<128-hex BIP-340 signature>"
 }
 ```
@@ -65,6 +85,8 @@ Rules:
   for the first snapshot.
 - `files` lists every file except `manifest.json` with size and SHA-256; paths are relative, no
   traversal, and the bundle must not contain undeclared files.
+- In v2, `catalog.shards` describes each shard; a shard selector token may match a shard `id`, one of
+  its `languages`, or one of its `collections`.
 - The bundle directory is `unburned-catalog-<first 8 hex of publisher>-<sequence>`.
 
 BIP-340 Schnorr is implemented with `coincurve` for both Nostr events and manifest signatures (the
@@ -79,6 +101,12 @@ qBittorrent and existing magnet handling. The private flag is off and no tracker
 DHT and PEX provide discovery. Each optional HTTP mirror of the bundle is added as a BEP 19 web seed
 (`add_url_seed`), so mirrors and seeders are interchangeable; every byte is still verified against
 the manifest hashes before activation.
+
+With selected shards (`catalog_shards`), the client downloads only `manifest.json` first, computes
+the required file list, and narrows libtorrent file priorities to those files (or fetches only
+those paths over HTTP). It verifies only the selected shards plus shared manifest files; corrupt or
+missing unselected shards do not block activation. Progress and completion are measured over the
+selected files.
 
 ## Nostr announcement
 
@@ -110,18 +138,19 @@ outbound websockets (plus `certifi` for TLS trust); no listening ports or servic
 - Client settings hold an ordered list of trusted publishers (`{pubkey_hex, npub, label}`) and a
   list of relay URLs. Default relays are public relays (`relay.damus.io`, `nos.lol`,
   `relay.primal.net`, `relay.nostr.band`) and can be overridden. Trusted publishers are empty by
-  default and can come from `catalog_publishers` in config, `LASTSHELF_TRUSTED_PUBLISHERS`, or
+  default and can come from `catalog_publishers` in config, `UNBURNED_TRUSTED_PUBLISHERS`, or
   `data/trusted_publishers.json`. No publisher is hardcoded; the UI can add/remove an npub.
 - With trusted publishers configured, the app tries Nostr discovery → torrent first, and falls back
   to the HTTP mirror URL from the announcement on failure or stall; if none are configured it
   behaves exactly like the old HTTP-only app.
 - v1 uses the first publisher in the ordered trust list that has a valid snapshot. Cross-publisher
   merging is out of scope for v1 (future work).
-- Per publisher the client stores the highest accepted `sequence` and manifest hash. It rejects any
-  announcement whose `sequence` is `<=` the accepted one, whose event signature or author does not
+- Per publisher the client stores the highest accepted `sequence` and manifest hash. It rejects an
+  announcement with a lower `sequence`, or the same `sequence` with a different manifest hash, as
+  well as one whose event signature or author does not
   match a trusted publisher, whose `manifest_sha256` does not match the downloaded manifest, whose
   manifest signature is invalid, whose `prev_manifest_sha256` does not match the previously accepted
-  manifest (except the first accepted snapshot), or whose file size/hash does not match.
+  manifest (except the first accepted snapshot), or whose selected file size/hash does not match.
 - A failed refresh never deletes a working catalog. The previous snapshot is kept as fallback and
   both active and previous snapshots keep seeding while the app runs; snapshots older than
   `catalog_keep` (default 2) are garbage-collected.
@@ -164,12 +193,13 @@ python tools/publish_catalog.py --catalog /path/to/export \
   --relay wss://relay.damus.io --output-dir ./snapshots
 ```
 
-`--catalog` accepts a directory containing `catalog.tsv[.gz]` and `torrents.json[.gz]`, or a TSV /
-JSON file. By default the sequence is the previous local snapshot's sequence + 1; `--created-at`,
-`--notes`, and repeated `--mirror-url` / `--relay` are optional. The command prints publisher hex,
-npub, sequence, snapshot directory, `.torrent`, manifest hash, infohash, magnet and event id. A
-mirror is just an HTTP server serving the snapshot directory (for example `python -m http.server`)
-at the mirror URL.
+`--catalog` accepts a directory containing v1 `catalog.tsv[.gz]` and `torrents.json[.gz]`, or a TSV /
+JSON / SQLite file. The publisher builds v2 sharded bundles automatically (sharded by primary
+language; rows without a language go to `lang-other`). By default the sequence is the previous local
+snapshot's sequence + 1; `--created-at`, `--notes`, and repeated `--mirror-url` / `--relay` are
+optional. The command prints publisher hex, npub, sequence, snapshot directory, `.torrent`, manifest
+hash, infohash, magnet and event id. A mirror is just an HTTP server serving the snapshot directory
+(for example `python -m http.server`) at the mirror URL.
 
 ## Manual end-to-end verification
 
