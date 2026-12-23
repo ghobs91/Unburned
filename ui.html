@@ -605,6 +605,21 @@ table.t-motor th:nth-child(6){width:11%}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- COMPROBACIÓN DE PERSONA (Cloudflare Turnstile) -->
+<div id="humano" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="humano-titulo">
+  <div class="modal-caja" style="max-width:500px;text-align:center">
+    <button class="x modal-x" id="humano-x" type="button" data-tt="humano.cerrar">×</button>
+    <h2 id="humano-titulo" data-t="humano.titulo">Comprobación de persona</h2>
+    <p class="gris" data-t="humano.texto"></p>
+    <div id="humano-ts" style="min-height:70px;display:flex;justify-content:center"></div>
+    <p id="humano-error" class="peq oculto" style="color:var(--rojo)" role="alert"></p>
+    <div class="modal-pie" style="justify-content:center">
+      <button class="btn pri oculto" id="humano-otra" type="button" data-t="humano.reintentar"></button>
+      <button class="btn" id="humano-cerrar" type="button" data-t="humano.cerrar"></button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* ================================================================ idiomas */
 const TXT = {
@@ -882,6 +897,9 @@ Object.assign(TXT.pt, {
 Object.assign(TXT.es, {"plan.calculando":"Calculando…","plan.espera":"El servidor está buscando tus libros entre millones de registros; puede tardar un poco."});
 Object.assign(TXT.en, {"plan.calculando":"Calculating…","plan.espera":"The server is looking for your books among millions of records; it may take a moment."});
 Object.assign(TXT.pt, {"plan.calculando":"Calculando…","plan.espera":"O servidor está procurando seus livros entre milhões de registros; pode demorar um pouco."});
+Object.assign(TXT.es, {"humano.titulo":"Comprobación de persona","humano.texto":"El catálogo pide una comprobación rápida para confirmar que eres una persona. Complétala abajo para buscar.","humano.error":"No se pudo completar la comprobación. Si bloqueas scripts, permite challenges.cloudflare.com.","humano.reintentar":"Reintentar","humano.cerrar":"Cerrar","humano.cancelado":"Comprobación cancelada."});
+Object.assign(TXT.en, {"humano.titulo":"Human check","humano.texto":"The catalog asks for a quick check to confirm you're a person. Complete it below to search.","humano.error":"The check could not be completed. If you block scripts, allow challenges.cloudflare.com.","humano.reintentar":"Try again","humano.cerrar":"Close","humano.cancelado":"Check cancelled."});
+Object.assign(TXT.pt, {"humano.titulo":"Verificação de pessoa","humano.texto":"O catálogo pede uma verificação rápida para confirmar que você é uma pessoa. Conclua-a abaixo para buscar.","humano.error":"Não foi possível concluir a verificação. Se você bloqueia scripts, permita challenges.cloudflare.com.","humano.reintentar":"Tentar de novo","humano.cerrar":"Fechar","humano.cancelado":"Verificação cancelada."});
 Object.assign(TXT.es, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (solo las piezas de tus libros)","motor.paquete":"el paquete entero pesa {p}","motor.registro":"Registro"});
 Object.assign(TXT.en, {"motor.pares":"{s} seeders · {p} connected","motor.bajado":"{a} of {b} (only the pieces with your books)","motor.paquete":"the whole package is {p}","motor.registro":"Log"});
 Object.assign(TXT.pt, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (só as peças dos seus livros)","motor.paquete":"o pacote inteiro tem {p}","motor.registro":"Registro"});
@@ -1443,12 +1461,94 @@ function parametros(pagina) {
   p.set("pagina", pagina || 1);
   return p;
 }
+const TURNSTILE_KEY = "0x4AAAAAAG24B-M0Qhsy2Wnm";
+let PASE = ""; try { PASE = localStorage.getItem("pase") || ""; } catch (_) {}
+let turnstileCarga = null, paseEnCurso = null;
+function cargarTurnstile() {
+  if (window.turnstile) return Promise.resolve();
+  if (turnstileCarga) return turnstileCarga;
+  turnstileCarga = new Promise((ok, mal) => {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.onload = () => ok();
+    s.onerror = () => { s.remove(); turnstileCarga = null; mal(new Error(t("humano.error"))); };
+    document.head.append(s);
+  });
+  return turnstileCarga;
+}
+function olvidarPase() { PASE = ""; try { localStorage.removeItem("pase"); } catch (_) {} }
+function pedirPase() {
+  if (paseEnCurso) return paseEnCurso;
+  const caja = $("#humano"), ts = $("#humano-ts"), err = $("#humano-error"), otra = $("#humano-otra");
+  paseEnCurso = new Promise(resolve => {
+    let wid = null, hecho = false, version = 0;
+    const terminar = ok => {
+      if (hecho) return; hecho = true; version++;
+      if (wid !== null) { try { turnstile.remove(wid); } catch (_) {} wid = null; }
+      ts.innerHTML = ""; caja.classList.add("oculto");
+      window.removeEventListener("keydown", tecla); caja.onclick = otra.onclick = $("#humano-cerrar").onclick = $("#humano-x").onclick = null;
+      resolve(ok);
+    };
+    const tecla = e => { if (e.key === "Escape") terminar(false); };
+    const fallo = msg => {
+      if (hecho) return;
+      err.textContent = msg || t("humano.error"); err.classList.remove("oculto");
+      otra.classList.remove("oculto"); otra.disabled = false;
+    };
+    const abrir = async () => {
+      const v = ++version;
+      err.classList.add("oculto"); otra.classList.add("oculto"); otra.disabled = true;
+      if (wid !== null) { try { turnstile.remove(wid); } catch (_) {} wid = null; }
+      ts.innerHTML = `<span class="girando" aria-hidden="true"></span>`;
+      try {
+        await cargarTurnstile();
+        if (hecho || v !== version) return;
+        ts.innerHTML = "";
+        wid = turnstile.render(ts, {
+          sitekey: TURNSTILE_KEY, theme: document.documentElement.dataset.tema === "oscuro" ? "dark" : "light", language: LANG,
+          callback: async token => {
+            if (hecho || v !== version) return;
+            try {
+              const r = await api("/api/human", {token});
+              if (!r.pass) throw new Error(t("humano.error"));
+              if (hecho || v !== version) return;
+              PASE = r.pass; try { localStorage.setItem("pase", PASE); } catch (_) {}
+              terminar(true);
+            } catch (e) { fallo(e.message); }
+          },
+          "error-callback": () => { fallo(); return true; },
+          "timeout-callback": () => fallo()
+        });
+      } catch (e) { fallo(e.message); }
+    };
+    caja.classList.remove("oculto");
+    window.addEventListener("keydown", tecla);
+    caja.onclick = e => { if (e.target === caja) terminar(false); };
+    $("#humano-cerrar").onclick = $("#humano-x").onclick = () => terminar(false);
+    otra.onclick = abrir;
+    abrir();
+  }).finally(() => { paseEnCurso = null; });
+  return paseEnCurso;
+}
 async function buscar(pagina, mantenerFacetas) {
   const p = parametros(pagina);
   if (![...p.keys()].some(k => !["orden","pagina","tipo"].includes(k))) return;
   $("#resultados").innerHTML = cargandoHtml("buscar.buscando");
   try {
-    const r = await api("/api/search?" + p);
+    let r = null;
+    for (let intento = 0; ; intento++) {
+      try {
+        r = await api("/api/search?" + p + (PASE ? "&pase=" + encodeURIComponent(PASE) : ""));
+        break;
+      } catch (e) {
+        if (intento < 2 && /human check needed/i.test(e.message)) {
+          olvidarPase();
+          if (!await pedirPase()) { $("#resultados").innerHTML = `<div class="vacio">${esc(t("humano.cancelado"))}</div>`; return; }
+          continue;
+        }
+        throw e;
+      }
+    }
     ultimaBusqueda = r;
     if (!mantenerFacetas) pintarFacetas(r);
     pintarResultados();

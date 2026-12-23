@@ -2472,6 +2472,11 @@ class Local(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             b = json.loads(self.rfile.read(n) or b"{}")
+            if u.path == "/api/human":
+                token = str(b.get("token") or "").strip()
+                if not token or len(token) > 2048:
+                    raise ValueError("token required")
+                return self.responder(remoto("/api/human", {"token": token}, timeout=30))
             if u.path == "/api/comunidad/registro":
                 return self.responder(comunidad_registrar(str(b.get("apodo") or "")))
             if u.path == "/api/comunidad/token":
