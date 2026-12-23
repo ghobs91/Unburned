@@ -2,7 +2,7 @@
 """Minimal Nostr relay client for catalog discovery (NIP-01 / NIP-78).
 
 Only outbound websocket connections; no listening ports and no accounts. The
-client subscribes for kind 30078 events tagged d=lastshelf/catalog/1 authored
+client subscribes for kind 30078 events tagged d=unburned/catalog/1 authored
 by the trusted publishers, verifies every event locally, and returns the
 newest valid announcement per publisher. Heavy Nostr SDKs are deliberately not
 required: websockets + coincurve cover everything here.
@@ -174,7 +174,7 @@ def publish_event(relays, event, timeout=8.0):
 def make_announcement_event(private_key, created_at, manifest_sha256, sequence, infohash, magnet,
                             size, files, mirrors, notes="", aux=b""):
     content = {
-        "format": "lastshelf-announce/1",
+        "format": "unburned-announce/1",
         "manifest_sha256": manifest_sha256,
         "sequence": int(sequence),
         "infohash": infohash.lower(),

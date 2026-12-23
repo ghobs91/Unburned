@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Build, sign, torrent and publish a Last Shelf / Unburned catalog snapshot.
+"""Build, sign, torrent and publish a catalog snapshot for The Unburned.
 
 The private publisher key never leaves this process or its key file. Publishing is
 a CLI-only operation; the desktop app is a consumer.
@@ -31,9 +31,9 @@ import catalog_protocol as cp  # noqa: E402
 import catalog_torrent as ct  # noqa: E402
 import nostr_discovery as nd  # noqa: E402
 
-DEFAULT_KEY_FILE = "~/.config/lastshelf/publisher.key"
-DEFAULT_OUTPUT_DIR = "~/.config/lastshelf/snapshots"
-DEFAULT_SEQ_DIRS = ("lastshelf-catalog-*",)
+DEFAULT_KEY_FILE = "~/.config/unburned/publisher.key"
+DEFAULT_OUTPUT_DIR = "~/.config/unburned/snapshots"
+DEFAULT_SEQ_DIRS = ("unburned-catalog-*",)
 
 
 def _die(msg, code=2):
@@ -295,7 +295,7 @@ def _prepare_catalog(catalog_path, workdir):
 def find_previous(output_dir, pubkey):
     """Return (sequence, manifest_sha256) of newest local snapshot for this publisher."""
     out = Path(output_dir).expanduser()
-    prefix = f"lastshelf-catalog-{pubkey[:8]}-"
+    prefix = f"unburned-catalog-{pubkey[:8]}-"
     best = None
     if out.is_dir():
         for d in out.iterdir():
@@ -314,7 +314,7 @@ def find_previous(output_dir, pubkey):
 
 
 def build_parser():
-    ap = argparse.ArgumentParser(description="Build/sign/torrent/publish a signed Last Shelf catalog snapshot")
+    ap = argparse.ArgumentParser(description="Build/sign/torrent/publish a signed catalog snapshot for The Unburned")
     ap.add_argument("--gen-key", action="store_true", help="generate a publisher keypair and write the private key")
     ap.add_argument("--force", action="store_true", help="with --gen-key: overwrite an existing key file")
     ap.add_argument("--catalog", help="source data: directory, TSV/TSV.GZ, torrents JSON or SQLite db")
@@ -367,7 +367,7 @@ def main(argv=None):
 
     bundle_name = cp.bundle_name(pub, sequence)
     bundle_dir = out_dir / bundle_name
-    workdir = tempfile.mkdtemp(prefix="lastshelf-publish-")
+    workdir = tempfile.mkdtemp(prefix="unburned-publish-")
     try:
         data_files, summary = _prepare_catalog(a.catalog, workdir)
         if summary.get("books") == 0 and summary.get("torrents") == 0:

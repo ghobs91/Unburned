@@ -86,7 +86,7 @@ def load_trusted_publishers(cfg, datos=None):
         else:
             raw = [x for x in raw.replace("\n", ",").split(",") if x.strip()] if "," in raw else raw.split()
     if not raw:
-        env = os.environ.get("LASTSHELF_TRUSTED_PUBLISHERS", "").strip()
+        env = os.environ.get("UNBURNED_TRUSTED_PUBLISHERS", "").strip()
         if env:
             raw = [x for x in env.replace("\n", ",").replace(" ", ",").split(",") if x.strip()]
         else:
@@ -151,7 +151,7 @@ def build_catalog_torrent(bundle_dir, mirrors=()):
     ct.set_priv(False)
     try:
         ct.set_creation_date(int(manifest.get("created_at") or 0))
-        ct.set_creator("Last Shelf catalog")
+        ct.set_creator("The Unburned catalog")
     except Exception:  # noqa: BLE001 - older libtorrent bindings may not expose setters
         pass
     for mirror in mirrors or ():

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Signed catalog manifests and NIP-01 events for The Unburned / Last Shelf.
+"""Signed catalog manifests and NIP-01 events for The Unburned.
 
 One secp256k1 key per publisher. Manifest signatures are BIP-340 Schnorr over
 sha256(canonical JSON without the sig field). Nostr events are signed with the
@@ -16,10 +16,10 @@ except ImportError:  # the HTTP-only path still works without coincurve
     PrivateKey = None
     PublicKeyXOnly = None
 
-CATALOG_FORMAT = "lastshelf-catalog/1"
-ANNOUNCE_FORMAT = "lastshelf-announce/1"
+CATALOG_FORMAT = "unburned-catalog/1"
+ANNOUNCE_FORMAT = "unburned-announce/1"
 ANNOUNCE_KIND = 30078
-ANNOUNCE_D_TAG = "lastshelf/catalog/1"
+ANNOUNCE_D_TAG = "unburned/catalog/1"
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 HEX128_RE = re.compile(r"^[0-9a-f]{128}$")
 
@@ -238,7 +238,7 @@ def bundle_name(publisher_hex, sequence):
     publisher_hex = publisher_hex.lower()
     if not HEX64_RE.match(publisher_hex):
         raise ProtocolError("invalid publisher public key")
-    return f"lastshelf-catalog-{publisher_hex[:8]}-{int(sequence)}"
+    return f"unburned-catalog-{publisher_hex[:8]}-{int(sequence)}"
 
 
 def verify_bundle(bundle_dir, expected_manifest_sha256=None, trusted_publisher=None, state=None):
@@ -356,13 +356,13 @@ def build_announcement(pubkey, created_at, content):
 
 
 def parse_announcement_event(event):
-    """Validate a NIP-01 event and its lastshelf-announce/1 content. Returns parsed dict."""
+    """Validate a NIP-01 event and its unburned-announce/1 content. Returns parsed dict."""
     verify_event(event)
     if event.get("kind") != ANNOUNCE_KIND:
         raise ProtocolError("unexpected event kind")
     tags = event.get("tags") or []
     if not any(isinstance(t, list) and len(t) >= 2 and t[0] == "d" and t[1] == ANNOUNCE_D_TAG for t in tags):
-        raise ProtocolError("missing lastshelf d tag")
+        raise ProtocolError("missing unburned d tag")
     try:
         content = json.loads(event["content"])
     except ValueError as exc:

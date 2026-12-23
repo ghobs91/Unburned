@@ -30,7 +30,7 @@ def test_relay_filter_shape():
     assert f == {
         "kinds": [30078],
         "authors": sorted([PUB_A, PUB_B]),
-        "#d": ["lastshelf/catalog/1"],
+        "#d": ["unburned/catalog/1"],
     }
     assert nd.normalize_relay("relay.example.com/") == "wss://relay.example.com"
     assert nd.normalize_relay("ws://localhost:8080") == "ws://localhost:8080"

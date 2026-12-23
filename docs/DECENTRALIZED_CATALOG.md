@@ -25,7 +25,7 @@ existing HTTP catalog mirrors remain as a fallback.
   for books, the piece engine and catalog seeding. `agregar_catalogo()` tracks catalog handles
   separately so they never appear in “My books”; `estado_catalogo()` exposes their progress.
 - Data paths: `DATOS` is `data/` (or `UNBURNED_DATA`); snapshots live in
-  `data/catalogs/<publisher-hex>/<sequence>/lastshelf-catalog-<pub8>-<sequence>/`, with the active
+  `data/catalogs/<publisher-hex>/<sequence>/unburned-catalog-<pub8>-<sequence>/`, with the active
   pointer and per-publisher state in `data/catalogs/state.json`.
 - `ui.html` keeps translations in `TXT` (Spanish base plus `TXT.en` and `TXT.pt` overrides) and
   renders settings in the `#p-ajustes` panel; catalog settings are in `#set-catalog`.
@@ -47,7 +47,7 @@ whitespace, `ensure_ascii=false`, excluding `sig`; the digest signed is
 
 ```json
 {
-  "format": "lastshelf-catalog/1",
+  "format": "unburned-catalog/1",
   "publisher": "<64-hex x-only secp256k1 pubkey>",
   "sequence": 42,
   "created_at": 1790000000,
@@ -65,7 +65,7 @@ Rules:
   for the first snapshot.
 - `files` lists every file except `manifest.json` with size and SHA-256; paths are relative, no
   traversal, and the bundle must not contain undeclared files.
-- The bundle directory is `lastshelf-catalog-<first 8 hex of publisher>-<sequence>`.
+- The bundle directory is `unburned-catalog-<first 8 hex of publisher>-<sequence>`.
 
 BIP-340 Schnorr is implemented with `coincurve` for both Nostr events and manifest signatures (the
 same secp256k1 keypair). The Nostr pubkey is the 32-byte x-only key in hex; the UI also displays
@@ -82,18 +82,18 @@ the manifest hashes before activation.
 
 ## Nostr announcement
 
-Kind `30078` (NIP-78 addressable data), tag `["d", "lastshelf/catalog/1"]`. `content` is JSON:
+Kind `30078` (NIP-78 addressable data), tag `["d", "unburned/catalog/1"]`. `content` is JSON:
 
 ```json
 {
-  "format": "lastshelf-announce/1",
+  "format": "unburned-announce/1",
   "manifest_sha256": "<64-hex sha256 of manifest.json bytes>",
   "sequence": 42,
   "infohash": "<40-hex btih>",
-  "magnet": "magnet:?xt=urn:btih:<40-hex>&dn=lastshelf-catalog-...",
+  "magnet": "magnet:?xt=urn:btih:<40-hex>&dn=unburned-catalog-...",
   "size": 12345678,
   "files": ["manifest.json", "catalog.tsv.gz", "torrents.json.gz"],
-  "mirrors": ["https://mirror.example/catalog/lastshelf-catalog-ab12cd34-42/"],
+  "mirrors": ["https://mirror.example/catalog/unburned-catalog-ab12cd34-42/"],
   "notes": ""
 }
 ```
@@ -101,7 +101,7 @@ Kind `30078` (NIP-78 addressable data), tag `["d", "lastshelf/catalog/1"]`. `con
 Events are serialized per NIP-01: `id = sha256(JSON([0, pubkey, created_at, kind, tags, content]))`
 (UTF-8, no whitespace, `ensure_ascii=false`) and `sig = schnorr(id)`. The test suite validates
 against the NIP-01 example event vector. The relay client subscribes with
-`{kinds:[30078], authors:[trusted pubkeys], "#d":["lastshelf/catalog/1"]}`, collects events until
+`{kinds:[30078], authors:[trusted pubkeys], "#d":["unburned/catalog/1"]}`, collects events until
 EOSE or a short timeout, picks the highest `created_at` per publisher, and closes. It uses only
 outbound websockets (plus `certifi` for TLS trust); no listening ports or services are added.
 
@@ -148,19 +148,19 @@ outbound websockets (plus `certifi` for TLS trust); no listening ports or servic
 `tools/publish_catalog.py` is the publisher CLI (consumer clients never contain a private key).
 
 ```sh
-# generate a publisher keypair (0600 file, default ~/.config/lastshelf/publisher.key)
+# generate a publisher keypair (0600 file, default ~/.config/unburned/publisher.key)
 python tools/publish_catalog.py --gen-key
 
 # build a snapshot, torrent and signed event without contacting relays
 python tools/publish_catalog.py --catalog /path/to/export \
-  --key-file ~/.config/lastshelf/publisher.key --sequence 0 \
-  --mirror-url https://mirror.example/catalog/lastshelf-catalog-ab12cd34-0/ \
+  --key-file ~/.config/unburned/publisher.key --sequence 0 \
+  --mirror-url https://mirror.example/catalog/unburned-catalog-ab12cd34-0/ \
   --output-dir ./snapshots --dry-run --print-event
 
 # publish to relays (omit --relay to use the client defaults)
 python tools/publish_catalog.py --catalog /path/to/export \
-  --key-file ~/.config/lastshelf/publisher.key --sequence 1 \
-  --mirror-url https://mirror.example/catalog/lastshelf-catalog-ab12cd34-1/ \
+  --key-file ~/.config/unburned/publisher.key --sequence 1 \
+  --mirror-url https://mirror.example/catalog/unburned-catalog-ab12cd34-1/ \
   --relay wss://relay.damus.io --output-dir ./snapshots
 ```
 
