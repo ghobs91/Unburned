@@ -60,6 +60,17 @@ CONFIG_DEF = {
     "apodo_en_mapa": False,
     # ask our own site, at most every 12 hours, whether there is a newer version. It sends nothing about you.
     "check_updates": True,
+    # Catálogo descentralizado: fuente "nostr" (Nostr + torrent firmado, con HTTP como respaldo) o "http".
+    "catalogo_fuente": "nostr",
+    # Editores de confianza (lista ordenada): [{"pubkey_hex": "...", "npub": "npub1...", "label": "..."}]
+    "catalogo_pubs": [],
+    # Relays Nostr (vacío = los públicos por defecto)
+    "catalogo_relays": [],
+    "catalogo_refresco_h": 24,
+    "catalogo_conservar": 2,
+    "catalogo_nostr_timeout": 6,
+    "catalogo_torrent_timeout": 30,
+    "catalogo_http_timeout": 90,
 }
 VERSION = "1.4.5"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
@@ -75,7 +86,11 @@ ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.js
 CLAVES = {
     "config.json": {"metodo_descarga": "download_method", "servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
                     "carpeta": "folder", "categoria": "category", "nombres_legibles": "readable_names", "piezas": "pieces",
-                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map"},
+                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map",
+                    "catalogo_fuente": "catalog_source", "catalogo_pubs": "catalog_publishers", "catalogo_relays": "catalog_relays",
+                    "catalogo_refresco_h": "catalog_refresh_hours", "catalogo_conservar": "catalog_keep",
+                    "catalogo_nostr_timeout": "catalog_nostr_timeout", "catalogo_torrent_timeout": "catalog_torrent_timeout",
+                    "catalogo_http_timeout": "catalog_http_timeout"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
     "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always"},
 }
@@ -124,7 +139,10 @@ def guardar_json(n, obj):
 ENTORNO = {"metodo_descarga": ("UNBURNED_DOWNLOAD_METHOD",), "servidor": ("UNBURNED_SERVER", "UNBURNED_SERVIDOR"), "servidor_clave": ("UNBURNED_SERVER_KEY", "UNBURNED_SERVIDOR_CLAVE"),
            "qbit_url": ("QBIT_URL",), "qbit_usuario": ("QBIT_USER", "QBIT_USUARIO"), "qbit_clave": ("QBIT_PASSWORD", "QBIT_CLAVE"),
            "carpeta": ("UNBURNED_FOLDER", "UNBURNED_CARPETA"), "carpeta_piezas": ("UNBURNED_PIECES_FOLDER", "UNBURNED_CARPETA_PIEZAS"),
-           "puerto_piezas": ("UNBURNED_PIECES_PORT", "UNBURNED_PUERTO_PIEZAS")}
+           "puerto_piezas": ("UNBURNED_PIECES_PORT", "UNBURNED_PUERTO_PIEZAS"),
+           "catalogo_fuente": ("UNBURNED_CATALOG_SOURCE",), "catalogo_pubs": ("UNBURNED_CATALOG_PUBLISHERS",),
+           "catalogo_relays": ("UNBURNED_CATALOG_RELAYS",), "catalogo_refresco_h": ("UNBURNED_CATALOG_REFRESH_HOURS",),
+           "catalogo_conservar": ("UNBURNED_CATALOG_KEEP",)}
 
 
 def config():
@@ -144,6 +162,9 @@ RUTAS_EN = [
     ("/api/community/token", "/api/comunidad/token"),
     ("/api/community/join", "/api/comunidad/registro"),
     ("/api/pieces/remove", "/api/piezas/quitar"),
+    ("/api/catalog/status", "/api/catalogo/estado"),
+    ("/api/catalog/check", "/api/catalogo/comprobar"),
+    ("/api/catalog/refresh", "/api/catalogo/comprobar"),
     ("/api/community/me", "/api/comunidad/yo"),
     ("/api/cover-proxy", "/api/portada"),
     ("/api/qbit/status", "/api/qbit/estado"),
@@ -244,7 +265,15 @@ def _motivo_red(e):
 
 def remoto(camino, cuerpo=None, timeout=120, cabeceras=None):
     """Llama al servidor del catálogo. En Ajustes puede haber varios (separados por espacios):
-    si uno no responde se prueba el siguiente."""
+    si uno no responde se prueba el siguiente. Si hay un snapshot firmado activo, las consultas
+    de catálogo se responden localmente sin tocar la red."""
+    try:
+        import catalog_torrent as _ct
+        local = _ct.local_response(camino, cuerpo)
+        if local is not _ct.NO_LOCAL:
+            return local
+    except Exception:  # noqa: BLE001 - la ruta HTTP de siempre sigue funcionando
+        pass
     urls = [u.rstrip("/") for u in config()["servidor"].split() if u.strip()]
     if _BUENO["url"] in urls:
         urls.remove(_BUENO["url"]); urls.insert(0, _BUENO["url"])
@@ -723,6 +752,19 @@ def _follow_plan():
             plan_auto(note=str(e)[:200])
 
 
+# ----------------------------------------------------------------------------- catálogo descentralizado
+_CATALOGO = {"m": None, "lock": threading.Lock()}
+
+
+def catalogo_manager():
+    """Singleton manager: trust list, Nostr refresh, torrent download/verify/seed, GC."""
+    import catalog_torrent as ct
+    with _CATALOGO["lock"]:
+        if _CATALOGO["m"] is None:
+            _CATALOGO["m"] = ct.CatalogManager(config, motor, datos=DATOS, log_fn=_log_motor)
+        return _CATALOGO["m"]
+
+
 def tarea_plan(t, contenedores, next_part=False):
     reglas = reglas_finales()
     if not any(reglas.values()):
@@ -735,19 +777,29 @@ def tarea_plan(t, contenedores, next_part=False):
     pedido = {"reglas": reglas, "contenedores": contenedores, "piezas": piezas}
     if next_part:
         pedido["skip"] = _plan_sent()
-    tid, antes = remoto("/api/plan", pedido)["trabajo"], ""
-    while True:
-        r = remoto(f"/api/job/{tid}", timeout=600)
-        if r["estado"] == "listo":
-            plan = r["resultado"]
-            break
-        if r["estado"] == "error":
-            raise RuntimeError(r.get("error"))
-        linea = f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos"
-        if linea != antes:
-            t.escribir(linea)
-            antes = linea
-        time.sleep(2)
+    plan = None
+    try:
+        import catalog_torrent as ct
+        local = ct.local_response("/api/plan", pedido, datos=DATOS, cfg=config())
+        if local is not ct.NO_LOCAL:
+            t.escribir("Calculando el plan con el catálogo local firmado...")
+            plan = local
+    except Exception as exc:  # noqa: BLE001 - si el snapshot local falla, se intenta el servidor HTTP
+        t.escribir(f"Catálogo local: {exc}")
+    if plan is None:
+        tid, antes = remoto("/api/plan", pedido)["trabajo"], ""
+        while True:
+            r = remoto(f"/api/job/{tid}", timeout=600)
+            if r["estado"] == "listo":
+                plan = r["resultado"]
+                break
+            if r["estado"] == "error":
+                raise RuntimeError(r.get("error"))
+            linea = f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos"
+            if linea != antes:
+                t.escribir(linea)
+                antes = linea
+            time.sleep(2)
     plan["reglas"] = reglas
     plan["metodo"] = config().get("metodo_descarga")  # los planes de versiones anteriores no lo llevan (ver qbit_usado)
     guardar_json("plan.json", plan)
@@ -2282,6 +2334,14 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(check_update(bool(urllib.parse.parse_qs(u.query).get("now"))))
             if u.path == "/api/tarea":
                 return self.responder(TAREA.estado())
+            if u.path == "/api/catalogo/estado":
+                return self.responder(catalogo_manager().status())
+            if u.path == "/api/catalogo/comprobar":
+                m = catalogo_manager()
+                if m.busy:
+                    return self.responder({"ok": False, "checking": True, "error": "ya comprobando"})
+                threading.Thread(target=_sin_error, args=(m.refresh, True), daemon=True).start()
+                return self.responder({"ok": True, "checking": True})
             if u.path == "/api/plan":
                 plan = leer_json("plan.json", None)
                 if not plan:
@@ -2454,7 +2514,21 @@ class Local(BaseHTTPRequestHandler):
                 for k in CONFIG_DEF:
                     if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••"):
                         c[k] = b[k]
+                if (c.get("catalogo_fuente") or "nostr") not in ("nostr", "http"):
+                    raise ValueError("catalog_source: nostr or http")
+                if not isinstance(c.get("catalogo_pubs"), list):
+                    raise ValueError("catalog_publishers must be a list")
+                if not isinstance(c.get("catalogo_relays"), list):
+                    raise ValueError("catalog_relays must be a list")
+                c["catalogo_relays"] = [str(x).strip() for x in c["catalogo_relays"] if str(x).strip()]
                 guardar_json("config.json", c)
+                try:
+                    mgr = catalogo_manager()
+                    mgr.reconcile_trust()
+                    if (c.get("catalogo_fuente") or "nostr") != "http" and c.get("catalogo_pubs"):
+                        threading.Thread(target=_sin_error, args=(mgr.refresh, True), daemon=True).start()
+                except Exception:  # noqa: BLE001
+                    pass
                 inst = (leer_json("instalacion.json", {}) or {}).get("id")
                 if "apodo_en_mapa" in b and inst and c.get("estadisticas_anonimas", False):
                     threading.Thread(target=_sin_error, args=(_avisar_piezas, inst), daemon=True).start()
@@ -2490,6 +2564,12 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/plan/auto":
                 plan_auto(on=bool(b.get("on")), state="downloading" if b.get("on") else "stopped", moved=time.time())
                 return self.responder({"ok": True})
+            if u.path in ("/api/catalogo/comprobar", "/api/catalog/check", "/api/catalog/refresh"):
+                m = catalogo_manager()
+                if m.busy:
+                    return self.responder({"ok": False, "checking": True, "error": "ya comprobando"})
+                threading.Thread(target=_sin_error, args=(m.refresh, True), daemon=True).start()
+                return self.responder({"ok": True, "checking": True})
             if u.path == "/api/plan":
                 TAREA.empezar("Calcular plan", lambda t: tarea_plan(t, bool(b.get("contenedores"))))
                 return self.responder({"ok": True})
@@ -2729,6 +2809,10 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
             motor()
         except Exception as e:  # noqa: BLE001
             print(f"Motor de piezas: {e}")
+    try:
+        threading.Thread(target=catalogo_manager().loop, daemon=True).start()
+    except Exception as e:  # noqa: BLE001
+        print(f"Catálogo: {e}")
     threading.Thread(target=_sin_error, args=(metodo,), daemon=True).start()  # ya sabido cuando abra la página
     threading.Thread(target=_remove_old_exe, daemon=True).start()
     print(f"Abierto en {url}  (cierra esta ventana para salir)")

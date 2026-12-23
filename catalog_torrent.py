@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import threading
 import time
@@ -76,7 +77,14 @@ def load_trusted_publishers(cfg, datos=None):
     datos = datos or _datos_root()
     raw = (cfg or {}).get("catalogo_pubs") or (cfg or {}).get("catalog_publishers") or []
     if isinstance(raw, str):
-        raw = [x for x in raw.replace("\n", ",").split(",") if x.strip()] if "," in raw else raw.split()
+        raw = raw.strip()
+        if raw.startswith("["):
+            try:
+                raw = json.loads(raw)
+            except ValueError:
+                raw = []
+        else:
+            raw = [x for x in raw.replace("\n", ",").split(",") if x.strip()] if "," in raw else raw.split()
     if not raw:
         env = os.environ.get("LASTSHELF_TRUSTED_PUBLISHERS", "").strip()
         if env:
@@ -480,13 +488,332 @@ def get_snapshot(datos=None):
         return _SNAPSHOT["catalog"]
 
 
+# --------------------------------------------------------------------- local planner
+def _split_tokens(value):
+    if isinstance(value, (list, tuple)):
+        return [str(x).strip() for x in value if str(x).strip()]
+    return [x.strip() for x in re.split(r"[,;\s]+", str(value or "")) if x.strip()]
+
+
+def _flatten_torrent_entries(value):
+    """Turn any of the torrents.json shapes into a list of candidate entries."""
+    if value is None:
+        return []
+    if isinstance(value, dict):
+        if "torrents" in value and isinstance(value["torrents"], (list, dict)):
+            return _flatten_torrent_entries(value["torrents"])
+        return [value]
+    if isinstance(value, list):
+        out = []
+        for item in value:
+            out.extend(_flatten_torrent_entries(item))
+        return out
+    if isinstance(value, str):
+        return [{"magnet": value}]
+    return []
+
+
+def _entry_keys(entry, key=None):
+    keys = set()
+    if key:
+        keys.add(str(key).lower())
+    if isinstance(entry, dict):
+        for field in ("md5", "md5s", "books", "libros", "claves"):
+            v = entry.get(field)
+            for tok in _split_tokens(v):
+                keys.add(tok.lower())
+        for field in ("url", "ruta", "path", "name", "id", "torrent", "btih", "infohash", "hash"):
+            v = entry.get(field)
+            if isinstance(v, str) and v:
+                keys.add(v.lower())
+                keys.add(v.rstrip("/").rsplit("/", 1)[-1].lower())
+        m = entry.get("magnet")
+        if isinstance(m, str):
+            match = re.search(r"urn:btih:([0-9a-fA-F]{40})", m)
+            if match:
+                keys.add(match.group(1).lower())
+    return keys
+
+
+def _torrent_index(raw):
+    index = {}
+    def add(k, entry):
+        if not k:
+            return
+        k = str(k).lower()
+        bucket = index.setdefault(k, [])
+        if all(id(x) != id(entry) for x in bucket):
+            bucket.append(entry)
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            for entry in _flatten_torrent_entries(value):
+                add(key, entry)
+                for k in _entry_keys(entry, key):
+                    add(k, entry)
+    else:
+        for entry in _flatten_torrent_entries(raw):
+            for k in _entry_keys(entry):
+                add(k, entry)
+    return index
+
+
+def _norm_entry(raw, token=None):
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        raw = {"magnet": raw}
+    if not isinstance(raw, dict):
+        return None
+    magnet = raw.get("magnet") or raw.get("link") or raw.get("uri") or ""
+    btih = str(raw.get("btih") or raw.get("infohash") or raw.get("info_hash") or raw.get("hash") or "").lower()
+    if not btih and magnet:
+        m = re.search(r"urn:btih:([0-9a-fA-F]{40})", magnet)
+        if m:
+            btih = m.group(1).lower()
+    if not magnet and btih:
+        name = raw.get("name") or raw.get("dn") or ""
+        magnet = f"magnet:?xt=urn:btih:{btih}" + (f"&dn={name}" if name else "")
+    if not btih or not re.fullmatch(r"[0-9a-f]{40}", btih) or not magnet:
+        return None
+    ruta = (raw.get("ruta") or raw.get("url") or raw.get("path") or raw.get("torrent")
+            or token or f"/torrents/{btih}")
+    total = raw.get("bytes") or raw.get("size") or raw.get("length") or raw.get("tamano") or raw.get("total_size") or 0
+    try:
+        total = int(total or 0)
+    except (TypeError, ValueError):
+        total = 0
+    out = dict(raw)
+    out.update({"btih": btih, "magnet": magnet, "ruta": str(ruta), "bytes_torrent": total})
+    return out
+
+
+def _file_positions(raw, md5, tokens):
+    """Extract per-file ranges from a torrents.json entry when the export includes them."""
+    out = []
+    libros = raw.get("libros") if isinstance(raw, dict) else None
+    if isinstance(libros, list):
+        for lb in libros:
+            if isinstance(lb, dict) and str(lb.get("md5") or "").lower() == md5:
+                out.append(dict(lb))
+    files = raw.get("files") or raw.get("archivos") if isinstance(raw, dict) else None
+    if isinstance(files, dict):
+        files = [dict(v, name=k) if isinstance(v, dict) else {"name": k, "offset": v} for k, v in files.items()]
+    if isinstance(files, list):
+        offsets = []
+        pos = 0
+        for item in files:
+            if isinstance(item, dict):
+                name = item.get("name") or item.get("path") or item.get("archivo") or item.get("file") or ""
+                size = item.get("size") or item.get("tam") or item.get("length") or item.get("tamano") or 0
+                off = item.get("offset") if item.get("offset") is not None else item.get("inicio")
+                if off is None:
+                    off = item.get("start")
+                if off is None:
+                    off = pos
+                try:
+                    size, off = int(size or 0), int(off or 0)
+                except (TypeError, ValueError):
+                    size, off = 0, pos
+                entry = dict(item)
+                entry.update({"name": str(name), "size": size, "offset": off})
+                pos = max(pos, off + size)
+                offsets.append(entry)
+            elif isinstance(item, (list, tuple)) and len(item) >= 2:
+                name, size = str(item[0]), item[1]
+                try:
+                    size = int(size or 0)
+                except (TypeError, ValueError):
+                    size = 0
+                off = int(item[2]) if len(item) > 2 and str(item[2]).isdigit() else pos
+                entry = {"name": name, "size": size, "offset": off}
+                pos = max(pos, off + size)
+                offsets.append(entry)
+        for item in offsets:
+            name = item.get("name") or ""
+            lname = name.lower()
+            clave = str(item.get("md5") or item.get("clave") or "").lower()
+            blob = lname + " " + clave
+            if not (clave == md5 or md5 in blob or any(t.lower() in blob for t in tokens)):
+                continue
+            lb = {
+                "md5": md5, "inicio": int(item.get("inicio") or item.get("offset") or 0),
+                "fin": item.get("fin"), "tam": int(item.get("size") or item.get("tam") or 0),
+                "archivo": name, "tipo": item.get("tipo") or ("zip" if lname.endswith(".zip") else "tar"),
+                "cab": item.get("cab"),
+            }
+            if lb["inicio"] < 0:
+                lb["inicio"] = 0
+            out.append(lb)
+            break
+    # single-file entry with explicit range (global)
+    if not out and isinstance(raw, dict) and (raw.get("inicio") is not None or raw.get("offset") is not None):
+        if not raw.get("md5") or str(raw.get("md5")).lower() == md5:
+            lb = {
+                "md5": md5, "inicio": int(raw.get("inicio") if raw.get("inicio") is not None else raw.get("offset")),
+                "fin": raw.get("fin"), "tam": int(raw.get("tam") or raw.get("size") or 0),
+                "archivo": raw.get("archivo") or raw.get("name") or "",
+                "tipo": raw.get("tipo") or ("zip" if str(raw.get("name") or raw.get("archivo") or "").lower().endswith(".zip") else "tar"),
+                "cab": raw.get("cab"),
+            }
+            if raw.get("global") or not lb["archivo"]:
+                lb["global"] = True
+            out.append(lb)
+    return out
+
+
+def build_local_plan(reglas, contenedores=False, piezas=False, skip=None, datos=None, cfg=None, snap=None):
+    """Answer /api/plan from the active snapshot without any HTTP catalog server.
+
+    Produces the same plan shape unburned.py and unburned_nucleo.py consume. Piece ranges
+    are used when the snapshot's torrents export includes them; otherwise torrents are
+    planned as whole-file selections matched by md5/aacid.
+    """
+    import unburned as app
+    import unburned_nucleo as fa
+    datos = datos or _datos_root()
+    snap = snap or get_snapshot(datos)
+    if snap is None:
+        raise RuntimeError("sin catálogo local activo")
+    rules = fa.Reglas(reglas, base=datos, permitir_archivos=False)
+    skip = {str(x).lower() for x in (skip or [])}
+    index = _torrent_index(snap.torrents)
+    torrents = {}
+    containers = {"archivos": 0, "bytes": 0, "torrentes": set()}
+    packages = {"torrents": set(), "bytes": 0, "archivos_elegidos": 0}
+    piece_summary = {"archivos": 0, "bytes": 0}
+    sin_pos = {"archivos": 0, "bytes": 0}
+    sin_torrent = {"archivos": 0, "bytes": 0}
+    groups = {}
+    archivos = bytes_ = bytes_torrents = 0
+
+    for row in snap.rows:
+        cols = [row.get(c, "") for c in COLS]
+        if not rules.quiere(cols):
+            continue
+        md5 = row["md5"]
+        size = int(row.get("tamano") or 0)
+        archivos += 1
+        bytes_ += size
+        gname = (row.get("colecciones") or "").split(",")[0].strip() or "Otros"
+        g = groups.setdefault(gname, {"t": set(), "a": 0, "b": 0})
+        g["a"] += 1
+        g["b"] += size
+        tokens = _split_tokens(row.get("torrents")) + _split_tokens(row.get("aacids"))
+        keys = [md5, "/torrents/" + md5] + tokens + [t.rstrip("/").rsplit("/", 1)[-1] for t in tokens]
+        candidates = []
+        seen = set()
+        for key in keys:
+            for raw in index.get(str(key).lower(), []):
+                if id(raw) in seen:
+                    continue
+                seen.add(id(raw))
+                norm = _norm_entry(raw, key)
+                if norm:
+                    candidates.append((raw, norm, key))
+        if not candidates:
+            sin_torrent["archivos"] += 1
+            sin_torrent["bytes"] += size
+            continue
+        for raw, norm, token in candidates:
+            h = norm["btih"]
+            ruta = norm["ruta"]
+            cont = bool(raw.get("contenedor")) or fa.es_contenedor(ruta)
+            ranges = _file_positions(raw, md5, tokens)
+            lb = None
+            if ranges:
+                lb = ranges[0]
+                lb.setdefault("md5", md5)
+                lb.setdefault("titulo", row.get("titulo") or "")
+                lb.setdefault("autor", row.get("autor") or "")
+                lb.setdefault("extension", row.get("extension") or "")
+                lb.setdefault("tam", size)
+            # A container that we were not asked to include only makes sense via exact pieces.
+            if cont and not contenedores and not (piezas and lb):
+                containers["archivos"] += 1
+                containers["bytes"] += size
+                containers["torrentes"].add(h)
+                break
+            t = torrents.get(h)
+            if t is None:
+                t = {"btih": h, "magnet": norm["magnet"], "ruta": ruta, "bytes": 0,
+                     "claves": [], "nombres": [], "contenedor": cont, "piezas": False,
+                     "libros": [], "bytes_torrent": int(norm.get("bytes_torrent") or 0)}
+                torrents[h] = t
+            t["bytes"] += size
+            g["t"].add(h)
+            if cont and contenedores:
+                packages["torrents"].add(h)
+                packages["bytes"] += int(norm.get("bytes_torrent") or 0)
+                packages["archivos_elegidos"] += 1
+            if piezas and lb and lb.get("inicio") is not None:
+                t["piezas"] = True
+                if all(x.get("md5") != md5 for x in t["libros"]):
+                    t["libros"].append(lb)
+                piece_summary["archivos"] += 1
+                piece_summary["bytes"] += size
+            else:
+                clave = md5
+                if clave not in t["claves"]:
+                    t["claves"].append(clave)
+                for a in _split_tokens(row.get("aacids")):
+                    if a not in t["claves"]:
+                        t["claves"].append(a)
+                if cont and not contenedores:
+                    sin_pos["archivos"] += 1
+                    sin_pos["bytes"] += size
+            bytes_torrents += int(norm.get("bytes_torrent") or 0)
+            break
+
+    # Piece plans do not go through the whole-torrent path; keep compatible shape.
+    for h in list(torrents):
+        if h in skip:
+            del torrents[h]
+        else:
+            t = torrents[h]
+            if t["piezas"] and not t["libros"]:
+                t["piezas"] = False
+    total_bytes = sum(t["bytes"] for t in torrents.values())
+    total_full = sum(int(t.get("bytes_torrent") or 0) or t["bytes"] for t in torrents.values())
+    resumen = {
+        "archivos": archivos,
+        "bytes": bytes_,
+        "bytes_piezas": max(bytes_, piece_summary["bytes"]) if piece_summary["archivos"] else bytes_,
+        "piezas_exactas": bool(piece_summary["archivos"]) and not any(
+            t.get("piezas") and not t.get("libros") for t in torrents.values()),
+        "torrents": len(torrents),
+        "bytes_torrents_completos": total_full or bytes_,
+        "contenedores": {"archivos": containers["archivos"], "bytes": containers["bytes"],
+                         "torrentes": len(containers["torrentes"]), "torrents": len(containers["torrentes"])},
+        "paquetes_incluidos": {"torrents": len(packages["torrents"]), "bytes": packages["bytes"],
+                               "archivos_elegidos": packages["archivos_elegidos"]},
+        "piezas": {"archivos": piece_summary["archivos"], "bytes": piece_summary["bytes"]},
+        "sin_posicion": sin_pos,
+        "sin_torrent": {"archivos": sin_torrent["archivos"], "bytes": sin_torrent["bytes"]},
+        "part": None,
+        "grupos": [[name, len(g["t"]), g["a"], g["b"]]
+                   for name, g in sorted(groups.items(), key=lambda kv: (-kv[1]["b"], kv[0]))],
+    }
+    # UI expects r.contenedores.archivos / .bytes / .torrents (already present).
+    resumen["bytes_torrents_completos"] = max(resumen["bytes_torrents_completos"], resumen["bytes"])
+    plan = {
+        "creado": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "resumen": resumen,
+        "torrents": sorted(torrents.values(), key=lambda x: (-int(x.get("bytes_torrent") or 0), x["btih"])),
+    }
+    return plan
+
+
 def local_response(camino, cuerpo=None, datos=None, cfg=None):
     """Answer catalog API calls from the active local snapshot. Returns NO_LOCAL when not applicable."""
     import unburned as app
     cfg = cfg if cfg is not None else app.config()
     if (cfg.get("catalogo_fuente") or "nostr") == "http":
         return NO_LOCAL
-    if not load_trusted_publishers(cfg, datos):
+    pubs = load_trusted_publishers(cfg, datos)
+    if not pubs:
+        return NO_LOCAL
+    path_active, info, _reg = active_bundle_path(datos)
+    if not path_active or (info or {}).get("publisher") not in {p["pubkey_hex"] for p in pubs}:
         return NO_LOCAL
     snap = get_snapshot(datos)
     if snap is None:
@@ -504,11 +831,15 @@ def local_response(camino, cuerpo=None, datos=None, cfg=None):
         return snap.identify((cuerpo or {}).get("claves") or [])
     if path == "/api/neighbors":
         return {"libros": []}
+    if path == "/api/plan" and cuerpo is not None:
+        return build_local_plan(cuerpo.get("reglas") or {}, cuerpo.get("contenedores") or False,
+                                cuerpo.get("piezas") or False, cuerpo.get("skip") or [],
+                                datos=datos, cfg=cfg, snap=snap)
     return NO_LOCAL
 
 
-def _resolve_dirs(seq, pub):
-    root = catalogs_root()
+def _resolve_dirs(seq, pub, datos=None):
+    root = catalogs_root(datos)
     return os.path.join(root, pub, str(int(seq)))
 
 
@@ -579,19 +910,26 @@ class CatalogManager:
 
     def ensure_seeding(self):
         """Restart seeding for the active and previous snapshot (same session as books)."""
-        try:
-            m = self.motor_fn(True)
-        except Exception:  # noqa: BLE001
-            return
         reg = self.registry()
         active_pub = reg.get("active")
         jobs = []
         for pub, info in (reg.get("publishers") or {}).items():
-            if not info.get("infohash") or not info.get("magnet"):
+            if not info.get("infohash") or not info.get("magnet") or not info.get("bundle"):
                 continue
-            if pub == active_pub or info.get("previous"):
+            if pub == active_pub or info.get("previous") or pub.endswith(":previous"):
                 jobs.append((pub, info))
-        for pub, info in jobs:
+        if not jobs:
+            return
+        try:
+            m = self.motor_fn(True)
+        except Exception:  # noqa: BLE001
+            return
+        seen = set()
+        for _pub, info in jobs:
+            key = (info.get("infohash"), info.get("bundle"))
+            if key in seen:
+                continue
+            seen.add(key)
             self._seed_bundle(m, info)
 
     def _seed_bundle(self, m, info):
@@ -600,7 +938,7 @@ class CatalogManager:
         path = bundle if os.path.isabs(bundle) else os.path.join(root, bundle or "")
         if not path or not os.path.isfile(os.path.join(path, "manifest.json")):
             return
-        src_bundle = os.path.join(os.path.dirname(path), os.path.basename(path))
+        src_bundle = os.path.normpath(path)
         torrent_bytes = None
         try:
             raw, ih, _magnet = build_catalog_torrent(src_bundle, ())
@@ -641,25 +979,49 @@ class CatalogManager:
         return False
 
     def _gc(self, keep):
+        """Delete snapshots older than the retained count, never the active or previous fallback."""
         reg = self.registry()
         keep = max(1, int(keep))
         active_pub = reg.get("active")
         root = catalogs_root(self.datos)
-        for pub in os.listdir(root) if os.path.isdir(root) else []:
+        pubs = reg.get("publishers") or {}
+        for pub in (os.listdir(root) if os.path.isdir(root) else []):
             pdir = os.path.join(root, pub)
-            if not os.path.isdir(pdir) or len(pub) != 64:
+            if not os.path.isdir(pdir) or len(pub) != 64 or not re.fullmatch(r"[0-9a-f]{64}", pub):
                 continue
             seqs = []
             for name in os.listdir(pdir):
-                if not name.isdigit():
-                    continue
-                info = (reg.get("publishers") or {}).get(pub) or {}
-                if pub == active_pub and int(name) in (int(info.get("sequence") or -1), int(info.get("previous_sequence") or -1)):
-                    continue
-                seqs.append(int(name))
+                if name.isdigit():
+                    seqs.append(int(name))
             seqs.sort(reverse=True)
-            for seq in seqs[max(0, keep - 1):]:
-                shutil.rmtree(os.path.join(pdir, str(seq)), ignore_errors=True)
+            protected = set()
+            for key in (pub, f"{pub}:previous"):
+                info = pubs.get(key) or {}
+                if info.get("sequence") is not None:
+                    protected.add(int(info["sequence"]))
+            # Always keep the newest `keep` snapshots plus the protected active/previous ones.
+            keep_set = protected | set(seqs[:keep])
+            for seq in seqs:
+                if seq not in keep_set:
+                    shutil.rmtree(os.path.join(pdir, str(seq)), ignore_errors=True)
+
+    def reconcile_trust(self):
+        """If the active publisher was removed from the trust list, stop using it (HTTP fallback takes over)."""
+        cfg = self._cfg()
+        pubs = load_trusted_publishers(cfg, self.datos)
+        trusted = {p["pubkey_hex"] for p in pubs}
+        reg = self.registry()
+        active_pub = reg.get("active")
+        if active_pub and active_pub not in trusted:
+            reg["active"] = None
+            self._save_registry(reg)
+            try:
+                m = self.motor_fn(False)
+                info = (reg.get("publishers") or {}).get(active_pub) or {}
+                if m and info.get("infohash"):
+                    m.quitar(info["infohash"].lower())
+            except Exception:  # noqa: BLE001
+                pass
 
     def refresh(self, force=False):
         with self.lock:
@@ -676,11 +1038,52 @@ class CatalogManager:
             with self.lock:
                 self.busy = False
 
+    def _existing_valid(self, pk, state):
+        if not state or not state.get("bundle") or state.get("sequence") is None:
+            return None
+        root = catalogs_root(self.datos)
+        bundle = state["bundle"]
+        path = bundle if os.path.isabs(bundle) else os.path.join(root, bundle)
+        if not os.path.isfile(os.path.join(path, "manifest.json")):
+            return None
+        try:
+            manifest, raw, digest = cp.verify_bundle(path, state.get("manifest_sha256"), pk, None)
+            if int(manifest["sequence"]) != int(state["sequence"]):
+                return None
+            return manifest, raw, digest, path
+        except ProtocolError:
+            return None
+
+    def _activate(self, reg, pub, ann, manifest, bundle_dir, source, old_state=None):
+        pk = pub["pubkey_hex"]
+        old = dict(old_state or {})
+        prev_seq = old.get("sequence")
+        rel_bundle = os.path.relpath(bundle_dir, catalogs_root(self.datos)).replace(os.sep, "/")
+        new_state = {
+            "publisher": pk, "publisher_label": pub["label"], "npub": pub["npub"],
+            "sequence": ann["sequence"], "manifest_sha256": ann["manifest_sha256"],
+            "created_at": manifest.get("created_at"), "source": source,
+            "infohash": ann["infohash"], "magnet": ann["magnet"], "bundle": rel_bundle,
+            "bundle_name": os.path.basename(os.path.normpath(bundle_dir)),
+            "previous": False, "previous_sequence": prev_seq if old.get("bundle") else None,
+            "activated_at": int(time.time()), "last_seen_at": int(time.time()),
+        }
+        if old.get("bundle") and old.get("bundle") != rel_bundle:
+            old["previous"] = True
+            old["last_seen_at"] = int(time.time())
+            reg["publishers"][f"{pk}:previous"] = old
+        reg["publishers"][pk] = new_state
+        reg["active"] = pk
+        reg["updated_at"] = int(time.time())
+        self._save_registry(reg)
+        return new_state
+
     def _refresh_inner(self, cfg):
         pubs = load_trusted_publishers(cfg, self.datos)
         if (cfg.get("catalogo_fuente") or "nostr") == "http":
             return {"ok": False, "error": "fuente configurada: solo HTTP"}
         if not pubs:
+            self.reconcile_trust()
             return {"ok": False, "error": "sin editores de confianza"}
         relays = configured_relays(cfg)
         self.log(f"Catálogo: consultando {len(relays)} relay(s) Nostr…")
@@ -688,102 +1091,132 @@ class CatalogManager:
         reg = self.registry()
         reg.setdefault("publishers", {})
         last_error = None
+        outdated_only = False
         for pub in pubs:
             pk = pub["pubkey_hex"]
-            ann = announcements.get(pk)
-            if not ann:
-                last_error = last_error or "sin anuncio en los relays"
-                continue
             state = reg["publishers"].get(pk) or {}
-            if ann["sequence"] <= int(state.get("sequence") or -1):
+            existing = self._existing_valid(pk, state)
+            ann = announcements.get(pk)
+            # Reject rollback announcements even before touching the network.
+            if ann and state and state.get("sequence") is not None and int(ann["sequence"]) <= int(state["sequence"]):
+                outdated_only = True
                 last_error = "anuncio antiguo (rollback rechazado)"
+                ann = None
+            if existing is not None and ann is None:
+                manifest, raw, digest, path = existing
+                if reg.get("active") != pk:
+                    self._activate(reg, pub, {
+                        "sequence": manifest["sequence"], "manifest_sha256": digest,
+                        "infohash": state.get("infohash"), "magnet": state.get("magnet"),
+                    }, manifest, path, state.get("source") or "torrent", state)
+                else:
+                    self._save_registry(reg)
+                self.ensure_seeding()
+                return {"ok": True, "unchanged": True, "publisher": pk,
+                        "sequence": manifest["sequence"], "manifest_sha256": digest,
+                        "infohash": state.get("infohash"), "bundle": state.get("bundle"),
+                        "relay_errors": errors}
+            if not ann:
+                if existing is None:
+                    last_error = last_error or "sin anuncio en los relays"
                 continue
-            dest_root = _resolve_dirs(ann["sequence"], pk)
+            if ann["pubkey"] != pk:
+                last_error = "el anuncio no es del editor de confianza"
+                continue
+            dest_root = _resolve_dirs(ann["sequence"], pk, self.datos)
             bundle_name = cp.bundle_name(pk, ann["sequence"])
             bundle_dir = os.path.join(dest_root, bundle_name)
             source = "torrent"
-            activated = False
+            verified = None
+            state_for_chain = None
+            if state.get("sequence") is not None and state.get("manifest_sha256"):
+                # The chain is anchored by the last accepted manifest. Even if the old
+                # bundle was deleted or is corrupt, a newer snapshot must still chain
+                # from what we accepted, and sequence rollback must be rejected.
+                state_for_chain = {"sequence": int(state["sequence"]),
+                                   "manifest_sha256": state["manifest_sha256"]}
             # 1) already downloaded but not yet activated?
             if os.path.isdir(bundle_dir):
                 try:
-                    manifest, raw, digest = cp.verify_bundle(bundle_dir, ann["manifest_sha256"], pk, state or None)
-                    activated = True
+                    manifest, raw, digest = cp.verify_bundle(bundle_dir, ann["manifest_sha256"], pk, state_for_chain)
+                    if int(manifest["sequence"]) != int(ann["sequence"]):
+                        raise ProtocolError("announcement/manifest sequence mismatch")
+                    verified = (manifest, raw, digest)
                 except ProtocolError as exc:
                     shutil.rmtree(bundle_dir, ignore_errors=True)
                     last_error = str(exc)
             # 2) torrent via existing session
-            if not activated:
+            if verified is None:
                 try:
                     got = self._download_torrent(ann, dest_root, float(cfg.get("catalogo_torrent_timeout") or 30))
                     if got and os.path.isdir(bundle_dir):
-                        manifest, raw, digest = cp.verify_bundle(bundle_dir, ann["manifest_sha256"], pk, state or None)
-                        activated = True
+                        manifest, raw, digest = cp.verify_bundle(bundle_dir, ann["manifest_sha256"], pk, state_for_chain)
+                        if int(manifest["sequence"]) != int(ann["sequence"]):
+                            raise ProtocolError("announcement/manifest sequence mismatch")
+                        verified = (manifest, raw, digest)
                 except Exception as exc:  # noqa: BLE001
                     last_error = str(exc)
             # 3) HTTP mirror fallback, then seed the completed files
-            if not activated:
+            if verified is None:
                 source = "http"
                 try:
                     os.makedirs(dest_root, exist_ok=True)
                     bundle_dir = download_http_bundle(ann, dest_root, timeout=float(cfg.get("catalogo_http_timeout") or 90))
-                    manifest, raw, digest = cp.verify_bundle(bundle_dir, ann["manifest_sha256"], pk, state or None)
-                    activated = True
-                    # add to motor so the verified files are seeded
-                    try:
-                        m = self.motor_fn(True)
-                        torrent_bytes = None
-                        try:
-                            tb, ih, _mag = build_catalog_torrent(bundle_dir, ann.get("mirrors") or ())
-                            if ih.lower() == ann["infohash"].lower():
-                                torrent_bytes = tb
-                        except Exception:  # noqa: BLE001
-                            pass
-                        m.agregar_catalogo(ann["infohash"], ann["magnet"], dest_root, bundle_name,
-                                           torrent_bytes=torrent_bytes)
-                    except Exception as exc:  # noqa: BLE001
-                        self.log(f"Catálogo: descargado por HTTP pero no pude sembrarlo: {exc}")
+                    manifest, raw, digest = cp.verify_bundle(bundle_dir, ann["manifest_sha256"], pk, state_for_chain)
+                    if int(manifest["sequence"]) != int(ann["sequence"]):
+                        raise ProtocolError("announcement/manifest sequence mismatch")
+                    verified = (manifest, raw, digest)
                 except Exception as exc:  # noqa: BLE001
                     last_error = str(exc)
                     shutil.rmtree(bundle_dir, ignore_errors=True)
-            if not activated:
+            if verified is None:
+                # A refresh failure never deletes the working catalog; if this publisher
+                # already had a valid snapshot, keep it active and stop trying others.
+                if existing is not None:
+                    self.ensure_seeding()
+                    return {"ok": True, "unchanged": True, "publisher": pk,
+                            "sequence": existing[0]["sequence"], "manifest_sha256": existing[2],
+                            "infohash": state.get("infohash"), "bundle": state.get("bundle"),
+                            "error": last_error, "relay_errors": errors}
                 continue
-            # 4) activate atomically, keeping previous as fallback
-            old = dict(state)
-            prev_seq = old.get("sequence")
-            if old.get("bundle") and old.get("bundle") != os.path.relpath(bundle_dir, catalogs_root(self.datos)):
-                old["previous"] = True
-            else:
-                old.pop("previous", None)
-            rel_bundle = os.path.relpath(bundle_dir, catalogs_root(self.datos)).replace(os.sep, "/")
-            new_state = {
-                "publisher": pk, "publisher_label": pub["label"], "npub": pub["npub"],
-                "sequence": ann["sequence"], "manifest_sha256": ann["manifest_sha256"],
-                "created_at": manifest.get("created_at"), "source": source,
-                "infohash": ann["infohash"], "magnet": ann["magnet"], "bundle": rel_bundle,
-                "bundle_name": bundle_name, "previous": False,
-                "previous_sequence": prev_seq if old.get("bundle") else None,
-                "activated_at": int(time.time()), "last_seen_at": int(time.time()),
-            }
-            # preserve previous snapshot state for seeding
-            if old.get("bundle"):
-                reg["publishers"][f"{pk}:previous"] = old
-            reg["publishers"][pk] = new_state
-            reg["active"] = pk
-            reg["updated_at"] = int(time.time())
-            self._save_registry(reg)
+            manifest, raw, digest = verified
+            new_state = self._activate(reg, pub, ann, manifest, bundle_dir, source, state)
             self._gc(int(_float_cfg(cfg.get("catalogo_conservar"), 2)))
+            # Seed the newly active snapshot in the same session as books.
+            try:
+                m = self.motor_fn(True)
+                info = dict(new_state)
+                if source == "http":
+                    tb = None
+                    try:
+                        candidate, ih, _mag = build_catalog_torrent(bundle_dir, ann.get("mirrors") or ())
+                        if ih.lower() == ann["infohash"].lower():
+                            tb = candidate
+                    except Exception:  # noqa: BLE001
+                        pass
+                    m.agregar_catalogo(ann["infohash"], ann["magnet"], dest_root,
+                                       bundle_name, torrent_bytes=tb)
+                else:
+                    self._seed_bundle(m, info)
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Catálogo: no pude sembrarlo: {exc}")
             self.log(f"Catálogo activo: {pub['label']} secuencia {ann['sequence']} ({source})")
             return {"ok": True, "publisher": pk, "sequence": ann["sequence"], "source": source,
                     "manifest_sha256": ann["manifest_sha256"], "infohash": ann["infohash"],
-                    "bundle": rel_bundle, "relay_errors": errors}
+                    "bundle": new_state["bundle"], "relay_errors": errors}
+        self.reconcile_trust()
+        if outdated_only:
+            return {"ok": False, "error": "anuncio antiguo (rollback rechazado)", "relay_errors": errors}
         return {"ok": False, "error": last_error or "ningún snapshot válido", "relay_errors": errors}
 
     def loop(self):
         """Periodic refresh thread; never deletes a working catalog when refresh fails."""
+        self.reconcile_trust()
         self.ensure_seeding()
         while not self.stop_event.is_set():
             try:
                 cfg = self._cfg()
+                self.reconcile_trust()
                 hours = _float_cfg(cfg.get("catalogo_refresco_h"), 24)
                 pubs = load_trusted_publishers(cfg, self.datos)
                 if pubs and (cfg.get("catalogo_fuente") or "nostr") != "http":

@@ -35,7 +35,7 @@ NORMAL = 4  # archivos sueltos y torrents completos
 #   destino   carpeta de descarga pedida; pedido: claves que aún no se han buscado en la lista de archivos
 #   archivos  {índice: {"clave","nombre","tam","estado": bajando|listo|borrado, "extra"}}
 #   todo      se quiere el torrent completo; donado: es espacio prestado; completo: ya se tiene entero
-EXTRA_ESTADO = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root")
+EXTRA_ESTADO = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root", "catalogo")
 MOTIVOS = {112: "no queda espacio en el disco", 28: "no queda espacio en el disco", 39: "no queda espacio en el disco",
            5: "no tengo permiso para escribir en esa carpeta", 13: "no tengo permiso para escribir en esa carpeta",
            2: "falta un archivo o la carpeta", 3: "falta un archivo o la carpeta",
@@ -186,7 +186,7 @@ class Motor:
         self.sucio |= bool(n)
         return n
 
-    def _anadir_handle(self, h):
+    def _anadir_handle(self, h, torrent_bytes=None):
         t = self.trabajos[h]
         carpeta = t.get("carpeta")
         if carpeta:
@@ -212,12 +212,16 @@ class Motor:
             except Exception:  # noqa: BLE001
                 atp = None
         if atp is None:
-            atp = lt.parse_magnet_uri(t["magnet"])
+            if torrent_bytes:
+                atp = lt.add_torrent_params()
+                atp.ti = lt.torrent_info(torrent_bytes)
+            else:
+                atp = lt.parse_magnet_uri(t["magnet"])
             # modo "solo subir" hasta tener los metadatos y marcar qué piezas queremos
             atp.flags |= lt.torrent_flags.upload_mode
             if carpeta and t.get("archivos"):  # se perdió el estado pero los archivos siguen ahí, con su nombre nuevo
                 atp.renamed_files = {int(i): a["nombre"] for i, a in t["archivos"].items()}
-        if not atp.peers:
+        if not atp.peers and "magnet" in t:
             atp.peers = lt.parse_magnet_uri(t["magnet"]).peers  # los que traiga el propio enlace
         atp.save_path = self._base(h)
         atp.flags &= ~lt.torrent_flags.paused
@@ -299,14 +303,60 @@ class Motor:
         self._guardar()
         return nuevo
 
+    def agregar_catalogo(self, btih, magnet, carpeta, raiz=None, torrent_bytes=None):
+        """Piggyback a catalog snapshot on the same libtorrent session and seed it while the app runs.
+        Catalog jobs are marked and excluded from My books / sharing totals."""
+        h = (btih or "").lower()
+        if not h or not magnet:
+            raise RuntimeError("catálogo sin btih/magnet")
+        with self.lock:
+            nuevo = h not in self.trabajos
+            t = self.trabajos.setdefault(h, {"ruta": raiz or magnet, "magnet": magnet, "libros": {}})
+            t["ruta"] = raiz or t.get("ruta") or magnet
+            t["carpeta"] = carpeta
+            t["todo"] = True
+            t["catalogo"] = True
+            os.makedirs(carpeta, exist_ok=True)
+            hd = self.handles.get(h)
+            needs = h not in self.handles or not hd or not hd.is_valid()
+            if torrent_bytes and hd and hd.is_valid() and not hd.status().has_metadata:
+                try:
+                    self.ses.remove_torrent(hd)
+                except Exception:  # noqa: BLE001
+                    pass
+                self.handles.pop(h, None)
+                needs = True
+            if needs:
+                self._anadir_handle(h, torrent_bytes=torrent_bytes)
+            self._hay_mas(h)
+        self._guardar()
+        return nuevo
+
+    def estado_catalogo(self, h):
+        h = (h or "").lower()
+        hd = self.handles.get(h)
+        t = self.trabajos.get(h) or {}
+        if not hd or not hd.is_valid():
+            return {"complete": False, "progress": 0, "metadata": False, "peers": 0, "seeds": 0,
+                    "download_rate": 0, "upload_rate": 0, "path": t.get("carpeta") or ""}
+        st = hd.status()
+        complete = bool(st.has_metadata and (st.is_seeding or st.is_finished or
+                                             (st.total_wanted and st.total_wanted_done >= st.total_wanted)))
+        return {"complete": complete, "progress": round(float(st.progress), 4),
+                "metadata": bool(st.has_metadata), "peers": st.num_peers, "seeds": st.num_seeds,
+                "download_rate": st.download_rate, "upload_rate": st.upload_rate,
+                "path": self._base(h), "state": str(st.state)}
+
     def es_suelto(self, h):
         """¿El motor lleva este torrent por archivos (no solo por piezas de un paquete o un bloque)?"""
         t = self.trabajos.get((h or "").lower()) or {}
+        if t.get("catalogo"):
+            return False
         return bool(t.get("carpeta") or t.get("todo") or t.get("archivos") or t.get("pedido"))
 
     def hay_sueltos(self):
         with self.lock:
-            return any(self.es_suelto(h) for h in self.trabajos)
+            return any(self.es_suelto(h) and not (self.trabajos.get(h) or {}).get("catalogo") for h in self.trabajos)
 
     def resuelto(self, h):
         """None = aún sin lista de archivos; si no, (elegidos, archivos del torrent, bytes elegidos).
@@ -647,6 +697,8 @@ class Motor:
         """Todos los archivos elegidos (y los de los torrents completos), para «Mis libros»."""
         out = []
         for h, t in list(self.trabajos.items()):
+            if t.get("catalogo"):
+                continue
             mapa, hd = self.mapas.get(h), self.handles.get(h)
             if not self.es_suelto(h) or not mapa or not hd or not hd.is_valid():
                 continue
@@ -673,6 +725,8 @@ class Motor:
         """Lo que compartes por torrent: [(btih, libros completos, bytes)]."""
         out = []
         for h, t in list(self.trabajos.items()):
+            if t.get("catalogo"):
+                continue
             hd = self.handles.get(h)
             if not hd or not hd.is_valid() or (solo_sueltos and not self.es_suelto(h)):
                 continue
@@ -1030,6 +1084,8 @@ class Motor:
         out, sub_total = [], 0
         with self.lock:
             for h, t in self.trabajos.items():
+                if t.get("catalogo"):
+                    continue
                 hd = self.handles.get(h)
                 st = hd.status() if hd and hd.is_valid() else None
                 libros = list(t["libros"].values())

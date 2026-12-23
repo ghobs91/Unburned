@@ -8,6 +8,7 @@ newest valid announcement per publisher. Heavy Nostr SDKs are deliberately not
 required: websockets + coincurve cover everything here.
 """
 import json
+import ssl
 import time
 import uuid
 
@@ -33,6 +34,24 @@ def normalize_relay(url):
     return url.rstrip("/")
 
 
+def _ssl_context():
+    """System trust store plus certifi (bundled by PyInstaller / installed by the launchers)."""
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+        ctx.load_verify_locations(certifi.where())
+    except Exception:  # noqa: BLE001
+        pass
+    return ctx
+
+
+def _connect_kwargs(url, timeout):
+    kwargs = {"open_timeout": min(timeout, 5), "close_timeout": 1, "max_size": 2 ** 20}
+    if url.startswith("wss://"):
+        kwargs["ssl"] = _ssl_context()
+    return kwargs
+
+
 def _websockets_connect():
     try:
         from websockets.sync.client import connect
@@ -55,7 +74,7 @@ def fetch_events(relay, authors, d_tag=ANNOUNCE_D_TAG, timeout=6.0):
     out = []
     deadline = time.time() + float(timeout)
     try:
-        with connect(url, open_timeout=min(timeout, 5), close_timeout=1, max_size=2 ** 20) as ws:
+        with connect(url, **_connect_kwargs(url, timeout)) as ws:
             ws.send(json.dumps(["REQ", sub, relay_filter(authors, d_tag)], separators=(",", ":")))
             while time.time() < deadline:
                 remaining = max(0.05, deadline - time.time())
@@ -134,7 +153,7 @@ def publish_event(relays, event, timeout=8.0):
         if not url:
             continue
         try:
-            with connect(url, open_timeout=min(timeout, 5), close_timeout=1, max_size=2 ** 20) as ws:
+            with connect(url, **_connect_kwargs(url, timeout)) as ws:
                 ws.send(json.dumps(["EVENT", event], ensure_ascii=False, separators=(",", ":")))
                 detail = "sent"
                 try:

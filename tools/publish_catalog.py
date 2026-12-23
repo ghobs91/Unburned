@@ -358,8 +358,9 @@ def main(argv=None):
         if prev is not None:
             if sequence <= prev[0]:
                 _die(f"--sequence {sequence} must be greater than previous local sequence {prev[0]}")
-            if sequence == prev[0] + 1:
-                prev_sha = prev[1]
+            # Any newer snapshot chains from the last locally published manifest,
+            # even when the publisher deliberately skips sequence numbers.
+            prev_sha = prev[1]
         elif sequence > 0:
             # No local chain to continue; the manifest explicitly starts a new chain.
             prev_sha = None
