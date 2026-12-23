@@ -19,9 +19,10 @@ jobs:
       - name: Build Unburned.exe
         run: |
           cd src
-          wine python -m pip install -q --disable-pip-version-check "pyinstaller==6.22.3" "libtorrent==2.1.3.0" "certifi==2026.11.20"
+          wine python -m pip install -q --disable-pip-version-check "pyinstaller==6.22.3" "libtorrent==2.1.3.0" "coincurve==21.0.0" "websockets==17.4" "certifi==2026.11.20"
           wine python -m PyInstaller --noconfirm --clean --onefile --console --name Unburned \
-            --icon assets/unburned.ico --add-data "ui.html;." --collect-all libtorrent unburned.py
+            --icon assets/unburned.ico --add-data "ui.html;." --collect-all libtorrent \
+            --collect-all coincurve --collect-all websockets unburned.py
           cd dist && sha256sum Unburned.exe | tee Unburned.exe.sha256
 
       - name: Publish the release
@@ -51,7 +52,7 @@ jobs:
           git -c http.extraHeader="Authorization: token ${{ github.token }}" clone -q "${{ github.server_url }}/${{ github.repository }}.git" src
           cd src && git checkout -q "${{ github.sha }}"
           V="${{ github.ref_name }}"; N="unburned-$V"
-          mkdir -p "../$N" && cp unburned.py unburned_nucleo.py motor_piezas.py ui.html unburned.sh Unburned.bat README.md README.es.md LICENSE "../$N/"
+          mkdir -p "../$N" && cp unburned.py unburned_nucleo.py motor_piezas.py catalog_protocol.py nostr_discovery.py catalog_torrent.py ui.html unburned.sh Unburned.bat README.md README.es.md LICENSE "../$N/"
           cd .. && tar czf "$N.tar.gz" "$N" && zip -qr "$N.zip" "$N"
           sha256sum "$N.tar.gz" "$N.zip" | tee "$N.sha256"
 

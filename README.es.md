@@ -95,9 +95,10 @@ flowchart LR
     E --> F
 ```
 
-El catálogo vive en los servidores del proyecto (con espejos), así que nadie tiene que bajarlo: el
-programa le pregunta qué es cada libro y en qué torrent está, y luego lo baja con su motor
-propio, o con tu qBittorrent si lo prefieres.
+El catálogo es una instantánea firmada distribuida como torrent de BitTorrent y descubrible por
+relays de Nostr; el programa la verifica, la mantiene activa y la comparte, y luego busca y planea
+localmente. Los espejos HTTP del catálogo siguen como respaldo, y las descargas usan el motor
+propio o tu qBittorrent si lo prefieres.
 
 ## 🖼️ Por dentro
 
@@ -158,17 +159,26 @@ trae la SHA-256 de sus archivos y el enlace a su registro de compilación. En Wi
 certutil -hashfile Unburned.exe SHA256
 ```
 
-El programa no pide permisos de administrador, no instala servicios, solo habla con el catálogo, este
-repositorio (para ver si hay versión nueva), la red de torrents y tu qBittorrent si lo usas, y se quita borrando
-su carpeta.
+El programa no pide permisos de administrador, no instala servicios, y solo habla con el servidor y
+los espejos del catálogo que configures, los relays de Nostr que configures (los operadores del relay
+ven tu IP, como en cualquier relay público), el enjambre del torrent del catálogo, este repositorio
+(para ver si hay versión nueva), la red de torrents y tu qBittorrent si lo usas. Se quita borrando su
+carpeta.
 
 **¿Tu antivirus se queja?** El .exe es Python empaquetado con PyInstaller y no está firmado, y algunos antivirus
 marcan ese tipo de archivo. Comprueba su SHA-256, o ábrelo desde el código: es el mismo programa.
 
 ## 🗂️ El catálogo
 
-Lo sirve el proyecto desde varios espejos. En **Ajustes → Servidor del catálogo** puedes poner varias
-direcciones separadas por espacios: si una no responde, se usa la siguiente.
+Las instantáneas del catálogo se firman con la clave secp256k1 de un editor y se distribuyen como
+torrents BitTorrent v1; los espejos HTTP del mismo paquete son web seeds opcionales. Los clientes
+pueden descubrir el último anuncio por relays de Nostr (kind 30078, NIP-78) de una lista ordenada de
+npubs editores de confianza, verificar la firma del manifiesto, la cadena de secuencias y el hash de
+cada archivo, y compartir la instantánea activa y la anterior. En **Ajustes → Catálogo** eliges
+Nostr + torrent o solo HTTP, gestionas editores y relays de confianza, y ves la instantánea activa y
+si se está compartiendo. La lista de espejos HTTP (**Ajustes → Servidor del catálogo**) sigue como
+respaldo y cuando no hay ningún editor de confianza. Publicar una instantánea y montar un espejo se
+explica en [docs/DECENTRALIZED_CATALOG.md](docs/DECENTRALIZED_CATALOG.md).
 
 **Límites conocidos:** el catálogo viene del último volcado público de metadatos (2026-02-08), así
 que los archivos posteriores salen sin ficha; faltan las posiciones de los 33 paquetes de scihub de

@@ -93,9 +93,10 @@ flowchart LR
     E --> F
 ```
 
-The catalog lives on the project's servers (with mirrors), so nobody has to download it: the app
-asks it what each book is and which torrent holds it, then downloads it with its built-in
-engine, or with your own qBittorrent if you prefer.
+The catalog is a signed snapshot distributed as a BitTorrent torrent and discoverable through
+Nostr relays; the app verifies it, keeps it active and seeds it, then answers searches and plans
+locally. HTTP catalog mirrors remain as a fallback, and downloads still use the built-in engine or
+your own qBittorrent if you prefer.
 
 ## 🖼️ A look inside
 
@@ -156,17 +157,25 @@ Each release lists the SHA-256 of its files and links to its build log. On Windo
 certutil -hashfile Unburned.exe SHA256
 ```
 
-The app needs no admin rights, installs no services, only talks to the catalog, this repository (to see if
-there is a new version), the torrent network and your qBittorrent if you use it, and you remove it by deleting
-its folder.
+The app needs no admin rights, installs no services, and only talks to the catalog server and mirrors you
+configure, the Nostr relays you configure (relay operators can see your IP, as with any public relay), the
+catalog torrent swarm, this repository (to see if there is a new version), the torrent network and your
+qBittorrent if you use it. You remove it by deleting its folder.
 
 **Does your antivirus complain?** The .exe is Python packed with PyInstaller and it isn't signed, and some
 antivirus flag that kind of file. Check its SHA-256, or run it from source: it is the same program.
 
 ## 🗂️ The catalog
 
-Served by the project from several mirrors. In **Settings → Catalog server** you can list several
-addresses separated by spaces: if one doesn't answer, the next one is used.
+Catalog snapshots are signed with a publisher's secp256k1 key and distributed as v1 BitTorrent
+torrents; HTTP mirrors of the same bundle are optional web seeds. Clients can discover the latest
+announcement through Nostr relays (kind 30078, NIP-78) from an ordered list of trusted publisher
+npubs, verify the manifest signature, sequence chain and every file hash, then seed the active and
+previous snapshots. In **Settings → Catalog** you choose Nostr + torrent or HTTP only, manage trusted
+publishers and relays, and see the active snapshot and whether it is seeding. The existing HTTP
+mirror list (**Settings → Catalog server**) is still used as a fallback and whenever no publisher is
+trusted. Publishing a snapshot and running a mirror are described in
+[docs/DECENTRALIZED_CATALOG.md](docs/DECENTRALIZED_CATALOG.md).
 
 **Known limits:** the catalog comes from the last public metadata dump (2026-02-08), so later files
 appear without a record; positions for the 33 scihub packages from 2026 are still missing; the piece
