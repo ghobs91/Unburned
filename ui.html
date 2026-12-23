@@ -89,6 +89,7 @@ h1{font-size:26px;margin:0 0 8px;font-weight:750;letter-spacing:-.3px} h2{font-s
 .btn.si{background:var(--verde-claro);color:var(--verde)} .btn.no{background:var(--rojo-claro);color:var(--rojo)}
 input[type=text],input[type=number],input[type=password],input[type=search],select{border:1px solid var(--campo-borde);border-radius:8px;padding:8px 11px;background:var(--campo);width:100%;transition:border-color .15s,box-shadow .15s}
 input:not([type=checkbox]):focus,select:focus{outline:none;border-color:var(--azul);box-shadow:0 0 0 3px var(--anillo)}
+#set-catalog textarea{width:100%;font:inherit;padding:8px 11px;border-radius:8px;border:1px solid var(--campo-borde);background:var(--campo);color:inherit;resize:vertical;box-sizing:border-box}
 input[type=checkbox]{accent-color:var(--azul);width:15px;height:15px;vertical-align:-2px}
 .enlace{background:none;border:0;color:var(--azul);cursor:pointer;padding:0;font-size:13px}
 .enlace:hover{text-decoration:underline}
@@ -535,6 +536,24 @@ table.t-motor th:nth-child(6){width:11%}
     <input type="text" id="c-servidor">
     <label class="campo" style="margin-top:8px"><span data-t="aj.l.servidor_clave">Clave del servidor</span><input type="password" id="c-servidor_clave" autocomplete="off"></label>
     <div class="botonera"><button class="btn pri" id="c-guardar" data-t="aj.guardar">Guardar</button> <button class="btn" id="c-probar" data-t="aj.probar">Probar qBittorrent</button> <span id="c-msg" class="peq gris"></span></div>
+  </div>
+  <div class="caja local" style="max-width:680px;margin-top:16px" id="set-catalog">
+    <h3 style="margin-top:0" data-t="cat.t"></h3>
+    <p class="gris peq" style="margin-top:0" data-t="cat.ayuda"></p>
+    <label class="campo"><span data-t="cat.fuente"></span>
+      <select id="c-catalogo_fuente"><option value="nostr" data-t="cat.opcion.nostr"></option><option value="http" data-t="cat.opcion.http"></option></select></label>
+    <label class="campo"><span data-t="cat.relays"></span><textarea id="c-catalogo_relays" rows="3" spellcheck="false" data-tp="cat.relays.ayuda"></textarea></label>
+    <h4 style="margin-bottom:4px" data-t="cat.pubs"></h4>
+    <p class="gris peq" style="margin-top:0" data-t="cat.pubs.ayuda"></p>
+    <div id="cat-pubs"></div>
+    <div class="cols2">
+      <label class="campo"><span data-t="cat.pub.npub"></span><input type="text" id="cat-npub" placeholder="npub1…" spellcheck="false"></label>
+      <label class="campo"><span data-t="cat.pub.label"></span><input type="text" id="cat-label"></label>
+    </div>
+    <div class="botonera" style="margin-bottom:12px"><button class="btn" id="cat-add" type="button" data-t="cat.add"></button></div>
+    <div class="botonera"><button class="btn pri" id="cat-check" type="button" data-t="cat.check"></button> <span id="cat-msg" class="peq gris" role="status"></span></div>
+    <p class="peq" id="cat-status" style="overflow-wrap:anywhere"></p>
+    <p class="peq gris" id="cat-last"></p>
   </div>
   <div class="caja local oculto" style="max-width:680px;margin-top:16px" id="aj-fondo">
     <h3 style="margin-top:0" data-t="fon.t"></h3>
@@ -1063,6 +1082,117 @@ Object.assign(TXT.pt, {
   "tip.metodo":"Automático: se você já usava o qBittorrent com o Unburned, continua com ele; se não, baixa com o próprio motor. O que você já tem não é movido nem baixado duas vezes: cada torrent fica onde está.",
   "qb.motor":"Motor próprio",
   "qb.motor.tt":"Tudo pronto: o Unburned baixa e compartilha sozinho, sem instalar mais nada."
+});
+Object.assign(TXT.es, {
+  "cat.t":"Catálogo descentralizado",
+  "cat.ayuda":"Con editores de confianza, el catálogo se anuncia en relays Nostr y se baja como torrent firmado; si falla, se usa el servidor HTTP.",
+  "cat.fuente":"Fuente del catálogo",
+  "cat.opcion.nostr":"Nostr + torrent (recomendado)",
+  "cat.opcion.http":"Solo HTTP (servidor del catálogo)",
+  "cat.relays":"Relays Nostr (uno por línea)",
+  "cat.relays.ayuda":"Vacío = relays públicos conocidos.",
+  "cat.pubs":"Editores de confianza",
+  "cat.pubs.ayuda":"Solo se aceptan catálogos firmados por estas claves. Se usa el primero de la lista con un snapshot válido.",
+  "cat.pubs.vacio":"No hay editores de confianza: se usa el servidor HTTP de siempre.",
+  "cat.pub.npub":"npub del editor",
+  "cat.pub.label":"Nombre (opcional)",
+  "cat.add":"Añadir editor",
+  "cat.quitar":"Quitar",
+  "cat.pub.falta":"Escribe un npub o una clave pública de 64 hex.",
+  "cat.pub.malo":"Ese npub o clave pública no es válido.",
+  "cat.pub.dup":"Ese editor ya está en la lista.",
+  "cat.pub.no":"No se pudo añadir: revisa el npub.",
+  "cat.pub.sin_nombre":"Editor",
+  "cat.pub.detalle":"secuencia {seq} · {fecha} · origen: {fuente}",
+  "cat.pub.sin":"sin snapshot aceptado",
+  "cat.check":"Comprobar ahora",
+  "cat.comprobando":"Comprobando relays y catálogo…",
+  "cat.activo":"Catálogo activo: {label} · secuencia {seq} · {fecha} · origen: {fuente} · sembrando: {seed}",
+  "cat.activo.no":"No hay catálogo firmado activo. Se usa el servidor HTTP (o falta configurar editores).",
+  "cat.ultimo":"Última comprobación: {fecha}",
+  "cat.ultimo.never":"Todavía no se ha comprobado.",
+  "cat.resultado":"Resultado: {e}",
+  "cat.error":"No se pudo comprobar: {e}",
+  "cat.listo":"Comprobación terminada.",
+  "cat.al_dia":"Ya tienes el último catálogo válido.",
+  "cat.si":"sí",
+  "cat.no":"no",
+  "cat.fuente.torrent":"torrent",
+  "cat.fuente.http":"HTTP"
+});
+Object.assign(TXT.en, {
+  "cat.t":"Decentralized catalog",
+  "cat.ayuda":"With trusted publishers, the catalog is announced on Nostr relays and downloaded as a signed torrent; if that fails, the HTTP server is used.",
+  "cat.fuente":"Catalog source",
+  "cat.opcion.nostr":"Nostr + torrent (recommended)",
+  "cat.opcion.http":"HTTP only (catalog server)",
+  "cat.relays":"Nostr relays (one per line)",
+  "cat.relays.ayuda":"Empty = well-known public relays.",
+  "cat.pubs":"Trusted publishers",
+  "cat.pubs.ayuda":"Only catalogs signed by these keys are accepted. The first one in the list with a valid snapshot is used.",
+  "cat.pubs.vacio":"No trusted publishers: the usual HTTP server is used.",
+  "cat.pub.npub":"Publisher npub",
+  "cat.pub.label":"Name (optional)",
+  "cat.add":"Add publisher",
+  "cat.quitar":"Remove",
+  "cat.pub.falta":"Enter an npub or a 64-hex public key.",
+  "cat.pub.malo":"That npub or public key is not valid.",
+  "cat.pub.dup":"That publisher is already in the list.",
+  "cat.pub.no":"Couldn't add it: check the npub.",
+  "cat.pub.sin_nombre":"Publisher",
+  "cat.pub.detalle":"sequence {seq} · {fecha} · source: {fuente}",
+  "cat.pub.sin":"no accepted snapshot",
+  "cat.check":"Check now",
+  "cat.comprobando":"Checking relays and catalog…",
+  "cat.activo":"Active catalog: {label} · sequence {seq} · {fecha} · source: {fuente} · seeding: {seed}",
+  "cat.activo.no":"No active signed catalog. The HTTP server is used (or no publishers are configured).",
+  "cat.ultimo":"Last check: {fecha}",
+  "cat.ultimo.never":"Not checked yet.",
+  "cat.resultado":"Result: {e}",
+  "cat.error":"Couldn't check: {e}",
+  "cat.listo":"Check finished.",
+  "cat.al_dia":"You already have the latest valid catalog.",
+  "cat.si":"yes",
+  "cat.no":"no",
+  "cat.fuente.torrent":"torrent",
+  "cat.fuente.http":"HTTP"
+});
+Object.assign(TXT.pt, {
+  "cat.t":"Catálogo descentralizado",
+  "cat.ayuda":"Com editores de confiança, o catálogo é anunciado em relays Nostr e baixado como torrent assinado; se falhar, usa-se o servidor HTTP.",
+  "cat.fuente":"Fonte do catálogo",
+  "cat.opcion.nostr":"Nostr + torrent (recomendado)",
+  "cat.opcion.http":"Só HTTP (servidor do catálogo)",
+  "cat.relays":"Relays Nostr (um por linha)",
+  "cat.relays.ayuda":"Vazio = relays públicos conhecidos.",
+  "cat.pubs":"Editores de confiança",
+  "cat.pubs.ayuda":"Só são aceitos catálogos assinados por estas chaves. Usa-se o primeiro da lista com um snapshot válido.",
+  "cat.pubs.vacio":"Não há editores de confiança: usa-se o servidor HTTP de sempre.",
+  "cat.pub.npub":"npub do editor",
+  "cat.pub.label":"Nome (opcional)",
+  "cat.add":"Adicionar editor",
+  "cat.quitar":"Remover",
+  "cat.pub.falta":"Digite um npub ou uma chave pública de 64 hex.",
+  "cat.pub.malo":"Esse npub ou chave pública não é válido.",
+  "cat.pub.dup":"Esse editor já está na lista.",
+  "cat.pub.no":"Não foi possível adicionar: confira o npub.",
+  "cat.pub.sin_nombre":"Editor",
+  "cat.pub.detalle":"sequência {seq} · {fecha} · origem: {fuente}",
+  "cat.pub.sin":"sem snapshot aceito",
+  "cat.check":"Verificar agora",
+  "cat.comprobando":"Verificando relays e catálogo…",
+  "cat.activo":"Catálogo ativo: {label} · sequência {seq} · {fecha} · origem: {fuente} · semeando: {seed}",
+  "cat.activo.no":"Não há catálogo assinado ativo. Usa-se o servidor HTTP (ou faltam editores configurados).",
+  "cat.ultimo":"Última verificação: {fecha}",
+  "cat.ultimo.never":"Ainda não foi verificado.",
+  "cat.resultado":"Resultado: {e}",
+  "cat.error":"Não foi possível verificar: {e}",
+  "cat.listo":"Verificação concluída.",
+  "cat.al_dia":"Você já tem o último catálogo válido.",
+  "cat.si":"sim",
+  "cat.no":"não",
+  "cat.fuente.torrent":"torrent",
+  "cat.fuente.http":"HTTP"
 });
 const LOCALES = {es:"es", en:"en", pt:"pt-BR"};
 let LANG = localStorage.getItem("idioma") || (navigator.language || "en").slice(0, 2);  // el de tu navegador
@@ -2160,12 +2290,134 @@ document.addEventListener("keydown", e => {
 /* ================================================================ ajustes */
 const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas"];
 const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
+let CATALOGO = null, CAT_PUBS = [];
 async function cargarAjustes() {
   const c = await api("/api/config");
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
   CASILLAS.forEach(k => $("#c-" + k).checked = c[k] !== false);
-  await revisarMetodo(); verSeccionQbit(); verFondo();
+  cargarFormCatalogo(c);
+  await revisarMetodo(); verSeccionQbit(); verFondo(); await refrescarEstadoCatalogo();
 }
+function catPubs(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map(x => {
+    if (typeof x === "string") {
+      if (/^[0-9a-fA-F]{64}$/.test(x.trim())) return {pubkey_hex: x.trim().toLowerCase(), label: ""};
+      return {npub: x.trim().toLowerCase(), label: ""};
+    }
+    const o = {label: (x && x.label) || ""};
+    if (x && x.pubkey_hex) o.pubkey_hex = String(x.pubkey_hex).toLowerCase();
+    else if (x && x.pubkey && /^[0-9a-fA-F]{64}$/.test(x.pubkey)) o.pubkey_hex = x.pubkey.toLowerCase();
+    else if (x && x.npub) o.npub = String(x.npub).toLowerCase();
+    return o;
+  }).filter(x => x.pubkey_hex || x.npub);
+}
+function cargarFormCatalogo(c) {
+  if (!$("#c-catalogo_fuente")) return;
+  $("#c-catalogo_fuente").value = (c && c.catalogo_fuente === "http") ? "http" : "nostr";
+  let r = c && c.catalogo_relays;
+  if (typeof r === "string") r = r.split(/[\n,]+/);
+  $("#c-catalogo_relays").value = (Array.isArray(r) ? r : []).map(x => String(x).trim()).filter(Boolean).join("\n");
+  CAT_PUBS = catPubs(c && c.catalogo_pubs);
+}
+function catEstadoPub(p) {
+  const list = (CATALOGO && CATALOGO.trusted) || [];
+  return list.find(x => (p.pubkey_hex && x.pubkey_hex === p.pubkey_hex) || (p.npub && x.npub === p.npub)) || null;
+}
+function pintarCatalogo() {
+  const box = $("#cat-pubs"); if (!box) return;
+  const s = CATALOGO || {};
+  if (!CAT_PUBS.length) {
+    box.innerHTML = `<p class="gris peq">${esc(t("cat.pubs.vacio"))}</p>`;
+  } else {
+    box.innerHTML = CAT_PUBS.map((p, i) => {
+      const x = catEstadoPub(p);
+      const nombre = (x && x.label) || p.label || t("cat.pub.sin_nombre");
+      const npub = (x && x.npub) || p.npub || (p.pubkey_hex ? p.pubkey_hex.slice(0, 16) + "…" : "");
+      const det = x && x.sequence != null
+        ? t("cat.pub.detalle", {seq: x.sequence, fecha: x.created_at ? fechaCorta(x.created_at) : "—", fuente: x.source === "http" ? t("cat.fuente.http") : t("cat.fuente.torrent")})
+        : t("cat.pub.sin");
+      return `<div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border-top:1px solid var(--linea);padding:8px 0">
+        <div style="min-width:0"><b>${esc(nombre)}</b><div class="peq gris" style="overflow-wrap:anywhere">${esc(npub)}</div><div class="peq gris">${esc(det)}</div></div>
+        <button class="btn chico" type="button" data-quitar="${i}">${esc(t("cat.quitar"))}</button></div>`;
+    }).join("");
+    box.querySelectorAll("[data-quitar]").forEach(b => b.onclick = async () => {
+      CAT_PUBS.splice(+b.dataset.quitar, 1);
+      try { await guardarAjustes(); await refrescarEstadoCatalogo(); $("#cat-msg").textContent = t("aj.guardado"); }
+      catch (e) { $("#cat-msg").textContent = t("aj.no_guardado", {e: e.message}); }
+    });
+  }
+  const st = $("#cat-status");
+  if (st) {
+    const a = s.active;
+    if (a) {
+      const nombre = a.publisher_label || (a.npub ? a.npub.slice(0, 16) + "…" : (a.publisher || "").slice(0, 12));
+      st.textContent = t("cat.activo", {label: nombre, seq: a.sequence, fecha: a.created_at ? fechaCorta(a.created_at) : "—", fuente: a.source === "http" ? t("cat.fuente.http") : t("cat.fuente.torrent"), seed: a.seeding ? t("cat.si") : t("cat.no")});
+    } else {
+      st.textContent = t("cat.activo.no");
+    }
+    st.className = "peq" + (a ? " verde" : " gris");
+  }
+  const last = $("#cat-last");
+  if (last) {
+    let txt = s.last_check ? t("cat.ultimo", {fecha: new Date(s.last_check * 1000).toLocaleString(LOCALES[LANG])}) : t("cat.ultimo.never");
+    if (s.last_result && s.last_result.ok === false && !s.last_result.unchanged) txt += " · " + t("cat.resultado", {e: s.last_result.error || "?"});
+    if (s.busy) txt += " · " + t("cat.comprobando");
+    last.textContent = txt;
+  }
+}
+async function refrescarEstadoCatalogo() {
+  if (!$("#cat-status")) return;
+  try { CATALOGO = await api("/api/catalog/status"); pintarCatalogo(); }
+  catch (e) { $("#cat-msg").textContent = t("cat.error", {e: e.message}); }
+}
+$("#cat-add").onclick = async () => {
+  const raw = $("#cat-npub").value.trim();
+  const label = $("#cat-label").value.trim();
+  if (!raw) { $("#cat-msg").textContent = t("cat.pub.falta"); return; }
+  let item;
+  if (/^npub1[0-9a-z]+$/.test(raw.toLowerCase())) item = {npub: raw.toLowerCase(), label};
+  else if (/^[0-9a-fA-F]{64}$/.test(raw)) item = {pubkey_hex: raw.toLowerCase(), label};
+  else { $("#cat-msg").textContent = t("cat.pub.malo"); return; }
+  if (CAT_PUBS.some(p => (item.pubkey_hex && p.pubkey_hex === item.pubkey_hex) || (item.npub && p.npub === item.npub))) {
+    $("#cat-msg").textContent = t("cat.pub.dup"); return;
+  }
+  CAT_PUBS.push(item);
+  try {
+    await guardarAjustes();
+    await refrescarEstadoCatalogo();
+    if (!catEstadoPub(item)) {
+      CAT_PUBS = CAT_PUBS.filter(p => p !== item);
+      await guardarAjustes(); await refrescarEstadoCatalogo();
+      $("#cat-msg").textContent = t("cat.pub.no"); return;
+    }
+    $("#cat-npub").value = ""; $("#cat-label").value = "";
+    $("#cat-msg").textContent = t("aj.guardado");
+  } catch (e) {
+    CAT_PUBS = CAT_PUBS.filter(p => p !== item);
+    $("#cat-msg").textContent = t("aj.no_guardado", {e: e.message});
+  }
+};
+$("#cat-check").onclick = async () => {
+  $("#cat-msg").textContent = t("cat.comprobando");
+  try { await guardarAjustes(); } catch (e) { $("#cat-msg").textContent = t("aj.no_guardado", {e: e.message}); return; }
+  try {
+    const before = (CATALOGO && CATALOGO.last_check) || 0;
+    try { await api("/api/catalog/refresh", {}); }
+    catch (e) { if (!/comprobando|busy/i.test(e.message)) throw e; }
+    for (let i = 0; i < 90; i++) {
+      await new Promise(ok => setTimeout(ok, 1000));
+      const s = await api("/api/catalog/status");
+      CATALOGO = s; pintarCatalogo();
+      if (!s.busy && s.last_check && s.last_check !== before) break;
+    }
+    const s = CATALOGO || {};
+    if (s.last_result && s.last_result.ok === false && !s.last_result.unchanged && s.last_result.error) $("#cat-msg").textContent = t("cat.error", {e: s.last_result.error});
+    else if (s.last_result && s.last_result.unchanged) $("#cat-msg").textContent = t("cat.al_dia");
+    else $("#cat-msg").textContent = t("cat.listo");
+  } catch (e) { $("#cat-msg").textContent = t("cat.error", {e: e.message}); }
+  await refrescarEstadoCatalogo();
+};
 // segundo plano y arranque con Windows
 async function verFondo() {
   const f = await api("/api/background").catch(() => null);
@@ -2231,9 +2483,18 @@ $("#c-metodo_descarga").onchange = verSeccionQbit;
 async function guardarAjustes() {
   const c = {}; CAMPOS.forEach(k => c[k] = /clave/.test(k) ? $("#c-" + k).value : $("#c-" + k).value.trim());
   CASILLAS.forEach(k => c[k] = $("#c-" + k).checked);
+  if ($("#c-catalogo_fuente")) {
+    c.catalogo_fuente = $("#c-catalogo_fuente").value === "http" ? "http" : "nostr";
+    c.catalogo_relays = $("#c-catalogo_relays").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+    c.catalogo_pubs = CAT_PUBS.map(p => {
+      const o = {label: p.label || ""};
+      if (p.pubkey_hex) o.pubkey_hex = p.pubkey_hex; else if (p.npub) o.npub = p.npub;
+      return o;
+    });
+  }
   await api("/api/config", c); $("#c-msg").textContent = t("aj.guardado");
 }
-$("#c-guardar").onclick = async () => { try { await guardarAjustes(); iniciar(); } catch (e) { $("#c-msg").textContent = t("aj.no_guardado", {e: e.message}); } };
+$("#c-guardar").onclick = async () => { try { await guardarAjustes(); await refrescarEstadoCatalogo(); iniciar(); } catch (e) { $("#c-msg").textContent = t("aj.no_guardado", {e: e.message}); } };
 $("#c-probar").onclick = async () => {
   $("#c-msg").textContent = t("aj.probando");
   try { await guardarAjustes(); } catch (e) { $("#c-msg").textContent = t("aj.no_guardado", {e: e.message}); return; }
