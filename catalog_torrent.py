@@ -1322,6 +1322,7 @@ class CatalogManager:
         self.busy = False
         self.last_result = None
         self.last_check = 0
+        self.relay_status = []
         self.stop_event = event or threading.Event()
 
     def _cfg(self):
@@ -1355,11 +1356,21 @@ class CatalogManager:
                 seeding = bool(m and active.get("infohash") and active["infohash"] in getattr(m, "handles", {}))
             except Exception:  # noqa: BLE001
                 seeding = False
+        relays = configured_relays(cfg)
+        with self.lock:
+            saved_relays = {row.get("relay"): dict(row) for row in self.relay_status if row.get("relay")}
+        relay_status = []
+        for relay in relays:
+            row = saved_relays.get(relay)
+            relay_status.append(row or {
+                "relay": relay, "ok": None, "error": None, "eose": False, "checked_at": None,
+            })
         return {
             "source_mode": cfg.get("catalogo_fuente") or "nostr",
             "configured": bool(pubs),
             "trusted": pub_status,
-            "relays": configured_relays(cfg),
+            "relays": relays,
+            "relay_status": relay_status,
             "refresh_hours": _float_cfg(cfg.get("catalogo_refresco_h"), 24).__int__() if _float_cfg(cfg.get("catalogo_refresco_h"), 24).is_integer() else _float_cfg(cfg.get("catalogo_refresco_h"), 24),
             "keep": int(_float_cfg(cfg.get("catalogo_conservar"), 2)),
             "busy": self.busy,
@@ -1598,6 +1609,22 @@ class CatalogManager:
         self._save_registry(reg)
         return new_state
 
+    def _record_relay_status(self, relays, details):
+        """Persist the per-relay diagnostics from the latest discovery pass."""
+        checked_at = int(time.time())
+        rows = []
+        for relay in relays:
+            info = (details or {}).get(relay) or {}
+            rows.append({
+                "relay": relay,
+                "ok": info.get("ok") if isinstance(info.get("ok"), bool) else None,
+                "error": info.get("error"),
+                "eose": bool(info.get("eose")),
+                "checked_at": info.get("checked_at") or (checked_at if info else None),
+            })
+        with self.lock:
+            self.relay_status = rows
+
     def _refresh_inner(self, cfg):
         pubs = load_trusted_publishers(cfg, self.datos)
         if (cfg.get("catalogo_fuente") or "nostr") == "http":
@@ -1607,7 +1634,15 @@ class CatalogManager:
             return {"ok": False, "error": "sin editores de confianza"}
         relays = configured_relays(cfg)
         self.log(f"Catálogo: consultando {len(relays)} relay(s) Nostr…")
-        announcements, errors = discover(relays, [p["pubkey_hex"] for p in pubs], timeout=float(cfg.get("catalogo_nostr_timeout") or 6))
+        relay_details = {}
+        try:
+            announcements, errors = discover(
+                relays, [p["pubkey_hex"] for p in pubs],
+                timeout=float(cfg.get("catalogo_nostr_timeout") or 6),
+                details=relay_details,
+            )
+        finally:
+            self._record_relay_status(relays, relay_details)
         reg = self.registry()
         reg.setdefault("publishers", {})
         last_error = None

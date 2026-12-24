@@ -69,3 +69,39 @@ def test_discover_no_authors_skips_network(monkeypatch):
     monkeypatch.setattr(nd, "fetch_events", boom)
     res, errs = nd.discover(["wss://r1"], [])
     assert res == {} and errs == []
+
+
+def test_discover_fills_per_relay_details(monkeypatch):
+    good = _event(PRIV_A, 100, 1)
+
+    def fake_fetch(relay, authors, d_tag, timeout):
+        if relay == "wss://good":
+            return nd.RelayEvents([good], ok=True, eose=True)
+        if relay == "wss://empty":
+            return nd.RelayEvents([], ok=True, eose=True)
+        raise RuntimeError("connection refused")
+
+    monkeypatch.setattr(nd, "fetch_events", fake_fetch)
+    details = {}
+    res, errs = nd.discover(
+        ["wss://good", "wss://empty", "wss://bad"], [PUB_A], timeout=0.1, details=details
+    )
+    assert set(res) == {PUB_A}
+    assert set(details) == {"wss://good", "wss://empty", "wss://bad"}
+    assert details["wss://good"]["ok"] is True
+    assert details["wss://good"]["eose"] is True
+    assert details["wss://empty"]["ok"] is True
+    assert details["wss://bad"]["ok"] is False
+    assert details["wss://bad"]["error"] == "connection refused"
+    assert all(row["checked_at"] for row in details.values())
+    assert errs == ["wss://bad: connection refused"]
+
+
+def test_discover_details_plain_list_compat(monkeypatch):
+    good = _event(PRIV_A, 100, 1)
+    monkeypatch.setattr(nd, "fetch_events", lambda relay, authors, d_tag, timeout: [good])
+    details = {}
+    res, errs = nd.discover(["wss://r1"], [PUB_A], timeout=0.1, details=details)
+    assert res[PUB_A]["event_id"] == good["id"]
+    assert details["wss://r1"]["ok"] is True
+    assert errs == []
