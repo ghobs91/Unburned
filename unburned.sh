@@ -34,6 +34,6 @@ echo "They are ready for Python 3.9 to 3.13. Install one of those and open this 
 echo "  Fedora / Nobara:  sudo dnf install python3.12"
 echo "  Debian / Ubuntu:  sudo apt install python3-venv"
 echo "  macOS:            brew install python@3.12"
-echo "Opening without it: you can search, but downloading needs libtorrent or qBittorrent."
+echo "Opening without it: you can search, but downloading needs libtorrent."
 echo
 exec "$found" unburned.py "$@"

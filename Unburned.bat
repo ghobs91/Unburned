@@ -22,7 +22,7 @@ echo Installing dependencies (first run only)...
 for %%V in (3.13 3.12 3.11 3.10 3.9) do py -%%V -m pip install --user -q --only-binary=:all: libtorrent coincurve websockets certifi >nul 2>nul && (set "PY=py -%%V" & goto run)
 echo.
 echo  Could not install libtorrent, coincurve, websockets and certifi. They are ready for Python 3.9 to 3.13: install one of those and open this again,
-echo  or use Unburned.exe, which needs nothing else. Opening without it: downloading will need qBittorrent.
+echo  or use Unburned.exe, which needs nothing else. Opening without it: downloading will need libtorrent.
 echo.
 :run
 rem certifi: the list of web certificates, for Windows that do not have our root yet
