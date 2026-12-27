@@ -125,6 +125,24 @@ def test_http_selective_download_and_local_fts_search(tmp_path):
         srv.shutdown()
 
 
+def test_local_plan_md5_only_does_not_materialize_snapshot(tmp_path):
+    info = _build(tmp_path)
+    snap = ct.SnapshotCatalog(info["bundle"])
+    rows, refs = snap.rows_for_md5s([MD5_ES])
+    assert [r["md5"] for r in rows] == [MD5_ES]
+    assert refs[MD5_ES][0]["btih"] == BTIH
+
+    def fail():
+        raise AssertionError("full snapshot materialized")
+
+    snap._ensure_memory = fail
+    plan = ct.build_local_plan(
+        {"incluir": [{"md5": [MD5_ES]}], "excluir": [], "siempre": []},
+        contenedores=False, piezas=True, snap=snap)
+    assert plan["resumen"]["archivos"] == 1
+    assert [t["btih"] for t in plan["torrents"]] == [BTIH]
+
+
 class _SelectiveMotor:
     """Simulates the two-phase libtorrent catalog download without network I/O."""
 

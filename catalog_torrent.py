@@ -915,6 +915,54 @@ class SnapshotCatalog:
             t = [x for x in raw if isinstance(x, dict) and x.get("md5") == md5]
         return t or []
 
+    def rows_for_md5s(self, md5s):
+        """Fetch only the requested md5 rows and torrent refs without materializing the snapshot."""
+        wanted = []
+        seen_md5 = set()
+        for md5 in md5s or []:
+            key = str(md5 or "").strip().lower()
+            if key and key not in seen_md5:
+                seen_md5.add(key)
+                wanted.append(key)
+        if not wanted:
+            return [], {}
+        if not self._shards:
+            rows = [self.by_md5[m] for m in wanted if m in self.by_md5]
+            torrents = {}
+            for md5 in wanted:
+                refs = self.torrents.get(md5) or self.torrents.get("/torrents/" + md5)
+                if refs:
+                    torrents[md5] = refs
+            return rows, torrents
+        rows, torrents = [], {}
+        marks = ",".join("?" for _ in wanted)
+        for _shard, path in self._shard_paths:
+            con = _open_shard(path)
+            try:
+                for md5 in wanted:
+                    r = con.execute("SELECT * FROM books WHERE md5=?", (md5,)).fetchone()
+                    if not r:
+                        continue
+                    d = {c: r[c] for c in SHARD_COLUMNS}
+                    try:
+                        d["tamano"] = int(d.get("tamano") or 0)
+                    except (TypeError, ValueError):
+                        d["tamano"] = 0
+                    rows.append(d)
+                for r in con.execute(f"SELECT md5, entry FROM torrent_refs WHERE md5 IN ({marks})", tuple(wanted)):
+                    try:
+                        entry = json.loads(r["entry"])
+                    except (TypeError, ValueError):
+                        continue
+                    bucket = torrents.setdefault(str(r["md5"]).lower(), [])
+                    marker = json.dumps(entry, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                    if all(json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(",", ":")) != marker
+                           for x in bucket):
+                        bucket.append(entry)
+            finally:
+                con.close()
+        return rows, torrents
+
     def _count_sharded_books(self):
         if not self._shards:
             return len(self.rows)
@@ -1355,6 +1403,27 @@ def _file_positions(raw, md5, tokens):
     return out
 
 
+def _md5_include_filter(rules):
+    """Return the explicit md5 set when include rules are md5-only and no 'siempre' bypass exists."""
+    if not rules.inc or rules.siempre:
+        return None
+    allowed = set()
+    for rule in rules.inc:
+        d = getattr(rule, "d", None)
+        if not isinstance(d, dict):
+            return None
+        active = {k for k, v in d.items() if not k.startswith("_") and v not in (None, "", [])}
+        if active != {"md5"}:
+            return None
+        vals = d.get("md5")
+        vals = vals if isinstance(vals, (list, tuple, set)) else [vals]
+        for v in vals:
+            key = str(v or "").strip().lower()
+            if key:
+                allowed.add(key)
+    return allowed or None
+
+
 def build_local_plan(reglas, contenedores=False, piezas=False, skip=None, datos=None, cfg=None, snap=None):
     """Answer /api/plan from the active snapshot without any HTTP catalog server.
 
@@ -1370,7 +1439,12 @@ def build_local_plan(reglas, contenedores=False, piezas=False, skip=None, datos=
         raise RuntimeError("sin catálogo local activo")
     rules = fa.Reglas(reglas, base=datos, permitir_archivos=False)
     skip = {str(x).lower() for x in (skip or [])}
-    index = _torrent_index(snap.torrents)
+    md5_only = _md5_include_filter(rules)
+    if md5_only is not None:
+        rows, local_torrents = snap.rows_for_md5s(md5_only)
+        index = _torrent_index(local_torrents)
+    else:
+        rows, index = snap.rows, _torrent_index(snap.torrents)
     torrents = {}
     containers = {"archivos": 0, "bytes": 0, "torrentes": set()}
     packages = {"torrents": set(), "bytes": 0, "archivos_elegidos": 0}
@@ -1380,7 +1454,7 @@ def build_local_plan(reglas, contenedores=False, piezas=False, skip=None, datos=
     groups = {}
     archivos = bytes_ = bytes_torrents = 0
 
-    for row in snap.rows:
+    for row in rows:
         if not rules.quiere(_donation_row_cols(row)):
             continue
         md5 = row["md5"]
