@@ -1,16 +1,12 @@
 <p align="center"><img src="assets/banner.svg" alt="The Unburned: keep what you read, share what you keep" width="100%"></p>
 
 <p align="center">
-  <a href="https://git.theunburned.org/theunburned/unburned/releases/latest"><img alt="Latest version" src="https://img.shields.io/gitea/v/release/theunburned/unburned?gitea_url=https%3A%2F%2Fgit.theunburned.org&label=version&color=f59e0b"></a>
-  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-3b82f6"></a>
-  <img alt="Windows · Linux · macOS · Docker" src="https://img.shields.io/badge/runs%20on-Windows%20·%20Linux%20·%20macOS%20·%20Docker-555">
-  <img alt="English · Español · Português" src="https://img.shields.io/badge/UI-EN%20·%20ES%20·%20PT-10b981">
+  <b>License:</b> AGPL-3.0-or-later · <b>Runs on:</b> Windows · Linux · macOS · Docker · <b>UI:</b> English · Español · Português
 </p>
 
 <p align="center">
-  <a href="https://git.theunburned.org/theunburned/unburned/releases/latest"><b>⬇ Download</b></a> ·
-  <a href="https://theunburned.org"><b>🌐 Website</b></a> ·
-  <a href="https://theunburned.org/community/"><b>💬 Community</b></a> ·
+  <a href="../../releases/latest"><b>⬇ Download</b></a> ·
+  <a href="docs/DECENTRALIZED_CATALOG.md"><b>🗂️ Catalog</b></a> ·
   <a href="#-support-the-project"><b>💜 Support</b></a>
   <br><sub><b>English</b> · <a href="README.es.md">Español</a></sub>
 </p>
@@ -57,7 +53,7 @@ It even recognises files without extensions.
 **Adopt** suggests books from nearly dead torrents; **Donate space** hands each person a different
 ~1 GB block of the rarest torrents (or whole torrents when they fit), so many small disks cover
 everything. **What I keep** lists every piece you hold for the library, with a link that opens the
-[torrent map](https://theunburned.org/map/) right on it (you show up as “anonymous” unless you choose otherwise).
+torrent map on the website you configure, if you set one (you show up as “anonymous” unless you choose otherwise).
 
 </td>
 </tr>
@@ -66,8 +62,8 @@ everything. **What I keep** lists every piece you hold for the library, with a l
 
 ### 💬 A community, no accounts
 Comment on any book and flag bad files (won't open, wrong book, wrong details, malware…).
-Pick a nickname and get a token: **no email, no password.** Forum at
-[theunburned.org/community](https://theunburned.org/community/).
+Pick a nickname and get a token: **no email, no password.** The forum lives in the community section
+of the website you configure, if you set one.
 
 </td>
 <td valign="top">
@@ -87,7 +83,7 @@ English, Español and Português; light and dark.
 flowchart LR
     A["🔎 Search<br>157M records"] --> B["✅ Choose<br>books or rules"]
     B --> C["🧮 Plan<br>which torrents, which files"]
-    C --> D["⬇ Built-in engine or qBittorrent<br>only those files"]
+    C --> D["⬇ Built-in engine<br>only those files"]
     C --> E["🧩 Piece engine<br>books inside packages"]
     D --> F["📖 Read<br>& keep seeding"]
     E --> F
@@ -97,8 +93,7 @@ The catalog is a signed, sharded snapshot distributed as a BitTorrent torrent an
 Nostr relays; the app verifies it, keeps it active and seeds it, then answers searches and plans
 locally. Snapshots are split into self-contained SQLite + FTS5 shards by language/collection, so a
 client can download and verify only the shards it subscribes to (for example `es`) instead of the
-whole catalog. HTTP catalog mirrors remain as a fallback, and downloads still use the built-in engine or
-your own qBittorrent if you prefer.
+whole catalog. HTTP catalog mirrors remain as a fallback, and downloads use the built-in engine.
 
 ## 🖼️ A look inside
 
@@ -117,15 +112,13 @@ your own qBittorrent if you prefer.
 
 ## 🚀 Getting started
 
-Nothing else to install: the app downloads and shares by itself. Already use
-**[qBittorrent](https://www.qbittorrent.org/) 4.5+**? Turn on its Web UI (Tools → Options → **Web UI**) and the app
-will use it instead; you choose in **Settings**.
+Nothing else to install: the app downloads and shares by itself.
 
 | | How | |
 |---|---|---|
-| 🪟 **Windows** | Download `Unburned.exe` and double-click it. No Python needed. | [Download](https://git.theunburned.org/theunburned/unburned/releases/latest) |
-| 🐍 **Without the .exe** (Windows, Linux, macOS) | Python 3.9 to 3.13, unzip, then `Unburned.bat` (Windows) or `./unburned.sh`. The first run installs `libtorrent` by itself. | [.tar.gz / .zip](https://git.theunburned.org/theunburned/unburned/releases/latest) |
-| 🐳 **Docker · NAS** | `docker compose up -d` brings up The Unburned **and** qBittorrent, password-protected. | [See below](#-docker) |
+| 🪟 **Windows** | Download `Unburned.exe` and double-click it. No Python needed. | [Download](../../releases/latest) |
+| 🐍 **Without the .exe** (Windows, Linux, macOS) | Python 3.9 to 3.13, unzip, then `Unburned.bat` (Windows) or `./unburned.sh`. The first run installs `libtorrent` by itself. | [.tar.gz / .zip](../../releases/latest) |
+| 🐳 **Docker · NAS** | `docker compose up -d --build` brings up The Unburned, password-protected. | [See below](#-docker) |
 
 It opens in your browser at http://127.0.0.1:8765. Then:
 
@@ -136,33 +129,43 @@ It opens in your browser at http://127.0.0.1:8765. Then:
 On Windows, **Settings → Background** keeps it sharing without the window, and can open it when the
 computer starts (off by default).
 
-**Updates.** When there is a new version you get a notice. `Unburned.exe` can update itself: it downloads the new
-one from Releases, compares its SHA-256 and reopens. Your books and settings stay. Turn the notice off in **Settings**.
+**Updates.** Update checks are off unless you point `UNBURNED_REPO` (for example
+`https://forge.example/owner/repo`) at the repository hosting this project. When enabled and a new
+version exists you get a notice; `Unburned.exe` can update itself by downloading the new release from
+that repository, comparing its SHA-256 and reopening. Your books and settings stay. Turn the notice
+off in **Settings**.
 
 ### 🐳 Docker
 
 ```sh
-cp .env.example .env      # set your passwords
-docker compose up -d      # The Unburned + qBittorrent, already wired together
+cp .env.example .env      # set your passwords and optional catalog/site settings
+docker compose up -d --build   # The Unburned, password-protected
 ```
 
-Open `http://YOUR-SERVER:8765`; it asks for the user and password from `.env`. The image is built in
-public: `docker pull git.theunburned.org/theunburned/unburned:latest`.
+Open `http://YOUR-SERVER:8765`; it asks for the user and password from `.env`. The image is built
+locally by default and tagged `theunburned:local`; set `UNBURNED_IMAGE` to use an image you publish
+to your own registry.
+
+### 🌐 Website (optional)
+
+`sitio/` is a static website you can host yourself. Edit `sitio/config.js` to set your catalog API,
+source repository URL, contact address and optional Turnstile site key; empty values hide those
+links. The app and website make no requests to any fixed project domain.
 
 ## 🔏 Built in public: check your download
 
-Every file in [Releases](https://git.theunburned.org/theunburned/unburned/releases) is built by this repository's
-[public workflow](.forgejo/workflows/build.yml) from the tagged source, never on someone's computer.
-Each release lists the SHA-256 of its files and links to its build log. On Windows:
+Every file attached to the **Releases** of the repository hosting this project is built by this
+repository's [public workflow](.forgejo/workflows/build.yml) from the tagged source, never on
+someone's computer. Each release lists the SHA-256 of its files and links to its build log. On Windows:
 
 ```bat
 certutil -hashfile Unburned.exe SHA256
 ```
 
 The app needs no admin rights, installs no services, and only talks to the catalog server and mirrors you
-configure, the Nostr relays you configure (relay operators can see your IP, as with any public relay), the
-catalog torrent swarm, this repository (to see if there is a new version), the torrent network and your
-qBittorrent if you use it. You remove it by deleting its folder.
+configure, the built-in public Nostr relays or the relays you configure (relay operators can see your IP, as with any public relay), the
+catalog torrent swarm, the repository you configure for update checks, the torrent network, and third-party
+providers you explicitly opt into (your Turnstile provider, if configured). You remove it by deleting its folder.
 
 **Does your antivirus complain?** The .exe is Python packed with PyInstaller and it isn't signed, and some
 antivirus flag that kind of file. Check its SHA-256, or run it from source: it is the same program.
@@ -174,8 +177,10 @@ torrents; HTTP mirrors of the same bundle are optional web seeds. Clients can di
 announcement through Nostr relays (kind 30078, NIP-78) from an ordered list of trusted publisher
 npubs, verify the manifest signature, sequence chain and every selected file hash, then seed the
 active and previous snapshots. **Settings → Catalog** lets you choose Nostr + torrent or HTTP only,
-select catalog shards/languages (empty downloads all), manage trusted publishers and relays, and see
-the active snapshot and whether it is seeding. The existing HTTP
+select catalog shards/languages (empty downloads all), manage trusted publishers and relays (built-in live
+public relays are the default; edit the list or choose HTTP only), and see the active snapshot and whether it is seeding. No publisher is preconfigured: set your own catalog server
+(**Settings → Catalog server**) or configure trusted publishers and relays (**Settings → Catalog**);
+with none of those set, there is no catalog to search until you configure one. The existing HTTP
 mirror list (**Settings → Catalog server**) is still used as a fallback and whenever no publisher is
 trusted. Publishing a snapshot and running a mirror are described in
 [docs/DECENTRALIZED_CATALOG.md](docs/DECENTRALIZED_CATALOG.md).
@@ -192,18 +197,19 @@ engine seeds while The Unburned is open.
 
 ## 🤝 Contributing
 
-Translations, testing, code and docs are all welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), ask in
-the [community](https://theunburned.org/community/) or open an issue.
+Translations, testing, code and docs are all welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), or open an
+issue in the forge hosting this repository.
 
 ## 💜 Support the project
 
 Free forever: no paywalls, no accounts, no paid speed. The most valuable donation is **keeping the
-app open and seeding**. To help pay for servers and disks, the donation addresses are on
-[theunburned.org](https://theunburned.org/#support) and behind the 💜 link in the app.
+app open and seeding**. To help pay for servers and disks, the donation addresses are shown in the
+app behind the 💜 link, and on the site's Support section if its operator configured them.
 
 ## 📬 Contact
 
-Questions, press or security reports: **theunburned@qrypty.com**
+Questions, press or security reports: open a private report with the maintainer of the forge hosting
+this repository, or use the contact address configured in `sitio/config.js`.
 
 ## 📜 License
 

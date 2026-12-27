@@ -4,13 +4,13 @@ Thank you for wanting to help! There's work for every kind of person. *(En espa√
 
 ## Without coding
 
-- **Seed.** Keep The Unburned (or qBittorrent) open: every book you hold is one more copy in the world.
+- **Seed.** Keep The Unburned open: every book you hold is one more copy in the world.
 - **Donate space** (Download tab): fill a few GB with whole torrents that have the fewest seeders.
-- **Adopt** the suggestions of nearly dead torrents, and join the [guardians board](https://theunburned.org/guardians/).
+- **Adopt** the suggestions of nearly dead torrents, and join the guardians board if the site you configure has one.
 - **Flag bad files.** On any book page, report files that won't open, aren't the book they claim, or have wrong details.
 - **Test and tell us:** if something breaks, open an issue with what you did, what you expected and what happened.
   Paste the log, but **remove personal paths and user names first**.
-- **Explain:** guides, videos and answers in the [community](https://theunburned.org/community/).
+- **Explain:** guides, videos and answers in the community section of the site you configure, if it has one.
 
 ## Translating
 
@@ -29,16 +29,16 @@ The website (`sitio/`) and the forum (`sitio/community/`) have their own small d
 - The app is **Python with only the standard library** (plus `libtorrent` for the piece engine) and **a single page**
   (`ui.html`, JavaScript with no dependencies and no build step). Let's keep it that easy to install.
 - Files:
-  - `unburned.py`: the local app (web server on 127.0.0.1, lists, reader, piece engine, qBittorrent, community).
-  - `unburned_nucleo.py`: talking to qBittorrent, applying plans, rules, inventory.
+  - `unburned.py`: the local app (web server on 127.0.0.1, lists, reader, piece engine, community).
+  - `unburned_nucleo.py`: applying plans, rules, inventory.
   - `motor_piezas.py`: fetching single books from inside .tar/.zip packages, piece by piece.
   - `ui.html`: the whole interface.
   - `.forgejo/workflows/build.yml`: the public build of the Windows exe, the command-line package and the Docker image.
 - Before sending changes: `python -m pyflakes *.py` with no errors, the JS in `ui.html` passes `node --check`, and you
-  tried it with a real qBittorrent.
-- No trackers, analytics or third-party services in the interface. Covers go through the local proxy.
+  tried it with the built-in engine on a real download.
+- No trackers, analytics or third-party services in the interface. Covers go through the local proxy. Turnstile is loaded only when the operator explicitly configures a site key.
 - Security: nothing inside a book may ever run code (the reader uses `sandbox` iframes and CSP). If you find a security
-  bug, report it privately to **theunburned@qrypty.com**, not in a public issue.
+  bug, report it privately to the maintainer of the forge hosting this repository, not in a public issue.
 
 ## House rules
 
