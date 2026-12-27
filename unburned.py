@@ -7,8 +7,8 @@ unburned.py - El programa de cada usuario. Abre la interfaz en el navegador.
 
 - Busca y ve fichas en el servidor del catálogo (no baja el índice).
 - Guarda tus listas ("quiero" / "no quiero") y reglas en la carpeta data/.
-- Calcula el plan en el servidor y se lo pasa a TU qBittorrent, que baja solo
-  los archivos elegidos y luego los sigue compartiendo (sembrando).
+- Calcula el plan en el servidor y lo baja y comparte con su motor propio,
+  bajando solo los archivos elegidos y siguiéndolos compartiendo (sembrando).
 """
 import argparse
 import contextlib
@@ -35,6 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import unburned_nucleo as fa  # noqa: E402
+import nostr_discovery as nd  # noqa: E402
 
 # Empaquetado como .exe (PyInstaller): los datos van junto al ejecutable, no en la carpeta temporal.
 CASA = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else AQUI
@@ -45,14 +46,15 @@ _DATOS_VIEJA = os.path.join(CASA, "mis_datos")  # versiones hasta la 1.1: se ren
 ACCESO = {"usuario": os.environ.get("UNBURNED_USER") or os.environ.get("UNBURNED_USUARIO", ""),
           "clave": os.environ.get("UNBURNED_PASSWORD") or os.environ.get("UNBURNED_CLAVE", "")}
 CONFIG_DEF = {
-    "servidor": "https://catalog.theunburned.org",
-    # con qué se baja y se comparte: "auto", "engine" (el motor propio, sin instalar nada) o "qbittorrent"
-    "metodo_descarga": "auto",
-    "qbit_url": "http://localhost:8080", "qbit_usuario": "", "qbit_clave": "",
-    "carpeta": "", "categoria": "unburned", "nombres_legibles": True,
+    # Sin servidor por defecto: el catálogo se puede usar de forma descentralizada
+    # (Nostr + torrent) o apuntar a un servidor propio en Ajustes.
+    "servidor": "",
+    "sitio": "",  # web opcional propia (mapa/comunidad); vacío = sin enlaces externos
+    "carpeta": "", "nombres_legibles": True,
     # libros dentro de paquetes .tar/.zip: bajar solo sus piezas con el motor propio (libtorrent)
     "piezas": True, "puerto_piezas": 6891, "extras": True, "carpeta_piezas": "",
     "servidor_clave": "",  # si el servidor del catálogo tiene clave
+    "turnstile_key": "",  # opcional: clave pública de Cloudflare Turnstile si tu servidor la pide
     # cada 30 min manda al catálogo solo 3 números anónimos (libros, bytes y torrents que compartes) y la
     # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
     "estadisticas_anonimas": False,  # apagadas hasta que tú las enciendas
@@ -66,17 +68,22 @@ CONFIG_DEF = {
     "catalogo_shards": [],
     # Editores de confianza (lista ordenada): [{"pubkey_hex": "...", "npub": "npub1...", "label": "..."}]
     "catalogo_pubs": [],
-    # Relays Nostr (vacío = los públicos por defecto)
-    "catalogo_relays": [],
+    # Relays Nostr: por defecto los públicos vivos de nostr_discovery; configúralos o usa fuente "http".
+    "catalogo_relays": list(nd.DEFAULT_RELAYS),
     "catalogo_refresco_h": 24,
     "catalogo_conservar": 2,
     "catalogo_nostr_timeout": 6,
     "catalogo_torrent_timeout": 30,
     "catalogo_http_timeout": 90,
+    # Arranque local (tier 0/1): rutas a snapshots firmados ya descargados/importados.
+    "catalogo_bootstrap": [],
+    # Descubrir relays NIP-65 de los editores de confianza usando los relays configurados.
+    "catalogo_nip65": True,
+    # Pistas opcionales para torrents del catálogo (no cambian el infohash).
+    "catalogo_trackers": [],
+    "catalogo_dht_nodes": [],
 }
 VERSION = "1.4.5"
-DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
-
 
 # En disco todo va en inglés (nombres de archivo y claves); por dentro el código usa sus nombres de siempre.
 ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.json": "catalog_cache.json",
@@ -86,13 +93,16 @@ ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.js
             "bloques_donados.json": "donated_blocks.json",
             "inventario.csv": "inventory.csv", "piezas": "pieces", "portadas": "covers"}
 CLAVES = {
-    "config.json": {"metodo_descarga": "download_method", "servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
-                    "carpeta": "folder", "categoria": "category", "nombres_legibles": "readable_names", "piezas": "pieces",
+    "config.json": {"servidor": "server", "sitio": "site", "servidor_clave": "server_key",
+                    "turnstile_key": "turnstile_key",
+                    "carpeta": "folder", "nombres_legibles": "readable_names", "piezas": "pieces",
                     "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map",
                     "catalogo_fuente": "catalog_source", "catalogo_shards": "catalog_shards", "catalogo_pubs": "catalog_publishers", "catalogo_relays": "catalog_relays",
                     "catalogo_refresco_h": "catalog_refresh_hours", "catalogo_conservar": "catalog_keep",
                     "catalogo_nostr_timeout": "catalog_nostr_timeout", "catalogo_torrent_timeout": "catalog_torrent_timeout",
-                    "catalogo_http_timeout": "catalog_http_timeout"},
+                    "catalogo_http_timeout": "catalog_http_timeout",
+                    "catalogo_bootstrap": "catalog_bootstrap", "catalogo_nip65": "catalog_nip65",
+                    "catalogo_trackers": "catalog_trackers", "catalogo_dht_nodes": "catalog_dht_nodes"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
     "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always"},
 }
@@ -136,16 +146,22 @@ def guardar_json(n, obj):
     os.replace(tmp, ruta(n))
 
 
-# En Docker/servidores los ajustes pueden venir de variables de entorno (UNBURNED_SERVIDOR, QBIT_URL, ...).
+# En Docker/servidores los ajustes pueden venir de variables de entorno (UNBURNED_SERVIDOR, ...).
 # (los nombres en español siguen funcionando por compatibilidad)
-ENTORNO = {"metodo_descarga": ("UNBURNED_DOWNLOAD_METHOD",), "servidor": ("UNBURNED_SERVER", "UNBURNED_SERVIDOR"), "servidor_clave": ("UNBURNED_SERVER_KEY", "UNBURNED_SERVIDOR_CLAVE"),
-           "qbit_url": ("QBIT_URL",), "qbit_usuario": ("QBIT_USER", "QBIT_USUARIO"), "qbit_clave": ("QBIT_PASSWORD", "QBIT_CLAVE"),
+ENTORNO = {"servidor": ("UNBURNED_SERVER", "UNBURNED_SERVIDOR"),
+           "sitio": ("UNBURNED_SITE", "UNBURNED_SITIO"),
+           "servidor_clave": ("UNBURNED_SERVER_KEY", "UNBURNED_SERVIDOR_CLAVE"),
+           "turnstile_key": ("UNBURNED_TURNSTILE_KEY",),
            "carpeta": ("UNBURNED_FOLDER", "UNBURNED_CARPETA"), "carpeta_piezas": ("UNBURNED_PIECES_FOLDER", "UNBURNED_CARPETA_PIEZAS"),
            "puerto_piezas": ("UNBURNED_PIECES_PORT", "UNBURNED_PUERTO_PIEZAS"),
            "catalogo_fuente": ("UNBURNED_CATALOG_SOURCE",), "catalogo_shards": ("UNBURNED_CATALOG_SHARDS",),
            "catalogo_pubs": ("UNBURNED_CATALOG_PUBLISHERS",),
            "catalogo_relays": ("UNBURNED_CATALOG_RELAYS",), "catalogo_refresco_h": ("UNBURNED_CATALOG_REFRESH_HOURS",),
-           "catalogo_conservar": ("UNBURNED_CATALOG_KEEP",)}
+           "catalogo_conservar": ("UNBURNED_CATALOG_KEEP",),
+           "catalogo_bootstrap": ("UNBURNED_CATALOG_BOOTSTRAP",),
+           "catalogo_nip65": ("UNBURNED_CATALOG_NIP65",),
+           "catalogo_trackers": ("UNBURNED_CATALOG_TRACKERS",),
+           "catalogo_dht_nodes": ("UNBURNED_CATALOG_DHT_NODES",)}
 
 
 def config():
@@ -170,7 +186,6 @@ RUTAS_EN = [
     ("/api/catalog/refresh", "/api/catalogo/comprobar"),
     ("/api/community/me", "/api/comunidad/yo"),
     ("/api/cover-proxy", "/api/portada"),
-    ("/api/qbit/status", "/api/qbit/estado"),
     ("/api/c/challenge", "/api/c/reto"),
     ("/api/c/summaries", "/api/c/resumenes"),
     ("/api/c/guardians", "/api/c/guardianes"),
@@ -178,11 +193,8 @@ RUTAS_EN = [
     ("/api/c/settings", "/api/c/ajustes"),
     ("/api/c/moderate", "/api/c/moderar"),
     ("/api/inventory", "/api/inventario"),
-    ("/api/method", "/api/metodo"),
-    ("/api/qbit/test", "/api/qbit/probar"),
     ("/api/task/stop", "/api/tarea/parar"),
     ("/api/seed", "/api/sembrar"),
-    ("/api/qbit/remove", "/api/qbit/quitar"),
     ("/api/c/comment", "/api/c/comentar"),
     ("/api/c/threads", "/api/c/hilos"),
     ("/api/c/notices", "/api/c/avisos"),
@@ -195,6 +207,8 @@ RUTAS_EN = [
     ("/api/c/verify", "/api/c/verificar"),
     ("/api/c/recent", "/api/c/recientes"),
     ("/api/folders", "/api/carpetas"),
+    ("/api/library/md5", "/api/biblioteca_md5"),
+    ("/api/download-book", "/api/descargar_libro"),
     ("/api/library", "/api/mis_libros"),
     ("/api/search", "/api/buscar"),
     ("/api/donate", "/api/donar"),
@@ -208,6 +222,7 @@ RUTAS_EN = [
     ("/api/c/book", "/api/c/libro"),
     ("/api/adopt", "/api/adoptar"),
     ("/api/lists", "/api/listas"),
+    ("/api/cover-isbn", "/api/portada_isbn"),
     ("/api/cover", "/api/portada_md5"),
     ("/api/rules", "/api/reglas"),
     ("/api/open", "/api/abrir"),
@@ -380,91 +395,6 @@ class Tarea:
 TAREA = Tarea()
 
 
-def qbit():
-    c = config()
-    try:
-        return fa.QBit(c["qbit_url"], c["qbit_usuario"], c["qbit_clave"])
-    except urllib.error.HTTPError as e:
-        if e.code == 403:
-            raise RuntimeError("qBittorrent rechazó el acceso: revisa usuario y contraseña en Ajustes.")
-        raise RuntimeError(f"qBittorrent respondió con error {e.code}.")
-    except (urllib.error.URLError, OSError):
-        raise RuntimeError(f"No encuentro qBittorrent en {c['qbit_url']}. ¿Está abierto y con la interfaz web "
-                           "activada (Herramientas → Opciones → Interfaz web)?")
-    except SystemExit as e:
-        raise RuntimeError(str(e))
-
-
-# ----------------------------------------------------------------------------- con qué se baja
-
-METODOS = ("auto", "engine", "qbittorrent")
-_HAY_QBIT = {"t": 0, "ok": None, "version": "", "error": "", "lock": threading.Lock()}
-
-
-def hay_qbit(fresco=False):
-    """¿Responde qBittorrent con los datos de Ajustes? Se recuerda un minuto: preguntarle a un puerto
-    donde no hay nadie tarda segundos."""
-    with _HAY_QBIT["lock"]:
-        if _HAY_QBIT["ok"] is None or time.time() - _HAY_QBIT["t"] > (3 if fresco else 60):
-            try:
-                _HAY_QBIT.update(ok=True, version=qbit().version, error="")
-            except Exception as e:  # noqa: BLE001
-                _HAY_QBIT.update(ok=False, version="", error=str(e))
-            _HAY_QBIT["t"] = time.time()
-        return _HAY_QBIT["ok"]
-
-
-def qbit_usado():
-    """¿Unburned ya metió algo en qBittorrent en esta instalación? Entonces el modo automático no cambia
-    nunca a otro sitio por su cuenta: lo que tienes ahí se bajaría dos veces."""
-    if (leer_json("qbittorrent.json", {}) or {}).get("usado"):
-        return True
-
-    def plan_viejo():
-        plan = leer_json("plan.json", None) or {}
-        return "metodo" not in plan and any(not x.get("piezas") for x in plan.get("torrents") or [])
-    antes = (os.path.exists(ruta("nombres.json")) or os.path.exists(ruta("extras_qbit.json"))
-             or bool(leer_json("donaciones_pendientes.json", {}))
-             or any(v.get("via") == "qbit" for v in _guardados().values())
-             # sin nombres legibles no quedaba rastro de los envíos de versiones anteriores: ante la duda, sí
-             or (not config().get("nombres_legibles", True) and plan_viejo()))
-    if antes:
-        marcar_qbit_usado()
-    return antes
-
-
-def marcar_qbit_usado():
-    if not (leer_json("qbittorrent.json", {}) or {}).get("usado"):
-        guardar_json("qbittorrent.json", {"usado": True})
-
-
-def metodo(fresco=False):
-    """Con qué se baja lo nuevo: "qbittorrent" o "engine". En automático: qBittorrent si ya lo usabas con
-    Unburned (aunque ahora esté cerrado); si no, el motor propio si ya lleva descargas tuyas; y si es la
-    primera vez, qBittorrent solo si está abierto y conectado."""
-    import motor_piezas as mp
-    elegido = config().get("metodo_descarga")
-    if elegido in ("engine", "qbittorrent"):
-        return elegido
-    if qbit_usado() or not mp.disponible():
-        return "qbittorrent"
-    if _MOTOR["m"] and _MOTOR["m"].hay_sueltos():
-        return "engine"
-    return "qbittorrent" if hay_qbit(fresco) else "engine"
-
-
-def qbit_para_leer():
-    """qBittorrent para ver lo que ya tienes en él. Con el motor propio no es obligatorio: None si nunca se
-    usó o si está cerrado. Con qBittorrent como método, falla con su explicación, como siempre."""
-    if metodo() == "qbittorrent":
-        return qbit()
-    if not qbit_usado() or not hay_qbit():
-        return None
-    with contextlib.suppress(RuntimeError):
-        return qbit()
-    return None
-
-
 # ----------------------------------------------------------------------------- motor propio
 
 _MOTOR = {"m": None, "lock": threading.Lock(), "log": []}
@@ -574,10 +504,7 @@ def motor(crear=True):
     with _MOTOR["lock"]:
         if _MOTOR["m"] is None and crear:
             if not mp.disponible():
-                raise RuntimeError("Falta libtorrent: instala con «pip install libtorrent»."
-                                   if config().get("metodo_descarga") == "engine" else
-                                   "Para bajar libros de dentro de paquetes falta libtorrent: "
-                                   "abre una terminal y ejecuta «pip install libtorrent».")
+                raise RuntimeError("Falta libtorrent: instala con «pip install libtorrent».")
             c = config()
 
             def nombre(lb):
@@ -593,10 +520,15 @@ def motor(crear=True):
                 return bool(config().get("extras", True)) and \
                     (clave or "").lower() not in {k.lower() for k in leer_json("listas.json", {}).get("no_quiero", {})}
 
+            try:
+                import catalog_torrent as _ct
+                _dht_nodes = _ct.configured_dht_nodes(c)
+            except Exception:  # noqa: BLE001
+                _dht_nodes = []
             _MOTOR["m"] = mp.Motor(ruta("piezas"), carpeta_piezas(), int(c.get("puerto_piezas") or 6891),
                                    nombre_de=nombre, escribir=_log_motor, vecinos=vecinos,
                                    clave_de=fa.clave_de, quiere_extra=quiere_extra, al_terminar=_renombrar_pronto,
-                                   pieces_root=pieces_root)
+                                   pieces_root=pieces_root, dht_nodes=_dht_nodes)
             _log_motor("Motor de piezas encendido.")
         return _MOTOR["m"]
 
@@ -646,20 +578,13 @@ def _free_for_books():
     probe = folder
     while probe and not os.path.isdir(probe) and os.path.dirname(probe) != probe:
         probe = os.path.dirname(probe)
-    remote = metodo() == "qbittorrent" and urllib.parse.urlparse(config()["qbit_url"]).hostname not in ("127.0.0.1", "localhost", "::1")
     try:
-        if remote or not os.path.isdir(probe):
-            raise OSError
+        if not os.path.isdir(probe):
+            return None
         d = shutil.disk_usage(probe)
         free, margin = d.free, max(10 * 1024 ** 3, d.total // 20)
-    except OSError:  # qBittorrent on another machine: it knows how much is left there
-        qb = qbit_para_leer()
-        if not qb:
-            return None
-        free = json.loads(qb.get("/api/v2/sync/maindata")).get("server_state", {}).get("free_space_on_disk")
-        if free is None:
-            return None
-        margin = 20 * 1024 ** 3
+    except OSError:
+        return None
     return max(0, free - margin - sum(left for _, left in _unfinished()))
 
 
@@ -669,19 +594,10 @@ def _unfinished():
     if not sent:
         return out
     m = _MOTOR["m"]
-    seen = set()
     if m:
         for x in m.estado()["torrents"]:
-            if x["btih"] in sent:
-                seen.add(x["btih"])
-                if x["listos"] < x["libros"] or not x["libros"]:
-                    out.append((x["btih"], max(0, x["quiero_bytes"] - x["tengo_bytes"])))
-    qb = qbit_para_leer()
-    if qb:
-        for x in json.loads(qb.get("/api/v2/torrents/info")):
-            h = x["hash"].lower()
-            if h in sent and h not in seen and x.get("progress", 0) < 1:
-                out.append((h, int(x.get("amount_left") or 0)))
+            if x["btih"] in sent and (x["listos"] < x["libros"] or not x["libros"]):
+                out.append((x["btih"], max(0, x["quiero_bytes"] - x["tengo_bytes"])))
     return out
 
 
@@ -751,7 +667,7 @@ def _follow_plan():
                     continue
             with contextlib.suppress(RuntimeError):  # another task started meanwhile
                 TAREA.empezar("Seguir el plan", seguir_plan)
-        except Exception as e:  # noqa: BLE001 - no network or no qBittorrent now: next time
+        except Exception as e:  # noqa: BLE001 - no network or engine busy now: next time
             plan_auto(note=str(e)[:200])
 
 
@@ -804,7 +720,6 @@ def tarea_plan(t, contenedores, next_part=False):
                 antes = linea
             time.sleep(2)
     plan["reglas"] = reglas
-    plan["metodo"] = config().get("metodo_descarga")  # los planes de versiones anteriores no lo llevan (ver qbit_usado)
     guardar_json("plan.json", plan)
     res = plan["resumen"]
     t.datos = {"resumen": res, "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")} for x in plan["torrents"][:200]]}
@@ -817,55 +732,58 @@ def tarea_descargar(t, max_torrents, only=None):
         raise RuntimeError("Primero calcula el plan.")
     if plan.get("reglas") != reglas_finales():
         raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
-    c = config()
     todos = plan["torrents"] if only is None else [x for x in plan["torrents"] if (x.get("btih") or "").lower() in only]
     if max_torrents:  # "start with the first N": the first N of the plan, packages included, wherever they go
         todos = [x for x in todos if x.get("btih")][:max_torrents]
+    _ejecutar_torrents(t, todos)
+
+
+def _ejecutar_torrents(t, todos):
     por_piezas = [x for x in todos if x.get("piezas") and x.get("libros")]
-    normales = dict(plan, torrents=[x for x in todos if not x.get("piezas")])
+    normales = [x for x in todos if not x.get("piezas")]
     if por_piezas:
         m = motor()
         n = sum(m.agregar(x) for x in por_piezas)
         t.escribir(f"Motor de piezas: {n} libro(s) de {len(por_piezas)} paquete(s). Bajará solo sus piezas, "
                    f"los dejará en {carpeta_piezas()} y compartirá esas piezas mientras Unburned esté abierto.")
-    if not normales["torrents"]:
+    if not normales:
         t.datos = {"listos": [], "pendientes": []}
         return
-    qb, del_motor = _repartir(t, normales["torrents"])
-    if del_motor:
-        _descargar_con_motor(t, del_motor)
-        normales["torrents"] = [x for x in normales["torrents"] if x not in del_motor]
-        if not normales["torrents"]:
-            return
-    t.escribir(f"Conectado a qBittorrent {qb.version}.")
-    marcar_qbit_usado()
-    listos, pend = fa.descargar_plan(normales, qb, c["carpeta"] or None, c["categoria"] or "unburned",
-                                     max_torrents or None, 900, False, t.escribir, t.parar,
-                                     conocidas=leer_json("nombres.json", {}),
-                                     unchosen=leer_json("unchosen.json", []),
-                                     save_unchosen=lambda s: guardar_json("unchosen.json", sorted(s)))
-    t.datos = {"listos": listos + (t.datos or {}).get("listos", 0), "pendientes": pend + (t.datos or {}).get("pendientes", 0)}
-    if c.get("nombres_legibles", True):
-        try:
-            renombrar(t.escribir)
-        except Exception as e:  # noqa: BLE001 - no tumbar la descarga por esto
-            t.escribir(f"No pude poner nombres legibles: {e}")
-    t.escribir("qBittorrent bajará solo lo elegido y después lo seguirá compartiendo mientras esté abierto.")
+    _descargar_con_motor(t, normales)
 
 
-def _repartir(t, torrents):
-    """Qué torrents van al motor propio y cuáles a qBittorrent. Cada torrent se queda donde ya estaba: ni se
-    mueve ni se baja dos veces. Devuelve (qbit o None, los del motor)."""
-    if metodo(True) == "qbittorrent":
-        m = _MOTOR["m"]
-        ya = [x for x in torrents if m and m.es_suelto(x.get("btih"))]
-        return (qbit() if len(ya) < len(torrents) else None), ya
-    qb = qbit_para_leer()
-    en_qbit = {x["hash"].lower() for x in json.loads(qb.get("/api/v2/torrents/info"))} if qb else set()
-    ya = [x for x in torrents if (x.get("btih") or "").lower() in en_qbit]
-    if ya:
-        t.escribir(f"{len(ya)} torrent(s) ya los tienes en qBittorrent: se quedan ahí.")
-    return qb, [x for x in torrents if x not in ya]
+def tarea_descargar_libro(t, md5):
+    """One-click download of a single book: works out its torrent and starts the piece/whole engine."""
+    md5 = (md5 or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{32}", md5):
+        raise ValueError("md5 inválido")
+    import motor_piezas as mp
+    piezas = bool(config().get("piezas", True)) and mp.disponible()
+    pedido = {"reglas": {"incluir": [{"md5": [md5]}], "excluir": [], "siempre": []},
+              "contenedores": True, "piezas": piezas}
+    plan = None
+    try:
+        import catalog_torrent as ct
+        local = ct.local_response("/api/plan", pedido, datos=DATOS, cfg=config())
+        if local is not ct.NO_LOCAL:
+            plan = local
+    except Exception as exc:  # noqa: BLE001 - snapshot local caído: probar el servidor
+        t.escribir(f"Catálogo local: {exc}")
+    if plan is None:
+        tid = remoto("/api/plan", pedido)["trabajo"]
+        while True:
+            r = remoto(f"/api/job/{tid}", timeout=600)
+            if r["estado"] == "listo":
+                plan = r["resultado"]
+                break
+            if r["estado"] == "error":
+                raise RuntimeError(r.get("error"))
+            time.sleep(2)
+    torrents = plan.get("torrents") or []
+    if not torrents:
+        raise RuntimeError("No encontré un torrent para este libro.")
+    t.escribir(f"Descargando libro {md5} ({len(torrents)} torrent(s))...")
+    _ejecutar_torrents(t, torrents)
 
 
 def _descargar_con_motor(t, torrents):
@@ -908,139 +826,82 @@ def _descargar_con_motor(t, torrents):
 
 
 def _guardados():
-    """Bloques que guardas: {"btih:bloque": {"de", "via": "qbit"|"motor", "bytes"}}."""
+    """Bloques que guardas: {"btih:bloque": {"de", "via": "motor", "bytes"}}."""
     g = leer_json("bloques_donados.json", {})
-    for k, v in list(g.items()):
-        if isinstance(v, list):  # formato de antes: btih -> [bloque, de]
-            del g[k]
-            g[f"{k}:{v[0]}"] = {"de": v[1], "via": "qbit", "bytes": 0}
-    return g
+    return {k: v for k, v in g.items() if isinstance(v, dict) and v.get("via") == "motor"}
 
 
-def tarea_donar(t, gb):
-    """Dona espacio: el servidor reparte entre todos los donantes los torrents más raros. Si un torrent
-    cabe entero, va COMPLETO (a qBittorrent o al motor propio); si no, te toca un bloque de ~1 GB (otro
-    donante tiene otro)."""
-    import motor_piezas as mp
-    c = config()
-    cat = (c["categoria"] or "unburned") + DONADOS
-    con_qbit = metodo(True) == "qbittorrent"
-    qb = qbit_para_leer()
-    tengo = [x["hash"] for x in json.loads(qb.get("/api/v2/torrents/info"))] if qb else []
+def tarea_donar(t, gb, auto=False):
+    """Dona espacio: reparte torrents raros entre donantes. Si un torrent cabe entero, va COMPLETO;
+    si no, te toca un bloque de ~1 GB. Con auto=True elige los que menos seeders tienen."""
     guardados = _guardados()
-    ya = sum(x["size"] for x in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))) if qb else 0
-    m = _MOTOR["m"] if con_qbit else motor()
-    if m:  # lo que ya quitaste del motor no cuenta
-        guardados = {k: v for k, v in guardados.items() if v.get("via") != "motor" or k.split(":")[0] in m.trabajos}
-        for k, v in guardados.items():  # los que añadiste con «Compartir completo» no traían tamaño
-            if v.get("via") == "motor" and not v.get("bytes"):
-                v["bytes"] = m.tamano(k.split(":")[0])
-        tengo += [h for h in list(m.trabajos) if not con_qbit or m.es_suelto(h)]
-    ya += sum(v.get("bytes") or 0 for v in guardados.values() if v.get("via") == "motor")
+    m = motor()
+    guardados = {k: v for k, v in guardados.items() if k.split(":")[0] in m.trabajos}  # lo que ya quitaste no cuenta
+    for k, v in guardados.items():  # los que añadiste con «Compartir completo» no traían tamaño
+        if not v.get("bytes"):
+            v["bytes"] = m.tamano(k.split(":")[0])
+    ya = sum(v.get("bytes") or 0 for v in guardados.values())
     presupuesto = int(float(gb) * 1024 ** 3) - ya
     if presupuesto <= 0:
         t.escribir(f"Ya donas {fa.humano(ya)}: no cabe nada más en {gb} GB.")
         return
-    if not con_qbit:
-        donde = os.path.join(carpeta_motor(), "donated")
-        libre = min(_comprobar_carpeta(donde), _comprobar_carpeta(pieces_root() or ruta("piezas"))) - 1024 ** 3  # 1 GB de margen
-        if presupuesto > libre:
-            t.escribir(f"En tu disco solo quedan {fa.humano(max(0, libre))} para prestar: uso eso.")
-            presupuesto = libre
-            if presupuesto <= 0:
-                return
-    r = remoto(f"/api/donate?bytes={presupuesto}&tengo={','.join(tengo)}", timeout=60)
+    donde = os.path.join(carpeta_motor(), "donated")
+    libre = min(_comprobar_carpeta(donde), _comprobar_carpeta(pieces_root() or ruta("piezas"))) - 1024 ** 3  # 1 GB de margen
+    if presupuesto > libre:
+        t.escribir(f"En tu disco solo quedan {fa.humano(max(0, libre))} para prestar: uso eso.")
+        presupuesto = libre
+        if presupuesto <= 0:
+            return
+    r = None
+    if not (config().get("servidor") or "").strip():
+        try:
+            import catalog_torrent as ct
+            reglas = leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
+            inst = (leer_json("instalacion.json", {}) or {}).get("id") or ""
+            r = ct.local_donate(reglas, presupuesto, tengo=list(m.trabajos),
+                                datos=DATOS, cfg=config(), inst=inst, auto=bool(auto))
+        except Exception as exc:  # noqa: BLE001 - si falla el snapshot, se intenta el servidor
+            t.escribir(f"Catálogo local: {exc}")
+    if r is None:
+        r = remoto(f"/api/donate?bytes={presupuesto}&tengo={','.join(m.trabajos)}&auto={'1' if auto else '0'}", timeout=60)
     if not r["torrents"]:
         t.escribir("No encontré torrents que quepan en ese espacio.")
         return
-    t.escribir(f"Te tocan {len(r['torrents'])} pedazo(s), {fa.humano(r['bytes'])} en total, "
-               f"de los torrents con menos seeders:")
-    carpeta = os.path.join(c["carpeta"], "donated") if c["carpeta"] else ""
-    con_motor = not con_qbit or bool(config().get("piezas", True)) and mp.disponible()
+    t.escribir(f"Te tocan {len(r['torrents'])} pedazo(s), {fa.humano(r['bytes'])} en total:")
     for x in r["torrents"]:
         if t.parar.is_set():
             break
         nombre = x["ruta"].rsplit("/", 1)[-1]
         k = f"{x['btih'].lower()}:{x.get('bloque', 0)}"
+        seeders = f" · {x['seeders']} seeders" if x.get("seeders") is not None else ""
         if x.get("de", 1) > 1:  # un bloque: un tramo de bytes del torrent
-            if con_motor:  # el motor de piezas baja justo ese tramo, aunque sea parte de un archivo gigante
-                motor().donar_rango(x["ruta"], x["btih"], x["magnet"], x["bloque"], x["inicio"], x.get("fin"))
-                via = "motor"
-            else:  # sin motor: qBittorrent con los archivos de ese tramo (si no son gigantes)
-                qb.agregar(x["magnet"], carpeta, cat)
-                pend = leer_json("donaciones_pendientes.json", {})
-                pend[x["btih"].lower()] = [x["inicio"], x.get("fin"), x["bytes"]]
-                guardar_json("donaciones_pendientes.json", pend)
-                via = "qbit"
-            t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x['de']} · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
-        elif not con_qbit:
-            m.agregar_completo(x["ruta"], x["btih"], x["magnet"], donde, donado=True)
-            via = "motor"
-            t.escribir(f"  {nombre} · completo · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
+            m.donar_rango(x["ruta"], x["btih"], x["magnet"], x["bloque"], x["inicio"], x.get("fin"))
+            t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x['de']} · {fa.humano(x['bytes'])}{seeders}")
         else:
-            datos = {"urls": x["magnet"], "category": cat}
-            if carpeta:
-                datos["savepath"] = carpeta
-            qb.post("/api/v2/torrents/add", datos)
-            via = "qbit"
-            t.escribir(f"  {nombre} · completo · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
-        guardados[k] = {"de": x.get("de", 1), "via": via, "bytes": x["bytes"]}
+            m.agregar_completo(x["ruta"], x["btih"], x["magnet"], donde, donado=True)
+            t.escribir(f"  {nombre} · completo · {fa.humano(x['bytes'])}{seeders}")
+        guardados[k] = {"de": x.get("de", 1), "via": "motor", "bytes": x["bytes"]}
     guardar_json("bloques_donados.json", guardados)
-    if not con_qbit:
-        t.datos = r
-        t.escribir(f"Listo. Los baja y comparte el motor de Unburned (los completos, en {donde}) mientras lo tengas "
-                   "abierto. Míralo en theunburned.org/map. ¡Gracias!")
-        return
-    marcar_qbit_usado()
-    if leer_json("donaciones_pendientes.json", {}):
-        t.escribir("Esperando los metadatos de los bloques para marcar solo sus archivos…")
-        for _ in range(36):  # hasta 3 minutos aquí; lo que falte se termina solo después
-            if t.parar.is_set() or not _terminar_bloques(qb):
-                break
-            time.sleep(5)
     t.datos = r
-    t.escribir(f"Listo. Los completos van a qBittorrent (categoría «{cat}»); los bloques los baja "
-               f"{'el motor de piezas de Unburned' if con_motor else 'qBittorrent'}. Todo se comparte "
-               f"mientras lo tengas abierto. Míralo en theunburned.org/map. ¡Gracias!")
+    t.escribir(f"Listo. Los baja y comparte el motor de Unburned (los completos, en {donde}) mientras lo tengas "
+               "abierto. ¡Gracias!")
 
 
 def sembrar_completo(magnet, btih):
-    """Comparte un torrent ENTERO (todos sus libros). Si ya lo tenías con solo algunos archivos,
-    marca el resto; si no, lo añade completo en la categoría de donados."""
+    """Comparte un torrent ENTERO (todos sus libros) con el motor propio."""
     if not magnet.startswith("magnet:?"):
         raise ValueError("magnet inválido")
     btih = (btih or "").lower()
     encontrado = re.search(r"btih:([0-9a-fA-F]{40})", magnet)
-    h, m = (encontrado.group(1).lower() if encontrado else btih), _MOTOR["m"]
-    c = config()
-    qb = None if m and m.es_suelto(h) else qbit() if metodo(True) == "qbittorrent" else qbit_para_leer()
-    tengo = {x["hash"].lower(): x for x in json.loads(qb.get("/api/v2/torrents/info"))} if qb else {}
-    if btih not in tengo and (not qb or metodo() == "engine"):
-        carpeta = os.path.join(carpeta_motor(), "donated")
-        _comprobar_carpeta(carpeta)
-        nombre = (urllib.parse.parse_qs(magnet.partition("?")[2]).get("dn") or [h])[0]
-        nuevo = motor().agregar_completo(nombre, h, magnet, carpeta, donado=True)
-        guardados = _guardados()
-        guardados.setdefault(f"{h}:0", {"de": 1, "via": "motor", "bytes": 0})
-        guardar_json("bloques_donados.json", guardados)
-        return {"ok": True, "ya": not nuevo}
-    marcar_qbit_usado()
-    if btih and btih in tengo:
-        archivos = json.loads(qb.get(f"/api/v2/torrents/files?hash={btih}"))
-        ids = [str(f.get("index", i)) for i, f in enumerate(archivos) if not f.get("priority")]
-        if ids:
-            qb.post("/api/v2/torrents/filePrio", {"hash": btih, "id": "|".join(ids), "priority": "1"})
-        return {"ok": True, "ya": True, "marcados": len(ids)}
-    datos = {"urls": magnet, "category": (c["categoria"] or "unburned") + DONADOS}
-    if c["carpeta"]:
-        datos["savepath"] = os.path.join(c["carpeta"], "donated")
-    qb.post("/api/v2/torrents/add", datos)
-    m = re.search(r"btih:([0-9a-fA-F]{40})", magnet)
-    if m:
-        guardados = _guardados()
-        guardados[f"{m.group(1).lower()}:0"] = {"de": 1, "via": "qbit", "bytes": 0}
-        guardar_json("bloques_donados.json", guardados)
-    return {"ok": True, "ya": False}
+    h = encontrado.group(1).lower() if encontrado else btih
+    carpeta = os.path.join(carpeta_motor(), "donated")
+    _comprobar_carpeta(carpeta)
+    nombre = (urllib.parse.parse_qs(magnet.partition("?")[2]).get("dn") or [h])[0]
+    nuevo = motor().agregar_completo(nombre, h, magnet, carpeta, donado=True)
+    guardados = _guardados()
+    guardados.setdefault(f"{h}:0", {"de": 1, "via": "motor", "bytes": 0})
+    guardar_json("bloques_donados.json", guardados)
+    return {"ok": True, "ya": not nuevo}
 
 
 def _avisar_bloques(inst):
@@ -1049,25 +910,16 @@ def _avisar_bloques(inst):
     guardados = _guardados()
     if not guardados:
         return
-    hay = {}
-    if metodo() == "qbittorrent" or any(v.get("via") != "motor" for v in guardados.values()):
-        hay = {x["hash"].lower(): x for x in json.loads(qbit().get("/api/v2/torrents/info"))}
     m = _MOTOR.get("m")
     bloques = []
     for k, v in list(guardados.items()):
         h, b = k.split(":")
-        if v.get("via") == "motor":
-            if not m:
-                continue  # el motor aún no arranca: no sé cuánto llevo
-            if h not in m.trabajos:
-                del guardados[k]  # lo quitaste
-                continue
-            prog = (m.progreso(h) if v["de"] == 1 else m.progreso_rangos(h)) or 0
-        else:
-            if h not in hay:
-                del guardados[k]  # lo quitaste de qBittorrent
-                continue
-            prog = float(hay[h].get("progress") or 0)
+        if not m:
+            continue  # el motor aún no arranca: no sé cuánto llevo
+        if h not in m.trabajos:
+            del guardados[k]  # lo quitaste
+            continue
+        prog = (m.progreso(h) if v["de"] == 1 else m.progreso_rangos(h)) or 0
         bloques.append([h, int(b), v["de"], round(prog, 3)])
     guardar_json("bloques_donados.json", guardados)
     comunidad("/api/c/blocks", {"instalacion": inst, "bloques": bloques})
@@ -1090,7 +942,7 @@ _MIS_PIEZAS = {"t": 0, "datos": [], "hilo": None, "listo": False}
 
 def mis_piezas_ya():
     """For the page: answer at once with what we know and bring it up to date in the background (with a big,
-    busy qBittorrent asking every torrent takes minutes). The second value says if it is still updating."""
+    busy engine asking every torrent takes minutes). The second value says if it is still updating."""
     hilo = _MIS_PIEZAS["hilo"]
     if time.time() - _MIS_PIEZAS["t"] >= 10 and not (hilo and hilo.is_alive()):
         hilo = _MIS_PIEZAS["hilo"] = threading.Thread(target=_sin_error, args=(mis_piezas,), daemon=True)
@@ -1124,31 +976,11 @@ def _piezas_motor():
 
 
 def mis_piezas():
-    """The pieces you keep of each library torrent: those of the piece engine (single books and donated
-    blocks) and those of qBittorrent (your categories). For "What I keep" and the map on the website."""
+    """The pieces you keep of each library torrent (single books and donated blocks). For "What I keep"
+    and the map on the website."""
     if time.time() - _MIS_PIEZAS["t"] < 10:
         return _MIS_PIEZAS["datos"]
-    out = {x["btih"]: x for x in _piezas_motor()}
-    try:
-        qb = qbit_para_leer()
-        cat = config()["categoria"] or "unburned"
-        for suf in ("", DONADOS, "-donado") if qb else ():
-            for t in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}")):
-                h = t["hash"].lower()
-                if h in out or not t.get("total_size"):
-                    continue
-                with contextlib.suppress(Exception):
-                    total, pieza, rangos = qb_pieces(qb, t)
-                    if rangos:
-                        out[h] = {"btih": h, "nombre": t.get("name") or h, "total": total, "pieza": pieza,
-                                  "rangos": rangos, "via": "qbittorrent", "subido": int(t.get("uploaded") or 0), "ruta": ""}
-    except Exception:  # noqa: BLE001 - qBittorrent apagado: solo lo del motor
-        pass
-    save_qb_cache()
-    for x in out.values():
-        x["tiene"] = sum(b - a + 1 for a, b in x["rangos"])
-        x["bytes"] = x["tiene"] * (x["pieza"] or 0)
-    datos = sorted(out.values(), key=lambda x: -x["bytes"])
+    datos = _piezas_motor()
     _MIS_PIEZAS.update(t=time.time(), datos=datos, listo=True)
     return datos
 
@@ -1158,48 +990,6 @@ def _avisar_piezas(inst):
     datos = mis_piezas()
     comunidad("/api/c/pieces", {"instalacion": inst, "mostrar_apodo": bool(config().get("apodo_en_mapa")),
                                 "torrents": [[x["btih"], x["total"], x["rangos"]] for x in datos]})
-
-
-def _terminar_bloques(qb=None):
-    """Bloques donados por qBittorrent (sin motor de piezas) que ya tienen metadatos: marca los archivos
-    que caen en su tramo y los arranca. Si esos archivos son gigantes (más del doble del bloque), no lo
-    baja: sería mucho más de lo que prestaste. Devuelve cuántos siguen esperando."""
-    pend = leer_json("donaciones_pendientes.json", {})
-    if not pend:
-        return 0
-    qb = qb or qbit()
-    for h, val in list(pend.items()):
-        info = qb.info(h)
-        if not info:  # lo quitaste de qBittorrent
-            del pend[h]
-            continue
-        archivos = qb.archivos(h)
-        if not archivos:
-            continue  # todavía sin metadatos
-        ini, fin, tam = val if isinstance(val, list) and len(val) == 3 else (0, None, 0)
-        quiero, pos = [], 0
-        for i, f in enumerate(archivos):
-            a, b = pos, pos + int(f.get("size") or 0)
-            pos = b
-            if b > ini and (fin is None or a < fin):
-                quiero.append((i, b - a))
-        if tam and sum(x[1] for x in quiero) > 2 * tam:
-            qb.post("/api/v2/torrents/delete", {"hashes": h, "deleteFiles": "true"})  # aún no bajó nada
-            guardados = _guardados()
-            for k in [k for k in guardados if k.startswith(h + ":")]:
-                del guardados[k]
-            guardar_json("bloques_donados.json", guardados)
-            _log_motor(f"Bloque de {info.get('name')}: sus archivos son gigantes y sin el motor de piezas "
-                      f"tendría que bajar mucho más de lo que prestaste. Lo salté.")
-        else:
-            ids = {i for i, _ in quiero}
-            todos = list(range(len(archivos)))
-            qb.prioridad(h, [i for i in todos if i not in ids], 0)
-            qb.prioridad(h, [i for i in todos if i in ids], 1)
-            qb.arrancar(h)
-        del pend[h]
-    guardar_json("donaciones_pendientes.json", pend)
-    return len(pend)
 
 
 def tarea_inventario(t, carpeta):
@@ -1257,10 +1047,18 @@ def obtener_portada(url):
         with open(ruta, "rb") as fh:
             datos = fh.read()
     else:
+        agente = "Unburned/" + VERSION
+        sitio = (config().get("sitio") or "").strip().rstrip("/")
+        if sitio:
+            agente += " (+" + sitio + ")"
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "image/*"})
+            req = urllib.request.Request(url, headers={"User-Agent": agente, "Accept": "image/*"})
             with urllib.request.urlopen(req, timeout=12) as r:
                 datos = r.read(3_000_000) if (r.headers.get("Content-Type") or "").startswith("image/") else b""
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                return None  # fallo temporal: no se guarda, se reintenta otro día
+            datos = b""  # 404 = no hay portada: se guarda para no repetir la consulta
         except (urllib.error.URLError, OSError, ValueError):
             return None  # fallo temporal: no se guarda, se reintenta otro día
         with open(ruta, "wb") as fh:
@@ -1270,6 +1068,26 @@ def obtener_portada(url):
     tipo = ("image/png" if datos[:4] == b"\x89PNG" else "image/gif" if datos[:3] == b"GIF"
             else "image/webp" if datos[8:12] == b"WEBP" else "image/jpeg")
     return datos, tipo
+
+
+def _isbn13(isbn):
+    limpio = re.sub(r"[\s-]+", "", str(isbn or "")).upper()
+    if re.fullmatch(r"\d{13}", limpio):
+        return limpio
+    if re.fullmatch(r"\d{9}[\dX]", limpio):
+        core = "978" + limpio[:9]
+        total = sum((1 if i % 2 == 0 else 3) * int(d) for i, d in enumerate(core))
+        return core + str((10 - total % 10) % 10)
+    return ""
+
+
+def portada_isbn(isbn):
+    """Portada por ISBN desde Open Library Covers API (caché local en data/covers)."""
+    limpio = _isbn13(isbn)
+    if not limpio:
+        return None
+    url = "https://covers.openlibrary.org/b/isbn/{}-M.jpg?default=false".format(limpio)
+    return obtener_portada(url)
 
 
 _TAPAS = {}
@@ -1379,6 +1197,8 @@ def portada_servidor(md5):
         if time.time() - os.path.getmtime(ruta_l) < 7 * 86400:
             return None  # el servidor no la tenía hace poco
     urls = [u.rstrip("/") for u in config()["servidor"].split() if u.strip()]
+    if not urls:
+        return None
     if _BUENO["url"] in urls:
         urls.remove(_BUENO["url"]); urls.insert(0, _BUENO["url"])
     cab = {"User-Agent": "Unburned/2"}
@@ -1474,52 +1294,10 @@ def renombrar_motor(escribir=print):
 
 
 def renombrar_todo(escribir=print):
-    """El botón «Poner nombres legibles»: lo del motor propio y lo de qBittorrent, según lo que tengas."""
+    """El botón «Poner nombres legibles»: lo del motor propio."""
     hechos = renombrar_motor(escribir)
-    if metodo() == "qbittorrent" or qbit_para_leer():
-        return hechos + renombrar(escribir)
     if not hechos:
         escribir("Nombres legibles: 0 renombrados, 0 sin cambio.")
-    return hechos
-
-
-def renombrar(escribir=print):
-    """Pone nombres legibles a los archivos ya elegidos, a través de qBittorrent (sigue compartiendo)."""
-    libros = [x for x in mis_libros()[0] if x["origen"] == "qbittorrent"]
-    qb = qbit()
-    nombres = leer_json("nombres.json", {})
-    usados, hechos, saltados, sin_torrent = set(), 0, 0, set()
-    for x in libros:
-        usados.add(x["nombre_torrent"].lower())
-    for x in libros:
-        k = x["clave"]
-        if not k or not x["libro"] or fa.clave_de(x["archivo"]) != k:
-            saltados += 1  # sin datos, o ya tiene nombre legible
-            continue
-        ext = x["archivo"].rsplit(".", 1)[-1] if "." in x["archivo"] else (x["libro"].get("extension") or "bin")
-        nuevo = nombre_legible(x["libro"], ext.lower())
-        if not nuevo:
-            saltados += 1
-            continue
-        carpeta = x["nombre_torrent"].rsplit("/", 1)[0] + "/" if "/" in x["nombre_torrent"] else ""
-        destino = carpeta + nuevo
-        if destino.lower() in usados:  # dos libros con el mismo nombre
-            destino = carpeta + nuevo.rsplit(".", 1)[0] + f" [{k[-6:]}]." + nuevo.rsplit(".", 1)[1]
-        try:
-            qb.post("/api/v2/torrents/renameFile", {"hash": x["hash"], "oldPath": x["nombre_torrent"], "newPath": destino})
-            forget_qb_files(x["hash"])
-        except urllib.error.HTTPError as e:
-            if e.code == 404:  # qBittorrent ya no tiene ese torrent (lo quitaste): nada que renombrar
-                sin_torrent.add(x["hash"])
-            else:
-                escribir(f"  no pude renombrar {x['archivo']}: error {e.code}")
-            continue
-        nombres[f"{x['hash']}:{x['indice']}"] = k
-        usados.add(destino.lower())
-        hechos += 1
-    guardar_json("nombres.json", nombres)
-    escribir(f"Nombres legibles: {hechos} renombrados, {saltados} sin cambio."
-             + (f" {len(sin_torrent)} torrent(s) ya no están en qBittorrent: se saltaron." if sin_torrent else ""))
     return hechos
 
 
@@ -1551,161 +1329,6 @@ def _guardar_fichas():
 def _id_ruta(ruta):
     import hashlib
     return hashlib.sha1(ruta.encode("utf-8", "surrogatepass")).hexdigest()[:16]
-
-
-# ------------------------------------------------------------- qBittorrent answers we can remember
-# A big library has hundreds of torrents with tens of thousands of files each, and a busy qBittorrent can take
-# seconds per answer. A torrent's file list and pieces only change when its downloaded bytes, its size (what is
-# chosen) or its folder change, so we remember them by those and ask again only for the torrents that changed.
-_QB_CACHE = {"files": None, "pieces": None, "dirty": False, "lock": threading.RLock()}
-_FILE_KEYS = ("index", "name", "size", "progress", "priority", "piece_range")
-
-
-def _qb_key(t):
-    return [int(t.get("completed") or 0), int(t.get("size") or 0), t.get("save_path") or ""]
-
-
-def _qb_cache(kind):
-    with _QB_CACHE["lock"]:
-        if _QB_CACHE[kind] is None:
-            _QB_CACHE[kind] = leer_json(f"qbit_{kind}.json", {}) if config().get("qbit_url") else {}
-        return _QB_CACHE[kind]
-
-
-def save_qb_cache():
-    with _QB_CACHE["lock"]:
-        if not _QB_CACHE["dirty"]:
-            return
-        _QB_CACHE["dirty"] = False
-        for kind in ("files", "pieces"):
-            if _QB_CACHE[kind] is not None:
-                guardar_json(f"qbit_{kind}.json", _QB_CACHE[kind])
-
-
-def qb_files(qb, t):
-    """The files of a qBittorrent torrent that matter to us: the chosen ones and the complete ones."""
-    cache, h, key = _qb_cache("files"), t["hash"].lower(), _qb_key(t)
-    hit = cache.get(h)
-    if hit and hit[0] == key:
-        return hit[1]
-    fs = [{k: f[k] for k in _FILE_KEYS if k in f} for f in json.loads(qb.get(f"/api/v2/torrents/files?hash={h}"))
-          if f.get("priority", 0) > 0 or f.get("progress", 0) >= 1]
-    with _QB_CACHE["lock"]:
-        cache[h] = [key, fs]
-        _QB_CACHE["dirty"] = True
-    return fs
-
-
-def qb_pieces(qb, t):
-    """(pieces in the torrent, piece size, ranges of pieces we have) of a qBittorrent torrent. A complete file
-    means all its pieces are here, so the ranges come from the file list we already keep: asking qBittorrent
-    for the state of every piece takes seconds per torrent when it is busy. The piece size never changes."""
-    cache, h = _qb_cache("pieces"), t["hash"].lower()
-    size = cache.get(h)
-    if not isinstance(size, int):
-        size = int(json.loads(qb.get(f"/api/v2/torrents/properties?hash={h}")).get("piece_size") or 0)
-        if not size:
-            return 0, 0, []
-        with _QB_CACHE["lock"]:
-            cache[h] = size
-            _QB_CACHE["dirty"] = True
-    total = -(-int(t.get("total_size") or 0) // size)
-    have = sorted(tuple(f["piece_range"]) for f in qb_files(qb, t)
-                  if f.get("progress", 0) >= 1 and len(f.get("piece_range") or ()) == 2)
-    rangos = []
-    for a, b in have:
-        if rangos and a <= rangos[-1][1] + 1:
-            rangos[-1][1] = max(rangos[-1][1], b)
-        else:
-            rangos.append([a, b])
-    return total, size, rangos
-
-
-def forget_qb_files(h):
-    with _QB_CACHE["lock"]:
-        if _qb_cache("files").pop(h.lower(), None) is not None:
-            _QB_CACHE["dirty"] = True
-
-
-def _stat_by_folder():
-    """(size, mtime) of many files, or None if missing: each folder is read once. On a network drive
-    asking file by file for tens of thousands of books takes minutes."""
-    seen = {}
-    fold = (lambda x: x.lower()) if os.name == "nt" else (lambda x: x)
-
-    def stat(path):
-        folder, name = os.path.split(path)
-        entries = seen.get(folder)
-        if entries is None:
-            entries = {}
-            try:
-                with os.scandir(folder) as it:
-                    for e in it:
-                        with contextlib.suppress(OSError):
-                            if e.is_file():
-                                x = e.stat()
-                                entries[fold(e.name)] = (x.st_size, x.st_mtime)
-            except OSError:
-                pass
-            seen[folder] = entries
-        return entries.get(fold(name))
-    return stat
-
-
-def _de_qbittorrent(avisos):
-    """Archivos elegidos (prioridad > 0) de los torrents de nuestra categoría y de los donados."""
-    try:
-        c = config()
-        qb = qbit_para_leer()
-        if qb is None:
-            return []
-        cat = c["categoria"] or "unburned"
-        ts = json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))
-        for t in [x for suf in (DONADOS, "-donado") for x in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}"))]:
-            t["_donado"] = True
-            ts.append(t)
-    except RuntimeError as e:
-        avisos.append(str(e))
-        return []
-    if ts:
-        marcar_qbit_usado()
-    libros, nombres = [], leer_json("nombres.json", {})
-    extras = set(leer_json("extras_qbit.json", []))
-    no_quiero = {k.lower() for k in leer_json("listas.json", {}).get("no_quiero", {})}
-    sacar_extras = bool(c.get("extras", True))
-    stat = _stat_by_folder()
-    for t in ts:
-        try:
-            fs = qb_files(qb, t)
-        except Exception:  # noqa: BLE001 - one torrent that does not answer does not empty the list
-            continue
-        if sacar_extras and not t.get("_donado"):
-            # Libros que NO elegiste pero que ya están completos porque venían en las mismas piezas:
-            # qBittorrent los guarda escondidos en su archivo .parts. Al marcarlos los saca a disco
-            # sin bajar ni un byte más. Van como «Extras».
-            nuevos = [f for f in fs if f.get("priority", 0) == 0 and f.get("progress", 0) >= 1
-                      and (fa.clave_de(f["name"]) or "").lower() not in no_quiero]
-            if nuevos:
-                with contextlib.suppress(Exception):
-                    qb.prioridad(t["hash"], [f["index"] for f in nuevos], 1)
-                    for f in nuevos:
-                        f["priority"] = 1
-                        extras.add(f"{t['hash']}:{f['index']}")
-                    guardar_json("extras_qbit.json", sorted(extras))
-        for f in fs:
-            if f.get("priority", 0) <= 0:
-                continue
-            ruta = os.path.normpath(os.path.join(t["save_path"], f["name"]))
-            st = stat(ruta)
-            libros.append({"_st": st, "clave": nombres.get(f"{t['hash']}:{f.get('index')}") or fa.clave_de(f["name"]),
-                           "archivo": os.path.basename(f["name"]), "ruta": ruta,
-                           "origen": "donado" if t.get("_donado") else "qbittorrent",
-                           "hash": t["hash"], "indice": f.get("index"), "nombre_torrent": f["name"],
-                           "tamano": f["size"], "progreso": f["progress"], "existe": st is not None,
-                           "torrent": t["name"], "estado": t["state"], "subido": t.get("uploaded", 0),
-                           "extra": f"{t['hash']}:{f.get('index')}" in extras})
-    save_qb_cache()
-    return libros
 
 
 def _de_carpetas(ya, avisos, maximo=200_000):
@@ -1752,7 +1375,13 @@ def _de_motor():
         r = lb["ruta_local"]
         out.append({"clave": lb["md5"], "archivo": os.path.basename(r), "ruta": os.path.normpath(r),
                     "origen": "piezas", "extra": bool(lb.get("regalo")), "tamano": lb.get("tam") or 0,
-                    "progreso": 1, "existe": os.path.exists(r)})
+                    "progreso": 1, "existe": os.path.exists(r), "hash": lb.get("btih")})
+    for lb in m.libros_pendientes():
+        r = os.path.join(m.carpeta, lb["archivo"])
+        out.append({"clave": lb["md5"], "archivo": lb["archivo"], "ruta": r,
+                    "origen": "piezas", "extra": False, "tamano": lb.get("tam") or 0,
+                    "progreso": lb.get("progreso", 0), "existe": False, "hash": lb.get("btih"),
+                    "estado": "error" if lb.get("estado") == "error" else "downloading"})
     for a in m.archivos():
         out.append({"clave": a["clave"], "archivo": os.path.basename(a["ruta"]), "ruta": a["ruta"],
                     "origen": "donado" if a["donado"] else "motor", "hash": a["btih"], "indice": a["indice"],
@@ -1911,7 +1540,7 @@ _TODO = threading.Lock()  # la revisión completa, de una en una
 
 
 def mis_libros():
-    """Todo lo que tienes: lo de qBittorrent, lo del motor de piezas y lo de tus carpetas."""
+    """Todo lo que tienes: lo del motor de piezas y lo de tus carpetas."""
     with _TODO:
         return _mis_libros()[:2]
 
@@ -1920,8 +1549,7 @@ def _mis_libros(rapido=False):
     """(libros, avisos, pendientes). Con rapido=True no lee archivos ni pregunta al catálogo: usa lo que ya
     sabe y cuenta lo que falta por revisar, para enseñar la lista enseguida aunque sean miles."""
     avisos, pend = [], 0
-    libros = _de_qbittorrent(avisos)
-    libros += _de_motor()
+    libros = _de_motor()
     libros += _de_carpetas({x["ruta"] for x in libros}, avisos)
     # Archivos que no traen el md5 en el nombre (aacid de los paquetes, nombres legibles, tus carpetas):
     # se calcula del contenido, que es justo el md5 del catálogo. Se guarda para no repetirlo.
@@ -1978,15 +1606,23 @@ def _mis_libros(rapido=False):
         x.pop("_st", None)
     if not rapido or not pend:
         # Verificados: archivos completos cuyo contenido coincide con un registro del catálogo
-        # (su md5 calculado está en el catálogo, o qBittorrent / el motor ya comprobaron sus piezas).
+        # (su md5 calculado está en el catálogo, o el motor ya comprobó sus piezas).
         _MIS["verificados"] = {m for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1 and x["origen"] != "carpeta"
                                for m in [(x.get("md5_calc") or x["clave"] or "").lower()] if m in _MIS["meta"]} | \
                               {x["md5_calc"].lower() for x in libros if x.get("md5_calc") and x["md5_calc"] in _MIS["meta"]}
-        # libros verificados que traen su propia portada dentro: se puede compartir con el catálogo
-        _MIS["con_tapa"] = {m: x["ruta"] for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1
-                            and x["formato"] in ("epub", "cbz", "fb2", "mobi", "azw", "azw3", "prc")
-                            for m in [((x["libro"] or {}).get("md5") or x.get("md5_calc") or x["clave"] or "").lower()]
-                            if m in _MIS["verificados"]}
+        # Libros completos que traen su propia portada dentro. No exigimos que el contenido
+        # haya sido verificado contra el catálogo: si el usuario ya tiene el archivo local,
+        # su portada debe servir aunque el catálogo no lo conozca o no haya servidor.
+        con_tapa = {}
+        for x in libros:
+            if not (x.get("existe", True) and x.get("progreso", 1) >= 1):
+                continue
+            if x.get("formato") not in ("epub", "cbz", "fb2", "mobi", "azw", "azw3", "prc"):
+                continue
+            m = ((x.get("libro") or {}).get("md5") or x.get("md5_calc") or x.get("clave") or "").lower()
+            if re.fullmatch(r"[0-9a-f]{32}", m):
+                con_tapa.setdefault(m, x["ruta"])
+        _MIS["con_tapa"] = con_tapa
     if not rapido:
         _guardar_cada(_MD5S, "md5s.json", 0)
         _guardar_cada(_META_ARCHIVO, "metas_archivo.json", 0)
@@ -2297,17 +1933,35 @@ class Local(BaseHTTPRequestHandler):
                 except RuntimeError as e:
                     info = {"nombre": "The Unburned", "servidor_ok": False, "servidor_error": str(e)}
                 info["local"] = True
+                info["portadas"] = True  # local app serves own covers and proxies the optional server
+                info["servidor_remoto"] = bool((config().get("servidor") or "").strip())
+                info["sitio"] = (config().get("sitio") or "").rstrip("/")
+                info["turnstile_key"] = (config().get("turnstile_key") or "").strip()
                 return self.responder(info)
             if u.path.startswith("/api/portada_md5/"):
                 md5_p = u.path.split("/")[3]
-                r = portada_servidor(md5_p)
-                if not r and md5_p.lower() in (_MIS.get("con_tapa") or {}):
+                # Local-first: a cover extracted from the user's own file wins over any server lookup.
+                ruta_local = (_MIS.get("con_tapa") or {}).get(md5_p.lower())
+                r = tapa_de_archivo(ruta_local) if ruta_local else None
+                if not r:
+                    r = portada_servidor(md5_p)
+                if not r and (config().get("servidor") or "").strip() and md5_p.lower() in (_MIS.get("con_tapa") or {}):
                     threading.Thread(target=lambda: _sin_error(subir_tapa, md5_p), daemon=True).start()
                 if not r:
                     return self.responder({"error": "sin portada"}, 404)
                 return self.responder(r[0], tipo=r[1])
             if u.path == "/api/portada_md5":
                 r = obtener_portada((urllib.parse.parse_qs(u.query).get("u") or [""])[0])
+                if not r:
+                    return self.responder({"error": "sin portada"}, 404)
+                self.send_response(200)
+                self.send_header("Content-Type", r[1])
+                self.send_header("Content-Length", str(len(r[0])))
+                self.send_header("Cache-Control", "max-age=2592000")
+                self.end_headers()
+                return self.wfile.write(r[0])
+            if u.path.startswith("/api/portada_isbn/"):
+                r = portada_isbn(urllib.parse.unquote(u.path[len("/api/portada_isbn/"):]))
                 if not r:
                     return self.responder({"error": "sin portada"}, 404)
                 self.send_response(200)
@@ -2330,8 +1984,7 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []}))
             if u.path == "/api/config":
                 c = config()
-                for k in ("qbit_clave", "servidor_clave"):
-                    c[k] = "•••" if c.get(k) else ""
+                c["servidor_clave"] = "•••" if c.get("servidor_clave") else ""
                 return self.responder(c)
             if u.path == "/api/update":
                 return self.responder(check_update(bool(urllib.parse.parse_qs(u.query).get("now"))))
@@ -2368,6 +2021,13 @@ class Local(BaseHTTPRequestHandler):
                 if q.get("status"):
                     return self.responder(estado_lista())
                 return self.responder(lista_libros(bool(q.get("fresh"))), tipo="application/json; charset=utf-8")
+            if u.path in ("/api/biblioteca_md5", "/api/library-md5"):
+                est = {}
+                for x in _de_motor():
+                    k = (x.get("clave") or "").lower()
+                    if re.fullmatch(r"[0-9a-f]{32}", k):
+                        est[k] = "listo" if x.get("progreso", 1) >= 1 and x.get("estado") != "error" else ("error" if x.get("estado") == "error" else "bajando")
+                return self.responder(est)
             if u.path.startswith("/api/tapa_md5/"):  # la portada que trae tu copia de ese libro, si la tienes
                 ruta_t = (_MIS.get("con_tapa") or {}).get(u.path.split("/")[3].lower())
                 r = tapa_de_archivo(ruta_t) if ruta_t else None
@@ -2437,27 +2097,6 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/background":
                 puede = _puede_fondo()
                 return self.responder({"available": puede, "hidden": PROCESO["fondo"], "autostart": puede and arranca_solo()})
-            if u.path == "/api/metodo":  # con qué se baja ahora mismo; nunca falla aunque no haya qBittorrent
-                import motor_piezas as mp
-                activo = metodo()
-                if activo == "qbittorrent" or qbit_usado():
-                    hay_qbit()
-                q = {k: _HAY_QBIT[k] for k in ("ok", "version", "error")} if _HAY_QBIT["ok"] is not None else None
-                return self.responder({"elegido": config().get("metodo_descarga") or "auto", "activo": activo,
-                                       "motor": mp.disponible(), "qbit_usado": qbit_usado(), "qbit": q,
-                                       "carpeta": carpeta_motor()})
-            if u.path == "/api/qbit/estado":
-                c = config()
-                qb = qbit()
-                cat, ts = c["categoria"] or "unburned", []
-                for suf in ("", DONADOS, "-donado"):  # los que compartes completos van en su propia categoría
-                    for x in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}")):
-                        ts.append(dict(x, donado=bool(suf)))
-                tr = json.loads(qb.get("/api/v2/transfer/info"))
-                return self.responder({"version": qb.version, "transfer": tr, "torrents": [
-                    dict({k: x.get(k) for k in ("name", "hash", "progress", "dlspeed", "upspeed", "ratio", "state", "size",
-                                                "total_size", "donado", "downloaded", "uploaded", "num_seeds", "num_leechs")},
-                         real=_bytes_reales(qb, x)) for x in ts]})
             self.responder({"error": "ruta desconocida"}, 404)
         except Exception as e:  # noqa: BLE001
             self.responder({"error": str(e)}, 502 if isinstance(e, RuntimeError) else 500)
@@ -2515,13 +2154,14 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(install_update())
             if u.path == "/api/config":
                 c = config()
-                if b.get("metodo_descarga", "auto") not in METODOS:
-                    raise ValueError("download_method: auto, engine, qbittorrent")
-                _HAY_QBIT["ok"] = None  # pudo cambiar la dirección o la clave
                 _MIS_PIEZAS["t"] = 0
                 for k in CONFIG_DEF:
-                    if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••"):
+                    if k in b and not (k == "servidor_clave" and b[k] == "•••"):
                         c[k] = b[k]
+                c["sitio"] = str(c.get("sitio") or "").strip().rstrip("/")
+                c["turnstile_key"] = str(c.get("turnstile_key") or "").strip()
+                if c["sitio"] and not c["sitio"].startswith(("http://", "https://")):
+                    raise ValueError("site: must start with http:// or https://")
                 if (c.get("catalogo_fuente") or "nostr") not in ("nostr", "http"):
                     raise ValueError("catalog_source: nostr or http")
                 if not isinstance(c.get("catalogo_pubs"), list):
@@ -2529,6 +2169,18 @@ class Local(BaseHTTPRequestHandler):
                 if not isinstance(c.get("catalogo_relays"), list):
                     raise ValueError("catalog_relays must be a list")
                 c["catalogo_relays"] = [str(x).strip() for x in c["catalogo_relays"] if str(x).strip()]
+                for list_key in ("catalogo_bootstrap", "catalogo_trackers", "catalogo_dht_nodes"):
+                    value = c.get(list_key)
+                    if isinstance(value, str):
+                        value = [x.strip() for x in value.replace("\n", ",").split(",") if x.strip()]
+                    if value is None:
+                        value = []
+                    if not isinstance(value, list):
+                        raise ValueError(f"{list_key} must be a list")
+                    c[list_key] = [str(x).strip() for x in value if str(x).strip()]
+                if isinstance(c.get("catalogo_nip65"), str):
+                    c["catalogo_nip65"] = c["catalogo_nip65"].strip().lower() not in ("0", "false", "no", "off", "")
+                c["catalogo_nip65"] = bool(c.get("catalogo_nip65", True))
                 raw_shards = c.get("catalogo_shards")
                 if isinstance(raw_shards, str):
                     raw_shards = [x for x in raw_shards.replace("\n", ",").replace(" ", ",").split(",") if x.strip()]
@@ -2541,6 +2193,8 @@ class Local(BaseHTTPRequestHandler):
                 try:
                     mgr = catalogo_manager()
                     mgr.reconcile_trust()
+                    if (c.get("catalogo_fuente") or "nostr") == "nostr":
+                        threading.Thread(target=_sin_error, args=(mgr.bootstrap,), daemon=True).start()
                     if (c.get("catalogo_fuente") or "nostr") != "http" and c.get("catalogo_pubs"):
                         threading.Thread(target=_sin_error, args=(mgr.refresh, True), daemon=True).start()
                 except Exception:  # noqa: BLE001
@@ -2575,8 +2229,6 @@ class Local(BaseHTTPRequestHandler):
                     if os.path.normpath(carpeta) not in [os.path.normpath(x) for x in cs]:
                         guardar_json("carpetas.json", cs + [os.path.normpath(carpeta)])
                 return self.responder({"ok": True, "carpeta": carpeta})
-            if u.path == "/api/qbit/probar":
-                return self.responder({"version": qbit().version})
             if u.path == "/api/plan/auto":
                 plan_auto(on=bool(b.get("on")), state="downloading" if b.get("on") else "stopped", moved=time.time())
                 return self.responder({"ok": True})
@@ -2589,8 +2241,14 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/plan":
                 TAREA.empezar("Calcular plan", lambda t: tarea_plan(t, bool(b.get("contenedores"))))
                 return self.responder({"ok": True})
+            if u.path in ("/api/descargar_libro", "/api/download-book"):
+                md5 = str(b.get("md5") or "").strip().lower()
+                if not re.fullmatch(r"[0-9a-f]{32}", md5):
+                    raise ValueError("md5 inválido")
+                TAREA.empezar("Descargar libro", lambda t: tarea_descargar_libro(t, md5))
+                return self.responder({"ok": True, "tarea": "Descargar libro", "md5": md5})
             if u.path == "/api/descargar":
-                nombre = "Enviar a qBittorrent" if metodo(True) == "qbittorrent" else "Descargar libros"
+                nombre = "Descargar libros"
                 n = int(b.get("max_torrents") or 0)
 
                 def enviar(t):
@@ -2606,24 +2264,8 @@ class Local(BaseHTTPRequestHandler):
                 TAREA.empezar(nombre, enviar)
                 return self.responder({"ok": True, "tarea": nombre})
             if u.path == "/api/donar":
-                TAREA.empezar("Donar espacio", lambda t: tarea_donar(t, float(b.get("gb") or 0)))
+                TAREA.empezar("Donar espacio", lambda t: tarea_donar(t, float(b.get("gb") or 0), auto=bool(b.get("auto"))))
                 return self.responder({"ok": True})
-            if u.path == "/api/qbit/quitar":  # sin borrar archivos: deleteFiles=false, siempre
-                h = (b.get("hash") or "").lower()
-                if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", h):
-                    raise ValueError("hash inválido")
-                qb = qbit()
-                info = (json.loads(qb.get(f"/api/v2/torrents/info?hashes={h}")) or [{}])[0]
-                qb.post("/api/v2/torrents/delete", {"hashes": h, "deleteFiles": "false"})
-                # para que sus libros sigan en «Mis libros»: su carpeta pasa a «tus carpetas»
-                carpeta = os.path.normpath(info.get("content_path") or "")
-                guardada = False
-                if carpeta and os.path.isdir(carpeta):
-                    cs = leer_json("carpetas.json", [])
-                    if carpeta not in [os.path.normpath(x) for x in cs]:
-                        guardar_json("carpetas.json", cs + [carpeta])
-                    guardada = True
-                return self.responder({"ok": True, "carpeta": carpeta if guardada else None})
             if u.path == "/api/sembrar":
                 return self.responder(sembrar_completo(b.get("magnet") or "", b.get("btih") or ""))
             if u.path == "/api/inventario":
@@ -2682,7 +2324,7 @@ def terminar():
 
 
 # ------------------------------------------------------------------------------------------- updates
-REPO = (os.environ.get("UNBURNED_REPO") or "https://git.theunburned.org/theunburned/unburned").rstrip("/")
+REPO = (os.environ.get("UNBURNED_REPO") or "").rstrip("/")
 _UPDATE = {"t": 0, "data": None, "lock": threading.Lock(), "installing": False}
 
 
@@ -2707,6 +2349,8 @@ def _can_install():
 
 def check_update(force=False):
     """Is there a newer release? Asked to our own repository, at most every 12 hours."""
+    if not REPO:
+        return {"current": VERSION, "off": True}
     if not force and not config().get("check_updates", True):
         return {"current": VERSION, "off": True}
     with _UPDATE["lock"]:
@@ -2727,6 +2371,8 @@ def install_update():
     open it. The old one is kept until the new one starts; your data folder is not touched."""
     import hashlib
     import subprocess
+    if not REPO:
+        raise RuntimeError("Update checks are disabled: UNBURNED_REPO is not set.")
     if not _can_install():
         raise RuntimeError("Only Unburned.exe can update itself. Get the new version from " + REPO + "/releases/latest")
     with _UPDATE["lock"]:
@@ -2799,7 +2445,7 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
     os.makedirs(DATOS, exist_ok=True)
     if host not in ("127.0.0.1", "localhost", "::1") and not ACCESO["clave"]:
         sys.exit("Para abrir Unburned a otras máquinas pon usuario y contraseña (--usuario/--clave o "
-                 "UNBURNED_USUARIO/UNBURNED_CLAVE): cualquiera podría manejar tu qBittorrent.")
+                 "UNBURNED_USUARIO/UNBURNED_CLAVE): cualquiera podría manejar tu Unburned.")
     url = f"http://127.0.0.1:{puerto}/"
     limite = time.time() + (90 if updated else 40 if fondo else 0)
     while True:
@@ -2829,7 +2475,6 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
         threading.Thread(target=catalogo_manager().loop, daemon=True).start()
     except Exception as e:  # noqa: BLE001
         print(f"Catálogo: {e}")
-    threading.Thread(target=_sin_error, args=(metodo,), daemon=True).start()  # ya sabido cuando abra la página
     threading.Thread(target=_remove_old_exe, daemon=True).start()
     print(f"Abierto en {url}  (cierra esta ventana para salir)")
     if abrir:
@@ -2865,27 +2510,14 @@ def main():
 
 
 def _del_motor():
-    """Lo que compartes con el motor propio: [(btih, libros, bytes)]. Con qBittorrent como método no se suman
-    los paquetes ni los bloques: se sigue contando como siempre."""
+    """Lo que compartes con el motor propio: [(btih, libros, bytes)]."""
     m = _MOTOR["m"]
-    return m.totales(solo_sueltos=metodo() == "qbittorrent") if m else []
+    return m.totales() if m else []
 
 
 def _cuanto_comparto():
-    c, qb, mio = config(), qbit_para_leer(), _del_motor()
-    if qb is None:
-        return {"books": sum(x[1] for x in mio), "bytes": sum(x[2] for x in mio), "torrents": len(mio)}
-    cat = c["categoria"] or "unburned"
-    ts = json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))
-    for suf in (DONADOS, "-donado"):  # "-donado": versiones anteriores a 1.2.3
-        ts += json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}"))
-    libros = 0
-    for t in ts:
-        with contextlib.suppress(Exception):
-            libros += sum(1 for f in qb_files(qb, t) if f.get("priority", 0) > 0 and f.get("progress", 0) >= 1)
-    save_qb_cache()
-    return {"books": libros + sum(x[1] for x in mio), "torrents": len(ts) + len(mio),
-            "bytes": sum(int(t.get("completed") or 0) for t in ts) + sum(x[2] for x in mio)}
+    mio = _del_motor()
+    return {"books": sum(x[1] for x in mio), "bytes": sum(x[2] for x in mio), "torrents": len(mio)}
 
 
 def _mandar_verificados(inst):
@@ -2903,38 +2535,13 @@ def _sin_error(f, *a):
         return None
 
 
-_REALES = {}
-
-
-def _bytes_reales(qb, t):
-    """Lo que de verdad baja ese torrent: piezas completas de los archivos elegidos (qBittorrent
-    sí sabe el tamaño de pieza y dónde cae cada archivo). Se calcula una vez por torrent y selección."""
-    clave = (t.get("hash"), t.get("size"))
-    if clave in _REALES:
-        return _REALES[clave]
-    try:
-        pieza = json.loads(qb.get(f"/api/v2/torrents/properties?hash={t['hash']}")).get("piece_size") or 0
-        archivos = qb_files(qb, t)
-    except Exception:  # noqa: BLE001
-        return None
-    if not pieza or not archivos:
-        return None  # todavía sin metadatos
-    piezas = set()
-    for f in archivos:
-        if f.get("priority") and f.get("piece_range"):
-            a, b = f["piece_range"]
-            piezas.update(range(a, b + 1))
-    _REALES[clave] = len(piezas) * pieza
-    return _REALES[clave]
-
-
 def subir_tapa(md5):
     """Si el catálogo no tiene portada de un libro que tienes, le manda la que trae el propio archivo.
     Solo la imagen y el md5, sin ningún dato tuyo. Solo si encendiste share_stats."""
     import base64
     md5 = (md5 or "").lower()
     ruta_l = (_MIS.get("con_tapa") or {}).get(md5)
-    if not ruta_l or not config().get("estadisticas_anonimas", False):
+    if not ruta_l or not config().get("estadisticas_anonimas", False) or not (config().get("servidor") or "").strip():
         return None
     r = tapa_de_archivo(ruta_l)
     if not r or len(r[0]) > 6_000_000:
@@ -2948,6 +2555,8 @@ def subir_tapa(md5):
 
 def _mandar_portadas():
     """Poco a poco (40 por vuelta): portadas que el catálogo no tiene, sacadas de tus libros."""
+    if not (config().get("servidor") or "").strip():
+        return
     hechas = set(leer_json("portadas_enviadas.json", []))
     pendientes = [m for m in (_MIS.get("con_tapa") or {}) if m not in hechas][:40]
     for m in pendientes:
@@ -2965,11 +2574,7 @@ def _latido_guardian():
     """Solo si tienes apodo y activaste «mostrarme en el ranking»: qué torrents compartes (infohash y bytes)."""
     if not _token_comunidad() or not comunidad("/api/c/me").get("ranking"):
         return
-    c, qb = config(), qbit_para_leer()
-    cat = c["categoria"] or "unburned"
     ts = [{"hash": h, "completed": n} for h, _, n in _del_motor()]
-    for suf in ("", DONADOS, "-donado") if qb else ():  # "-donado": versiones anteriores a 1.2.3
-        ts += json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}"))
     libros = len(_MIS.get("verificados") or ())
     comunidad("/api/c/guardian", {"torrents": [[t["hash"], int(t.get("completed") or 0)] for t in ts], "books": libros})
 
@@ -2991,10 +2596,9 @@ def _latidos():
                 _mandar_portadas()
                 _sin_error(_avisar_bloques, inst["id"])
                 _sin_error(_avisar_piezas, inst["id"])
-            _sin_error(_terminar_bloques)
             if config().get("nombres_legibles", True):
                 _sin_error(renombrar_motor, _log_motor)  # los que se quedaron sin nombre por no haber conexión
-        except Exception:  # noqa: BLE001  sin qBittorrent o sin red: se intenta en el próximo
+        except Exception:  # noqa: BLE001  sin red: se intenta en el próximo
             pass
         with contextlib.suppress(Exception):
             _latido_guardian()

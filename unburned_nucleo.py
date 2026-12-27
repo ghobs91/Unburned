@@ -6,8 +6,8 @@ unburned_nucleo.py - Núcleo de Unburned: de los torrents públicos de libros, b
 Unburned es un proyecto independiente de la comunidad. No forma parte de Anna's Archive ni de
 ninguna biblioteca; solo usa los metadatos y la lista de torrents que esas bibliotecas publicaron.
 
-Lo usa el programa (unburned.py) para: hablar con qBittorrent, meter el plan que calcula el
-servidor (solo los archivos elegidos), validar reglas e inventariar lo que tienes.
+Lo usa el programa (unburned.py) para: validar reglas, reconocer archivos por su clave e
+inventariar lo que tienes; las descargas las hace el motor propio (motor_piezas.py).
 
 Solo biblioteca estándar. Para catálogos .zst:  pip install zstandard
 (o tener el programa `zstd` en el PATH).
@@ -24,10 +24,6 @@ import subprocess
 import sys
 import time
 import unicodedata
-import urllib.error
-import urllib.parse
-import urllib.request
-import http.cookiejar
 
 # ----------------------------------------------------------------------------- constantes
 
@@ -208,6 +204,39 @@ REGLAS_EJEMPLO = {
 }
 
 
+LANG_NAMES = {
+    "es": "spanish", "en": "english", "fr": "french", "de": "german", "pt": "portuguese",
+    "it": "italian", "ru": "russian", "zh": "chinese", "ja": "japanese", "ar": "arabic",
+    "nl": "dutch", "pl": "polish", "ca": "catalan", "gl": "galician", "eu": "basque",
+    "ko": "korean", "sv": "swedish", "tr": "turkish", "fa": "persian", "he": "hebrew",
+    "hi": "hindi", "id": "indonesian", "el": "greek", "cs": "czech", "da": "danish",
+    "fi": "finnish", "no": "norwegian", "ro": "romanian", "hu": "hungarian", "uk": "ukrainian",
+}
+
+GENEROS = {
+    "ciencia_ficcion": ["ciencia ficcion", "ciencia-ficcion", "sci-fi", "scifi", "cyberpunk", "space opera", "distopia", "distopian", "dystopia"],
+    "fantasia": ["fantasia", "fantasy", "magia", "magical", "epica epica"],
+    "misterio": ["misterio", "mystery", "novela negra", "policiaca", "policial", "thriller", "suspense", "detective", "crimen"],
+    "romance": ["romance", "romantica", "romantic", "novela rosa"],
+    "terror": ["terror", "horror", "gotico", "gothic", "sobrenatural"],
+    "historia": ["historia", "historico", "historical", "history", "guerra mundial", "segunda guerra"],
+    "filosofia": ["filosofia", "philosophy", "filosofico", "ensayo filosofico"],
+    "ciencia": ["ciencia", "science", "cientifico", "cientifica", "matematica", "fisica", "biologia", "astronomia", "medicina"],
+    "poesia": ["poesia", "poetry", "poemas", "verso", "versos"],
+    "comic": ["comic", "comics", "manga", "novela grafica", "graphic novel", "banda desenhada", "historieta"],
+    "infantil": ["infantil", "juvenil", "children", "children's", "kids", "cuentos", "cuento infantil", "young adult"],
+    "biografia": ["biografia", "biography", "autobiografia", "autobiography", "memorias", "memoir"],
+}
+
+
+def _texto_genero(c):
+    cols = [I[x] for x in ("titulo", "autor", "editorial", "edicion", "colecciones")]
+    txt = norm(" ".join(str(c[j] or "") for j in cols))
+    if len(c) > len(COLS):
+        txt += " " + norm(str(c[len(COLS)] or ""))
+    return txt
+
+
 class Regla:
     def __init__(self, d, base=".", permitir_archivos=True):
         if not isinstance(d, dict):
@@ -222,7 +251,8 @@ class Regla:
                 self.chk.append(lambda c, s=s: c[I["tipo"]] in s)
             elif k == "idioma":
                 s = {norm(x) for x in lst(v)}
-                self.chk.append(lambda c, s=s: any(x in s for x in c[I["idiomas"]].split(",")))
+                s |= {LANG_NAMES.get(x, x) for x in list(s)}
+                self.chk.append(lambda c, s=s: any(x.strip() in s for x in norm(c[I["idiomas"]]).split(",")))
             elif k == "formato":
                 s = {norm(x).lstrip(".") for x in lst(v)}
                 self.chk.append(lambda c, s=s: c[I["extension"]] in s)
@@ -253,6 +283,17 @@ class Regla:
                         with open(p, encoding="utf-8") as fh:
                             s |= {m.lower() for m in MD5_RE.findall(fh.read())}
                 self.chk.append(lambda c, s=s: c[I["md5"]] in s)
+            elif k == "genero":
+                ids = {norm(x) for x in lst(v)}
+                kws = list(dict.fromkeys(kw for g in ids for kw in GENEROS.get(g, [])))
+                for g in ids:
+                    if g in GENEROS:
+                        kws.extend(GENEROS[g])
+                kws = list(dict.fromkeys(kws))
+                if kws:
+                    self.chk.append(lambda c, s=kws: (lambda t: any(x in t for x in s))(_texto_genero(c)))
+                else:
+                    self.chk.append(lambda c: False)
             elif k == "coleccion":
                 s = {norm(x) for x in lst(v)}
                 self.chk.append(lambda c, s=s: any(x in s for x in c[I["colecciones"]].split(",")))
@@ -344,71 +385,6 @@ def cargar_torrents(ruta):
 
 
 
-# ----------------------------------------------------------------------------- qBittorrent
-
-class QBit:
-    def __init__(self, url, usuario, clave):
-        self.url = url.rstrip("/")
-        self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        if usuario:
-            # qBittorrent 4 responde "Ok." / "Fails."; qBittorrent 5 responde 204 vacío si entra.
-            try:
-                r = self.post("/api/v2/auth/login", {"username": usuario, "password": clave}).strip()
-            except urllib.error.HTTPError as e:
-                if e.code in (401, 403):
-                    sys.exit("qBittorrent rechazó el usuario/contraseña (o bloqueó tu IP por muchos intentos).")
-                raise
-            if r not in ("Ok.", ""):
-                sys.exit("qBittorrent rechazó el usuario/contraseña.")
-        try:
-            self.version = self.get("/api/v2/app/version")
-        except urllib.error.HTTPError as e:
-            if e.code in (401, 403):
-                sys.exit("qBittorrent pide usuario y contraseña: ponlos en Ajustes, o activa en qBittorrent "
-                         "«Omitir autenticación para clientes en localhost».")
-            raise
-
-    def req(self, ruta, datos=None):
-        body = urllib.parse.urlencode(datos).encode() if datos is not None else None
-        r = urllib.request.Request(self.url + ruta, data=body, headers={"Referer": self.url})
-        with self.op.open(r, timeout=60) as resp:
-            return resp.read().decode("utf-8")
-
-    def get(self, ruta):
-        return self.req(ruta)
-
-    def post(self, ruta, datos):
-        return self.req(ruta, datos)
-
-    def info(self, h):
-        r = json.loads(self.get(f"/api/v2/torrents/info?hashes={h}"))
-        return r[0] if r else None
-
-    def archivos(self, h):
-        try:
-            return json.loads(self.get(f"/api/v2/torrents/files?hash={h}"))
-        except Exception:
-            return []
-
-    def prioridad(self, h, ids, prio):
-        for i in range(0, len(ids), 1000):
-            self.post("/api/v2/torrents/filePrio", {"hash": h, "id": "|".join(map(str, ids[i:i + 1000])), "priority": prio})
-
-    def arrancar(self, h):
-        for ruta in ("/api/v2/torrents/resume", "/api/v2/torrents/start"):
-            try:
-                self.post(ruta, {"hashes": h}); return
-            except Exception:
-                pass
-
-    def agregar(self, magnet, carpeta, categoria):
-        d = {"urls": magnet, "category": categoria, "stopCondition": "MetadataReceived",
-             "paused": "false", "stopped": "false"}
-        if carpeta:
-            d["savepath"] = carpeta
-        return self.post("/api/v2/torrents/add", d)
-
-
 def clave_de(nombre):
     base = os.path.basename(nombre)
     m = AACID_RE.search(base)
@@ -416,94 +392,6 @@ def clave_de(nombre):
         return m.group(1)
     m = MD5_RE.search(base)
     return m.group(1).lower() if m else None
-
-
-def descargar_plan(plan, qb, carpeta=None, categoria="unburned", max_torrents=None, espera=900,
-                   sumar=False, log=print, parar=None, conocidas=None, unchosen=None, save_unchosen=None):
-    """Mete el plan en qBittorrent marcando solo los archivos elegidos. Devuelve (listos, pendientes).
-    conocidas: {"hash:índice": clave} de archivos que ya renombramos (su nombre ya no lleva el md5).
-    En torrents que ya estaban en qBittorrent no se desmarca nada: solo se suman archivos."""
-    conocidas = conocidas or {}
-    # Torrents we added whose files were never chosen (closed, stopped or timed out before that). They still have
-    # every file marked, so they must be treated as new: otherwise the whole torrent would be downloaded.
-    unchosen = set(unchosen or ())
-    save_unchosen = save_unchosen or (lambda s: None)
-    ts = [t for t in plan["torrents"] if t.get("btih")]
-    if max_torrents:
-        ts = ts[:max_torrents]
-    v = qb.version.lstrip("v").split(".")
-    if int(v[0]) < 4 or (int(v[0]) == 4 and int(v[1]) < 5):
-        raise ValueError(f"Hace falta qBittorrent 4.5 o más nuevo (tienes {qb.version}).")
-    pendientes, previos = {}, set()
-    for n, t in enumerate(ts, 1):
-        h = t["btih"].lower()
-        if qb.info(h) is None:
-            unchosen.add(h)
-            save_unchosen(unchosen)  # before adding it, in case we are closed right after
-            qb.agregar(t["magnet"], carpeta, categoria)
-        elif h not in unchosen:
-            previos.add(h)
-        pendientes[h] = t
-        if n % 50 == 0:
-            log(f"  añadidos {n:,} de {len(ts):,} torrents...")
-    log(f"Esperando la lista de archivos de {len(pendientes):,} torrents (puede tardar unos minutos)...")
-    limite = time.time() + espera
-    listos = 0
-    while pendientes and not (parar and parar.is_set()):
-        if time.time() >= limite:
-            # on a network drive qBittorrent can take long to check big torrents: wait while it is at it
-            if not any(x["state"].startswith("checking") and x["hash"].lower() in pendientes
-                       for x in json.loads(qb.get("/api/v2/torrents/info"))):
-                break
-        for h in list(pendientes):
-            fs = qb.archivos(h)
-            if not fs:
-                continue
-            t = pendientes.pop(h)
-            claves = set(t["claves"])
-            idx = [f.get("index", n) for n, f in enumerate(fs)]
-            nombres = set(t.get("nombres") or [])  # p. ej. ids de zlib en los pilimi-zlib antiguos
-
-            def es_mio(i, f):
-                return (clave_de(f["name"]) in claves or conocidas.get(f"{h}:{i}") in claves
-                        or os.path.basename(f["name"]) in nombres)
-            si = [i for i, f in zip(idx, fs) if t.get("contenedor") or es_mio(i, f)]
-            ssi = set(si)
-            no = [i for i in idx if i not in ssi]
-            if not si:
-                if h not in previos:
-                    qb.prioridad(h, idx, 0)  # que no baje nada por accidente
-                    unchosen.discard(h)
-                    save_unchosen(unchosen)
-                log(f"  ! {t['ruta'].split('/')[-1]}: el libro no está dentro de este torrent "
-                    "(el catálogo de AA se equivoca a veces); no se baja nada de él.")
-                continue
-            if no and not sumar and h not in previos:
-                qb.prioridad(h, no, 0)
-            qb.prioridad(h, si, 1)
-            unchosen.discard(h)
-            save_unchosen(unchosen)
-            qb.arrancar(h)
-            listos += 1
-            peso = sum(f["size"] for i, f in zip(idx, fs) if i in ssi)
-            log(f"  ok {t['ruta'].split('/')[-1]}: {len(si):,} de {len(fs):,} archivos ({humano(peso)})")
-        if pendientes:
-            time.sleep(3)
-    log(f"Listos: {listos:,}." + (f" Sin lista de archivos todavía: {len(pendientes):,} "
-        "(quedan parados; vuelve a lanzar la descarga más tarde y se completan)." if pendientes else ""))
-    return listos, len(pendientes)
-
-
-def cmd_descargar(a):
-    with open(a.plan, encoding="utf-8") as fh:
-        plan = json.load(fh)
-    qb = QBit(a.url, a.usuario, a.clave or os.environ.get("QBIT_CLAVE", ""))
-    ts = [t for t in plan["torrents"] if t.get("btih")][:a.max_torrents or None]
-    print(f"qBittorrent {qb.version}. Torrents a preparar: {len(ts):,}")
-    if not a.si:
-        print(f"Se bajarán unos {humano(sum(t['bytes'] for t in ts))}. Repite con --si para hacerlo.")
-        return
-    descargar_plan(plan, qb, a.carpeta, a.categoria, a.max_torrents, a.espera, a.sumar)
 
 
 # ----------------------------------------------------------------------------- inventario y resumen
@@ -595,19 +483,6 @@ def main():
     x.add_argument("--csv", help="guardar también la lista de archivos elegidos")
     x.add_argument("--contenedores", action="store_true", help="incluir paquetes .tar/.zip completos")
     x.set_defaults(f=lambda a: _privado("cmd_plan")(a))
-
-    x = s.add_parser("descargar", help="meter el plan en qBittorrent (solo los archivos elegidos)")
-    x.add_argument("plan", nargs="?", default="plan.json")
-    x.add_argument("--url", default="http://localhost:8080")
-    x.add_argument("--usuario", default=""); x.add_argument("--clave", help="o variable QBIT_CLAVE")
-    x.add_argument("--carpeta", help="dónde guardar (por defecto la de qBittorrent)")
-    x.add_argument("--categoria", default="unburned")
-    x.add_argument("--max-torrents", type=int, help="solo los N primeros (para ir por partes)")
-    x.add_argument("--espera", type=int, default=900, help="segundos máximos esperando metadatos")
-    x.add_argument("--sumar", action="store_true", help="no desmarcar archivos que ya estuvieran marcados")
-    x.add_argument("--contenedores", action="store_true")
-    x.add_argument("--si", action="store_true", help="hacerlo de verdad (sin esto solo dice cuánto bajaría)")
-    x.set_defaults(f=cmd_descargar)
 
     x = s.add_parser("inventario", help="qué tengo ya en disco (CSV)")
     x.add_argument("carpeta"); x.add_argument("--csv", default="inventario.csv"); x.set_defaults(f=cmd_inventario)
