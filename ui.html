@@ -353,6 +353,18 @@ table.t-motor th:nth-child(6){width:11%}
 .set-subhead p{margin:0}
 .set-mini-ico{width:28px;height:28px;border-radius:8px;background:var(--papel);border:1px solid var(--linea);color:var(--azul);display:flex;align-items:center;justify-content:center;flex:none}
 .set-mini-ico svg{width:15px;height:15px;display:block}
+.set-subhead .btn{flex:none}
+.drives-list{display:flex;flex-direction:column;gap:8px}
+.drive-row{display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid var(--linea);border-radius:10px;background:var(--papel);flex-wrap:wrap}
+.drive-row.actual{border-color:var(--azul);background:var(--azul-claro)}
+.drive-ico{width:30px;height:30px;border-radius:8px;background:var(--raya);border:1px solid var(--linea);color:var(--azul);display:flex;align-items:center;justify-content:center;flex:none}
+.drive-ico svg{width:17px;height:17px;display:block}
+.drive-info{flex:1 1 220px;min-width:0}
+.drive-name{font-weight:700;overflow-wrap:anywhere}
+.drive-badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--azul);color:#fff;vertical-align:1px;white-space:nowrap}
+.drive-meta,.drive-target{font-size:12.5px;color:var(--suave);overflow-wrap:anywhere}
+.drive-meta code{color:var(--tinta);font-size:12px}
+.drive-warn{color:var(--rojo)}
 .set-card .check:last-child{margin-bottom:2px}
 .set-card .campo:last-child{margin-bottom:0}
 .relay-panel{margin:-3px 0 14px;padding:10px 12px;border:1px solid var(--linea);border-radius:10px;background:var(--raya)}
@@ -593,6 +605,17 @@ table.t-motor th:nth-child(6){width:11%}
       <div class="set-head">
         <div class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg></div>
         <div><h2 data-t="set.download.t">Descargas</h2><p class="gris peq" data-t="set.download.p"></p></div>
+      </div>
+      <div class="set-sub" id="drive-panel">
+        <div class="set-subhead">
+          <div class="set-mini-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h.01M11 15h.01"/><circle cx="16.5" cy="15" r="1"/></svg></div>
+          <div style="flex:1;min-width:0">
+            <h3 data-t="set.drives.t">Discos externos</h3>
+            <p class="gris peq" data-t="set.drives.p"></p>
+          </div>
+          <button class="btn chico" id="drives-refresh" type="button" data-t="set.drives.reload">Buscar de nuevo</button>
+        </div>
+        <div id="drives-list" class="drives-list"><p class="gris peq" data-t="set.drives.cargando" style="margin:0"></p></div>
       </div>
     </div>
 
@@ -1384,6 +1407,17 @@ Object.assign(TXT.es, {
   "set.acciones.p":"Los cambios de todas las secciones se guardan a la vez.",
   "set.download.t":"Descargas",
   "set.download.p":"Unburned baja y comparte por sí solo, sin instalar nada más.",
+  "set.drives.t":"Discos externos",
+  "set.drives.p":"Si conectas un disco a la máquina, aparece aquí; elige uno para guardar las descargas en él.",
+  "set.drives.reload":"Buscar de nuevo",
+  "set.drives.cargando":"Buscando discos externos…",
+  "set.drives.ninguno":"No hay discos externos conectados.",
+  "set.drives.error":"No se pudieron leer los discos: {e}",
+  "set.drives.solo_lectura":"Solo lectura",
+  "set.drives.usar":"Usar este disco",
+  "set.drives.en_uso":"En uso",
+  "set.drives.destino":"Descargas y piezas en {p}",
+  "set.drives.carpeta_falta":"La carpeta actual no está disponible ({p}).",
   "set.files.t":"Archivos y carpetas",
   "set.files.p":"Dónde se guardan los libros y cómo se organizan.",
   "set.server.t":"Servidor del catálogo",
@@ -1414,6 +1448,17 @@ Object.assign(TXT.en, {
   "set.acciones.p":"Changes in every section are saved together.",
   "set.download.t":"Downloads",
   "set.download.p":"Unburned downloads and shares by itself, with nothing else to install.",
+  "set.drives.t":"External drives",
+  "set.drives.p":"Drives connected to the machine show up here; pick one to save downloads onto it.",
+  "set.drives.reload":"Scan again",
+  "set.drives.cargando":"Looking for external drives…",
+  "set.drives.ninguno":"No external drives are connected.",
+  "set.drives.error":"Couldn't read drives: {e}",
+  "set.drives.solo_lectura":"Read-only",
+  "set.drives.usar":"Use this drive",
+  "set.drives.en_uso":"In use",
+  "set.drives.destino":"Downloads and pieces in {p}",
+  "set.drives.carpeta_falta":"The current folder isn't available ({p}).",
   "set.files.t":"Files & folders",
   "set.files.p":"Where books are saved and how they are organized.",
   "set.server.t":"Catalog server",
@@ -1444,6 +1489,17 @@ Object.assign(TXT.pt, {
   "set.acciones.p":"As alterações de todas as seções são salvas juntas.",
   "set.download.t":"Downloads",
   "set.download.p":"O Unburned baixa e compartilha sozinho, sem instalar mais nada.",
+  "set.drives.t":"Discos externos",
+  "set.drives.p":"Os discos ligados à máquina aparecem aqui; escolha um para salvar os downloads nele.",
+  "set.drives.reload":"Procurar de novo",
+  "set.drives.cargando":"Procurando discos externos…",
+  "set.drives.ninguno":"Nenhum disco externo conectado.",
+  "set.drives.error":"Não foi possível ler os discos: {e}",
+  "set.drives.solo_lectura":"Somente leitura",
+  "set.drives.usar":"Usar este disco",
+  "set.drives.en_uso":"Em uso",
+  "set.drives.destino":"Downloads e partes em {p}",
+  "set.drives.carpeta_falta":"A pasta atual não está disponível ({p}).",
   "set.files.t":"Arquivos e pastas",
   "set.files.p":"Onde os livros são salvos e como são organizados.",
   "set.server.t":"Servidor do catálogo",
@@ -2633,6 +2689,7 @@ async function cargarAjustes() {
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
   CASILLAS.forEach(k => $("#c-" + k).checked = c[k] !== false);
   cargarFormCatalogo(c);
+  cargarDiscos();
   verFondo(); await refrescarEstadoCatalogo();
 }
 function catPubs(raw) {
@@ -2877,6 +2934,55 @@ async function guardarAjustes() {
   await api("/api/config", c); $("#c-msg").textContent = t("aj.guardado");
 }
 $("#c-guardar").onclick = async () => { try { await guardarAjustes(); await refrescarEstadoCatalogo(); iniciar(); } catch (e) { $("#c-msg").textContent = t("aj.no_guardado", {e: e.message}); } };
+let DISCOS = null;
+function pintarDiscos(r) {
+  const cont = $("#drives-list"); if (!cont) return;
+  const ds = (r && r.drives) || [];
+  if (!ds.length) {
+    const falta = r && r.configured && !r.configured_present
+      ? ` <span class="drive-warn">${esc(t("set.drives.carpeta_falta", {p: r.configured}))}</span>` : "";
+    cont.innerHTML = `<p class="gris peq" style="margin:0">${esc(t("set.drives.ninguno"))}${falta}</p>`;
+    return;
+  }
+  cont.innerHTML = ds.map(d => `
+    <div class="drive-row${d.selected ? " actual" : ""}">
+      <div class="drive-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h.01M11 15h.01"/><circle cx="16.5" cy="15" r="1"/></svg></div>
+      <div class="drive-info">
+        <div class="drive-name">${esc(d.name)}${d.selected ? ` <span class="drive-badge">${esc(t("set.drives.en_uso"))}</span>` : ""}</div>
+        <div class="drive-meta"><code>${esc(d.path)}</code>${d.writable ? "" : ` · <span class="drive-warn">${esc(t("set.drives.solo_lectura"))}</span>`}</div>
+        <div class="drive-target">${esc(t("set.drives.destino", {p: d.target}))}</div>
+      </div>
+      <button class="btn chico pri" type="button" data-drive="${esc(d.path)}" ${d.writable ? "" : "disabled"}>${esc(t("set.drives.usar"))}</button>
+    </div>`).join("");
+  cont.querySelectorAll("button[data-drive]").forEach(b => {
+    b.onclick = async () => {
+      const d = ds.find(x => x.path === b.dataset.drive);
+      if (!d || !d.writable) return;
+      b.disabled = true;
+      try {
+        await api("/api/config", {carpeta: d.target, carpeta_piezas: d.target});
+        $("#c-carpeta").value = d.target;
+        $("#c-carpeta_piezas").value = d.target;
+        $("#c-msg").textContent = t("aj.guardado");
+        await cargarDiscos();
+      } catch (e) {
+        b.disabled = false;
+        $("#c-msg").textContent = t("aj.no_guardado", {e: e.message});
+      }
+    };
+  });
+}
+async function cargarDiscos() {
+  const cont = $("#drives-list"); if (!cont) return;
+  if (!DISCOS) cont.innerHTML = `<p class="gris peq" style="margin:0">${esc(t("set.drives.cargando"))}</p>`;
+  try {
+    DISCOS = await api("/api/drives");
+    pintarDiscos(DISCOS);
+  } catch (e) {
+    cont.innerHTML = `<p class="peq drive-warn" style="margin:0">${esc(t("set.drives.error", {e: e.message}))}</p>`;
+  }
+}
+$("#drives-refresh").onclick = () => { DISCOS = null; cargarDiscos(); };
 function pedirApoyo(listos) {
   let visto = false; try { visto = localStorage.getItem("apoyo_pedido") === "1"; } catch (_) {}
   const caja = $("#apoyo-mis");

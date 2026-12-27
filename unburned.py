@@ -175,6 +175,62 @@ def config():
     return c
 
 
+def _raices_discos():
+    """Carpetas del host donde están montados los discos externos (en Docker, /drives)."""
+    if os.environ.get("UNBURNED_DRIVES_DIR"):
+        return [p for p in os.environ["UNBURNED_DRIVES_DIR"].split(os.pathsep) if p]
+    if os.path.isdir("/drives"):
+        return ["/drives"]
+    casa = os.path.basename(os.path.expanduser("~"))
+    candidatos = ["/Volumes"]
+    for base in ("/run/media", "/media"):
+        propio = os.path.join(base, casa) if casa else base
+        elegido = propio if os.path.isdir(propio) else base
+        if os.path.isdir(elegido):
+            candidatos.append(elegido)
+    if os.path.isdir("/mnt"):
+        candidatos.append("/mnt")
+    return list(dict.fromkeys(candidatos))
+
+
+def discos_externos():
+    """Discos externos montados en el host, listos para elegir como carpeta de descargas."""
+    c = config()
+    actual = os.path.abspath(c["carpeta"]) if c.get("carpeta") else ""
+    salida, vistos = [], set()
+    for raiz in _raices_discos():
+        try:
+            nombres = sorted(os.listdir(raiz), key=str.casefold)
+        except OSError:
+            continue
+        for nombre in nombres:
+            if nombre.startswith(".") or nombre in ("Recovery", "lost+found"):
+                continue
+            ruta = os.path.join(raiz, nombre)
+            try:
+                if os.path.islink(ruta) or not os.path.isdir(ruta):
+                    continue
+                real = os.path.realpath(ruta)
+                if real in vistos:
+                    continue
+                uso = shutil.disk_usage(ruta)
+                base = os.path.abspath(ruta)
+                try:
+                    seleccionado = bool(actual) and os.path.commonpath([actual, base]) == base
+                except ValueError:
+                    seleccionado = False
+            except OSError:
+                continue
+            vistos.add(real)
+            salida.append({"name": nombre, "path": ruta, "target": os.path.join(ruta, "Unburned"),
+                           "free": int(uso.free), "total": int(uso.total),
+                           "writable": os.access(ruta, os.W_OK), "selected": seleccionado})
+    salida.sort(key=lambda d: d["name"].casefold())
+    # La carpeta de descargas puede crearse al primer libro; el disco de destino debe existir.
+    return {"drives": salida, "configured": actual,
+            "configured_present": bool(actual) and (os.path.isdir(actual) or os.path.isdir(os.path.dirname(actual)))}
+
+
 RUTAS_EN = [
     ("/api/c/delete-account", "/api/c/borrar_cuenta"),
     ("/api/community/leave", "/api/comunidad/salir"),
@@ -1982,6 +2038,8 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(leer_json("listas.json", {"quiero": {}, "no_quiero": {}}))
             if u.path == "/api/reglas":
                 return self.responder(leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []}))
+            if u.path == "/api/drives":
+                return self.responder(discos_externos())
             if u.path == "/api/config":
                 c = config()
                 c["servidor_clave"] = "•••" if c.get("servidor_clave") else ""

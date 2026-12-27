@@ -10,11 +10,13 @@ services:
     env_file: .env
     environment:
       UNBURNED_FOLDER: /downloads
+      UNBURNED_DRIVES_DIR: /drives
       # Local signed snapshot bootstrap (tier 0). Put an imported bundle under ./data/catalogs/bootstrap or set this to another path.
       UNBURNED_CATALOG_BOOTSTRAP: ${UNBURNED_CATALOG_BOOTSTRAP:-/data/catalogs/bootstrap}
     volumes:
       - ./data:/data              # your lists, rules, settings and the piece engine state
       - ./downloads:/downloads    # the books, downloaded by the built-in engine
+      - "${UNBURNED_HOST_DRIVES:-/Volumes}:/drives:rw"   # external drives mounted on the host (macOS /Volumes; Linux set UNBURNED_HOST_DRIVES)
     ports:
       - "${UNBURNED_PORT:-8765}:8765"
       - "6891:6891"

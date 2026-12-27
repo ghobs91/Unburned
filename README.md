@@ -146,6 +146,11 @@ Open `http://YOUR-SERVER:8765`; it asks for the user and password from `.env`. T
 locally by default and tagged `theunburned:local`; set `UNBURNED_IMAGE` to use an image you publish
 to your own registry.
 
+**External drives.** The host folder where your system mounts drives is shared as `/drives` inside
+the container (macOS `/Volumes` by default; on Linux set `UNBURNED_HOST_DRIVES` to e.g. `/media` or
+`/run/media/your-user`). Open **Settings → Downloads** to see connected drives and click **Use this
+drive** to save downloads to `Unburned` on that drive.
+
 ### 🌐 Website (optional)
 
 `sitio/` is a static website you can host yourself. Edit `sitio/config.js` to set your catalog API,
