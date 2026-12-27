@@ -79,7 +79,10 @@ h1{font-size:26px;margin:0 0 8px;font-weight:750;letter-spacing:-.3px} h2{font-s
 .gu-franja i{position:absolute;top:0;bottom:0;background:#f59e0b;min-width:2px;border-radius:2px}
 .gu-pie{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--tenue);font-size:12px}
 .gu-vacio{text-align:center;padding:40px 20px}.gu-vacio .ico{font-size:40px}
-@media (max-width:760px){.gu-cifras{grid-template-columns:1fr 1fr}.gu-t{grid-template-columns:1fr}.gu-cab{flex-direction:column}}
+.dl-t{grid-template-columns:1fr minmax(180px, 300px)}
+.dl-prog{display:grid;gap:5px}
+.dl-prog .barra-prog{min-width:0}
+@media (max-width:760px){.gu-cifras{grid-template-columns:1fr 1fr}.gu-t{grid-template-columns:1fr}.gu-cab{flex-direction:column}.dl-t{grid-template-columns:1fr}}
 .caja{background:var(--papel);border:1px solid var(--linea);border-radius:var(--radio);padding:18px 20px;box-shadow:var(--sombra)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;background:var(--gris-btn);color:var(--tinta);padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;line-height:1.25;transition:background .15s,box-shadow .15s,transform .05s;text-align:center}
 .btn:hover{background:var(--gris-btn-h);opacity:1} .btn:active:not(:disabled){transform:translateY(1px)}
@@ -422,8 +425,9 @@ table.t-motor th:nth-child(6){width:11%}
 <header><div class="barra">
   <a class="logo" href="#search"><i></i><span id="nombre">The Unburned</span></a>
   <nav id="nav">
-    <a href="#search" data-p="buscar" data-t="nav.buscar">Buscar y descargar</a>
+    <a href="#search" data-p="buscar" data-t="nav.buscar">Buscar</a>
     <a href="#volunteer" data-p="guardo" class="local" data-t="nav.voluntario">Archivo voluntario</a>
+    <a href="#downloads" data-p="descargas" class="local" data-t="nav.downloads">Descargas</a>
   </nav>
   <div class="derecha">
     <div class="estado" id="estado"><span class="punto"></span>…</div>
@@ -581,6 +585,19 @@ table.t-motor th:nth-child(6){width:11%}
   <div id="gu-cifras" class="gu-cifras"></div>
   <div id="gu-priv" class="gu-priv"></div>
   <div id="gu-lista" class="gu-lista"></div>
+</section>
+
+<section id="p-descargas" class="oculto">
+  <div class="gu-cab"><div><h1 data-t="nav.downloads">Descargas</h1><p class="gris intro" data-t="dl.intro"></p></div></div>
+  <div id="dl-cifras" class="gu-cifras"></div>
+  <div class="caja seccion">
+    <h2 data-t="dl.bajando">Descargando</h2>
+    <div id="dl-bajando" class="gu-lista"></div>
+  </div>
+  <div class="caja seccion">
+    <h2 data-t="dl.compartiendo">Compartiendo</h2>
+    <div id="dl-compartiendo" class="gu-lista"></div>
+  </div>
 </section>
 
 <section id="p-ajustes" class="oculto">
@@ -745,7 +762,7 @@ table.t-motor th:nth-child(6){width:11%}
 /* ================================================================ idiomas */
 const TXT = {
 es: {
-  "gu.c.bytes":"guardados para la biblioteca","gu.c.torrents":"torrents","gu.c.piezas":"piezas verificadas","gu.c.subido":"subido a otras personas","gu.priv.anon":"En el mapa sales como «anonymous»: nadie sabe que estas piezas son tuyas.","gu.priv.con":"En el mapa sales como «{a}» junto a tus piezas.","gu.off.t":"No sales en el mapa: el programa no manda qué guardas.","gu.off.p":"Si quieres que el mapa cuente tus piezas, puedes encenderlo. Sales como «anonymous».","gu.off.b":"Contar mis piezas en el mapa","gu.off.o":"Listo: tus piezas saldrán en el mapa (máx. 30 min).","gu.priv.nota":"Se manda con un id al azar; nunca tu nombre. Lo apagas en Ajustes.","gu.priv.ck":"Mostrar mi apodo","gu.priv.cuenta":"Para mostrar un apodo, crea uno en Ajustes","gu.nada2":"Cada libro que bajas trae al menos una pieza de su torrent, y la compartes mientras el programa está abierto.","gu.buscar":"Buscar libros","gu.franja":"Dónde están tus piezas dentro del torrent","gu.pie":"{n} de {t} piezas ({p}) · {b}","gu.subido":"subido: {b}","gu.se.raro":"⚠ {n} seeder hoy: tu copia importa mucho","gu.se.pocos":"{n} seeders hoy: en riesgo","gu.se.bien":"{n} seeders hoy","co.nuevo":"Soy nuevo","co.nuevo.p":"Elige un apodo: es lo único que verán los demás.","co.ya":"Ya tengo cuenta","co.ya.p":"Pega el token que guardaste en otra computadora.","co.privado":"Sin correo ni contraseña. El token se guarda solo en esta computadora: con él entras desde otra.","co.conectado":"Conectado a la comunidad","co.op.rank":"Aparecer en el tablero de guardianes","co.op.mapa":"Aparecer en el mapa de torrents","co.token":"Tu token (para usar tu cuenta en otra computadora)","nav.guardo":"Lo que guardo","gu.intro":"Cada libro que bajas trae piezas de un torrent de la biblioteca, y mientras The Unburned está abierto las compartes: eso ayuda a que no se pierdan. Aquí ves qué piezas guardas y dónde están en el mapa.","gu.cargando":"Revisando tus piezas…","gu.resumen":"Guardas piezas de {n} torrent(s): {b} para la biblioteca.","gu.como":"Por defecto sales como «anonymous» en el mapa. Para que aparezca tu apodo, actívalo en Ajustes → Comunidad.","gu.mapa_todo":"Abrir el mapa de todos los torrents","gu.nada":"Todavía no guardas piezas. Baja un libro o dona espacio y aparecerán aquí.","gu.th1":"Torrent","gu.th2":"Con","gu.th3":"Piezas","gu.th4":"Tamaño","gu.motor":"Motor de piezas","gu.ver":"Ver en el mapa","gu.apodo":"Mostrar mi apodo en el mapa de torrents (si no, «anonymous»)","gu.apodo_on":"Tu apodo saldrá en el mapa (máx. 30 min). Para eso se encendió el envío de estadísticas.","gu.apodo_off":"En el mapa saldrás como «anonymous».","nav.buscar":"Buscar y descargar","nav.voluntario":"Archivo voluntario","nav.listas":"Mis listas","nav.reglas":"Reglas","nav.descargar":"Descargar","nav.mis":"Mis libros","nav.inventario":"Lo que tengo","nav.ajustes":"Ajustes",
+  "gu.c.bytes":"guardados para la biblioteca","gu.c.torrents":"torrents","gu.c.piezas":"piezas verificadas","gu.c.subido":"subido a otras personas","gu.priv.anon":"En el mapa sales como «anonymous»: nadie sabe que estas piezas son tuyas.","gu.priv.con":"En el mapa sales como «{a}» junto a tus piezas.","gu.off.t":"No sales en el mapa: el programa no manda qué guardas.","gu.off.p":"Si quieres que el mapa cuente tus piezas, puedes encenderlo. Sales como «anonymous».","gu.off.b":"Contar mis piezas en el mapa","gu.off.o":"Listo: tus piezas saldrán en el mapa (máx. 30 min).","gu.priv.nota":"Se manda con un id al azar; nunca tu nombre. Lo apagas en Ajustes.","gu.priv.ck":"Mostrar mi apodo","gu.priv.cuenta":"Para mostrar un apodo, crea uno en Ajustes","gu.nada2":"Cada libro que bajas trae al menos una pieza de su torrent, y la compartes mientras el programa está abierto.","gu.buscar":"Buscar libros","gu.franja":"Dónde están tus piezas dentro del torrent","gu.pie":"{n} de {t} piezas ({p}) · {b}","gu.subido":"subido: {b}","gu.se.raro":"⚠ {n} seeder hoy: tu copia importa mucho","gu.se.pocos":"{n} seeders hoy: en riesgo","gu.se.bien":"{n} seeders hoy","co.nuevo":"Soy nuevo","co.nuevo.p":"Elige un apodo: es lo único que verán los demás.","co.ya":"Ya tengo cuenta","co.ya.p":"Pega el token que guardaste en otra computadora.","co.privado":"Sin correo ni contraseña. El token se guarda solo en esta computadora: con él entras desde otra.","co.conectado":"Conectado a la comunidad","co.op.rank":"Aparecer en el tablero de guardianes","co.op.mapa":"Aparecer en el mapa de torrents","co.token":"Tu token (para usar tu cuenta en otra computadora)","nav.guardo":"Lo que guardo","gu.intro":"Cada libro que bajas trae piezas de un torrent de la biblioteca, y mientras The Unburned está abierto las compartes: eso ayuda a que no se pierdan. Aquí ves qué piezas guardas y dónde están en el mapa.","gu.cargando":"Revisando tus piezas…","gu.resumen":"Guardas piezas de {n} torrent(s): {b} para la biblioteca.","gu.como":"Por defecto sales como «anonymous» en el mapa. Para que aparezca tu apodo, actívalo en Ajustes → Comunidad.","gu.mapa_todo":"Abrir el mapa de todos los torrents","gu.nada":"Todavía no guardas piezas. Baja un libro o dona espacio y aparecerán aquí.","gu.th1":"Torrent","gu.th2":"Con","gu.th3":"Piezas","gu.th4":"Tamaño","gu.motor":"Motor de piezas","gu.ver":"Ver en el mapa","gu.apodo":"Mostrar mi apodo en el mapa de torrents (si no, «anonymous»)","gu.apodo_on":"Tu apodo saldrá en el mapa (máx. 30 min). Para eso se encendió el envío de estadísticas.","gu.apodo_off":"En el mapa saldrás como «anonymous».","nav.buscar":"Buscar","nav.voluntario":"Archivo voluntario","nav.downloads":"Descargas","nav.listas":"Mis listas","nav.reglas":"Reglas","nav.descargar":"Descargar","nav.mis":"Mis libros","nav.inventario":"Lo que tengo","nav.ajustes":"Ajustes",
   "p1.search":"Buscar","p1.library":"Mi biblioteca","btn.descargar":"Descargar","btn.bajando":"Bajando…","btn.en_biblioteca":"En tu biblioteca","btn.sembrar_autor":"Sembrar todo de este autor","aviso.descargando":"Descargando: lo verás en tu biblioteca.",
   "vol.intro":"Dona espacio de tu disco para sembrar libros del archivo y elige qué contenidos prefieres compartir.","vol.motor":"Lo que estás compartiendo","vol.rules":"Qué quieres compartir","vol.rules.ayuda":"Usa estas reglas para elegir qué libros ocupan el espacio que donas.",
   "estado.archivos":"{n} archivos en el catálogo","estado.sin":"sin conexión con el servidor","estado.conectando":"conectando…",
@@ -821,7 +838,7 @@ es: {
   "t.standards_document":"📝 Norma técnica","t.musical_score":"🎶 Partitura","t.journal_article":"🔬 Artículo científico","t.audiobook":"🎧 Audiolibro","t.other":"🤨 Otro","t.":"❓ Sin clasificar",
 },
 en: {
-  "gu.c.bytes":"kept for the library","gu.c.torrents":"torrents","gu.c.piezas":"verified pieces","gu.c.subido":"uploaded to others","gu.priv.anon":"On the map you show up as “anonymous”: nobody knows these pieces are yours.","gu.priv.con":"On the map you show up as “{a}” next to your pieces.","gu.off.t":"You are not on the map: the app does not send what you keep.","gu.off.p":"If you want the map to count your pieces, you can turn it on. You show up as “anonymous”.","gu.off.b":"Count my pieces on the map","gu.off.o":"Done: your pieces will show on the map (30 min at most).","gu.priv.nota":"It is sent with a random id, never your name. Turn it off in Settings.","gu.priv.ck":"Show my nickname","gu.priv.cuenta":"To show a nickname, create one in Settings","gu.nada2":"Every book you download brings at least one piece of its torrent, and you share it while the app is open.","gu.buscar":"Search books","gu.franja":"Where your pieces sit inside the torrent","gu.pie":"{n} of {t} pieces ({p}) · {b}","gu.subido":"uploaded: {b}","gu.se.raro":"⚠ {n} seeder today: your copy matters a lot","gu.se.pocos":"{n} seeders today: at risk","gu.se.bien":"{n} seeders today","co.nuevo":"I'm new","co.nuevo.p":"Pick a nickname: it's all others will see.","co.ya":"I already have an account","co.ya.p":"Paste the token you saved on another computer.","co.privado":"No email, no password. The token is stored only on this computer: use it to sign in from another one.","co.conectado":"Connected to the community","co.op.rank":"Show me on the guardians board","co.op.mapa":"Show me on the torrent map","co.token":"Your token (to use your account on another computer)","nav.guardo":"What I keep","gu.intro":"Every book you download brings pieces of a library torrent, and while The Unburned is open you share them: that helps keep them from being lost. Here you see which pieces you keep and where they are on the map.","gu.cargando":"Checking your pieces…","gu.resumen":"You keep pieces of {n} torrent(s): {b} for the library.","gu.como":"By default you show up as “anonymous” on the map. To show your nickname, turn it on in Settings → Community.","gu.mapa_todo":"Open the map of every torrent","gu.nada":"You don't keep any pieces yet. Download a book or donate space and they will show up here.","gu.th1":"Torrent","gu.th2":"Via","gu.th3":"Pieces","gu.th4":"Size","gu.motor":"Piece engine","gu.ver":"See on the map","gu.apodo":"Show my nickname on the torrent map (otherwise “anonymous”)","gu.apodo_on":"Your nickname will show on the map (30 min at most). Sending stats was turned on for that.","gu.apodo_off":"You will show up as “anonymous” on the map.","nav.buscar":"Search & download","nav.voluntario":"Archive volunteer","nav.listas":"My lists","nav.reglas":"Rules","nav.descargar":"Download","nav.mis":"My books","nav.inventario":"What I have","nav.ajustes":"Settings",
+  "gu.c.bytes":"kept for the library","gu.c.torrents":"torrents","gu.c.piezas":"verified pieces","gu.c.subido":"uploaded to others","gu.priv.anon":"On the map you show up as “anonymous”: nobody knows these pieces are yours.","gu.priv.con":"On the map you show up as “{a}” next to your pieces.","gu.off.t":"You are not on the map: the app does not send what you keep.","gu.off.p":"If you want the map to count your pieces, you can turn it on. You show up as “anonymous”.","gu.off.b":"Count my pieces on the map","gu.off.o":"Done: your pieces will show on the map (30 min at most).","gu.priv.nota":"It is sent with a random id, never your name. Turn it off in Settings.","gu.priv.ck":"Show my nickname","gu.priv.cuenta":"To show a nickname, create one in Settings","gu.nada2":"Every book you download brings at least one piece of its torrent, and you share it while the app is open.","gu.buscar":"Search books","gu.franja":"Where your pieces sit inside the torrent","gu.pie":"{n} of {t} pieces ({p}) · {b}","gu.subido":"uploaded: {b}","gu.se.raro":"⚠ {n} seeder today: your copy matters a lot","gu.se.pocos":"{n} seeders today: at risk","gu.se.bien":"{n} seeders today","co.nuevo":"I'm new","co.nuevo.p":"Pick a nickname: it's all others will see.","co.ya":"I already have an account","co.ya.p":"Paste the token you saved on another computer.","co.privado":"No email, no password. The token is stored only on this computer: use it to sign in from another one.","co.conectado":"Connected to the community","co.op.rank":"Show me on the guardians board","co.op.mapa":"Show me on the torrent map","co.token":"Your token (to use your account on another computer)","nav.guardo":"What I keep","gu.intro":"Every book you download brings pieces of a library torrent, and while The Unburned is open you share them: that helps keep them from being lost. Here you see which pieces you keep and where they are on the map.","gu.cargando":"Checking your pieces…","gu.resumen":"You keep pieces of {n} torrent(s): {b} for the library.","gu.como":"By default you show up as “anonymous” on the map. To show your nickname, turn it on in Settings → Community.","gu.mapa_todo":"Open the map of every torrent","gu.nada":"You don't keep any pieces yet. Download a book or donate space and they will show up here.","gu.th1":"Torrent","gu.th2":"Via","gu.th3":"Pieces","gu.th4":"Size","gu.motor":"Piece engine","gu.ver":"See on the map","gu.apodo":"Show my nickname on the torrent map (otherwise “anonymous”)","gu.apodo_on":"Your nickname will show on the map (30 min at most). Sending stats was turned on for that.","gu.apodo_off":"You will show up as “anonymous” on the map.","nav.buscar":"Search","nav.voluntario":"Archive volunteer","nav.downloads":"Downloads","nav.listas":"My lists","nav.reglas":"Rules","nav.descargar":"Download","nav.mis":"My books","nav.inventario":"What I have","nav.ajustes":"Settings",
   "p1.search":"Search","p1.library":"My library","btn.descargar":"Download","btn.bajando":"Downloading…","btn.en_biblioteca":"In your library","btn.sembrar_autor":"Seed everything by this author","aviso.descargando":"Downloading: you'll see it in your library.",
   "vol.intro":"Donate disk space to seed books from the archive and choose what kind of content you prefer to share.","vol.motor":"What you are sharing","vol.rules":"What you want to share","vol.rules.ayuda":"Use these rules to choose which books use the space you donate.",
   "estado.archivos":"{n} files in the catalog","estado.sin":"no connection to the server","estado.conectando":"connecting…",
@@ -897,7 +914,7 @@ en: {
   "t.standards_document":"📝 Standards document","t.musical_score":"🎶 Musical score","t.journal_article":"🔬 Journal article","t.audiobook":"🎧 Audiobook","t.other":"🤨 Other","t.":"❓ Unclassified",
 },
 pt: {
-  "gu.c.bytes":"guardados para a biblioteca","gu.c.torrents":"torrents","gu.c.piezas":"peças verificadas","gu.c.subido":"enviado a outras pessoas","gu.priv.anon":"No mapa você aparece como «anonymous»: ninguém sabe que estas peças são suas.","gu.priv.con":"No mapa você aparece como «{a}» ao lado das suas peças.","gu.off.t":"Você não aparece no mapa: o app não envia o que você guarda.","gu.off.p":"Se quiser que o mapa conte suas peças, pode ligar. Você aparece como «anonymous».","gu.off.b":"Contar minhas peças no mapa","gu.off.o":"Pronto: suas peças aparecerão no mapa (no máximo 30 min).","gu.priv.nota":"É enviado com um id aleatório, nunca seu nome. Desligue em Ajustes.","gu.priv.ck":"Mostrar meu apelido","gu.priv.cuenta":"Para mostrar um apelido, crie um em Ajustes","gu.nada2":"Cada livro que você baixa traz pelo menos uma peça do seu torrent, e você a compartilha enquanto o app está aberto.","gu.buscar":"Buscar livros","gu.franja":"Onde suas peças ficam dentro do torrent","gu.pie":"{n} de {t} peças ({p}) · {b}","gu.subido":"enviado: {b}","gu.se.raro":"⚠ {n} seeder hoje: sua cópia importa muito","gu.se.pocos":"{n} seeders hoje: em risco","gu.se.bien":"{n} seeders hoje","co.nuevo":"Sou novo","co.nuevo.p":"Escolha um apelido: é só o que os outros verão.","co.ya":"Já tenho conta","co.ya.p":"Cole o token que você guardou em outro computador.","co.privado":"Sem e-mail nem senha. O token fica só neste computador: com ele você entra de outro.","co.conectado":"Conectado à comunidade","co.op.rank":"Aparecer no quadro de guardiões","co.op.mapa":"Aparecer no mapa de torrents","co.token":"Seu token (para usar sua conta em outro computador)","nav.guardo":"O que eu guardo","gu.intro":"Cada livro que você baixa traz peças de um torrent da biblioteca, e enquanto o The Unburned está aberto você as compartilha: isso ajuda a não se perderem. Aqui você vê quais peças guarda e onde ficam no mapa.","gu.cargando":"Verificando suas peças…","gu.resumen":"Você guarda peças de {n} torrent(s): {b} para a biblioteca.","gu.como":"Por padrão você aparece como «anonymous» no mapa. Para mostrar seu apelido, ative em Ajustes → Comunidade.","gu.mapa_todo":"Abrir o mapa de todos os torrents","gu.nada":"Você ainda não guarda peças. Baixe um livro ou doe espaço e elas aparecerão aqui.","gu.th1":"Torrent","gu.th2":"Via","gu.th3":"Peças","gu.th4":"Tamanho","gu.motor":"Motor de peças","gu.ver":"Ver no mapa","gu.apodo":"Mostrar meu apelido no mapa de torrents (senão, «anonymous»)","gu.apodo_on":"Seu apelido aparecerá no mapa (no máximo 30 min). Para isso, o envio de estatísticas foi ligado.","gu.apodo_off":"Você aparecerá como «anonymous» no mapa.","nav.buscar":"Buscar e baixar","nav.voluntario":"Arquivo voluntário","nav.listas":"Minhas listas","nav.reglas":"Regras","nav.descargar":"Baixar","nav.mis":"Meus livros","nav.inventario":"O que eu tenho","nav.ajustes":"Ajustes",
+  "gu.c.bytes":"guardados para a biblioteca","gu.c.torrents":"torrents","gu.c.piezas":"peças verificadas","gu.c.subido":"enviado a outras pessoas","gu.priv.anon":"No mapa você aparece como «anonymous»: ninguém sabe que estas peças são suas.","gu.priv.con":"No mapa você aparece como «{a}» ao lado das suas peças.","gu.off.t":"Você não aparece no mapa: o app não envia o que você guarda.","gu.off.p":"Se quiser que o mapa conte suas peças, pode ligar. Você aparece como «anonymous».","gu.off.b":"Contar minhas peças no mapa","gu.off.o":"Pronto: suas peças aparecerão no mapa (no máximo 30 min).","gu.priv.nota":"É enviado com um id aleatório, nunca seu nome. Desligue em Ajustes.","gu.priv.ck":"Mostrar meu apelido","gu.priv.cuenta":"Para mostrar um apelido, crie um em Ajustes","gu.nada2":"Cada livro que você baixa traz pelo menos uma peça do seu torrent, e você a compartilha enquanto o app está aberto.","gu.buscar":"Buscar livros","gu.franja":"Onde suas peças ficam dentro do torrent","gu.pie":"{n} de {t} peças ({p}) · {b}","gu.subido":"enviado: {b}","gu.se.raro":"⚠ {n} seeder hoje: sua cópia importa muito","gu.se.pocos":"{n} seeders hoje: em risco","gu.se.bien":"{n} seeders hoje","co.nuevo":"Sou novo","co.nuevo.p":"Escolha um apelido: é só o que os outros verão.","co.ya":"Já tenho conta","co.ya.p":"Cole o token que você guardou em outro computador.","co.privado":"Sem e-mail nem senha. O token fica só neste computador: com ele você entra de outro.","co.conectado":"Conectado à comunidade","co.op.rank":"Aparecer no quadro de guardiões","co.op.mapa":"Aparecer no mapa de torrents","co.token":"Seu token (para usar sua conta em outro computador)","nav.guardo":"O que eu guardo","gu.intro":"Cada livro que você baixa traz peças de um torrent da biblioteca, e enquanto o The Unburned está aberto você as compartilha: isso ajuda a não se perderem. Aqui você vê quais peças guarda e onde ficam no mapa.","gu.cargando":"Verificando suas peças…","gu.resumen":"Você guarda peças de {n} torrent(s): {b} para a biblioteca.","gu.como":"Por padrão você aparece como «anonymous» no mapa. Para mostrar seu apelido, ative em Ajustes → Comunidade.","gu.mapa_todo":"Abrir o mapa de todos os torrents","gu.nada":"Você ainda não guarda peças. Baixe um livro ou doe espaço e elas aparecerão aqui.","gu.th1":"Torrent","gu.th2":"Via","gu.th3":"Peças","gu.th4":"Tamanho","gu.motor":"Motor de peças","gu.ver":"Ver no mapa","gu.apodo":"Mostrar meu apelido no mapa de torrents (senão, «anonymous»)","gu.apodo_on":"Seu apelido aparecerá no mapa (no máximo 30 min). Para isso, o envio de estatísticas foi ligado.","gu.apodo_off":"Você aparecerá como «anonymous» no mapa.","nav.buscar":"Buscar","nav.voluntario":"Arquivo voluntário","nav.downloads":"Downloads","nav.listas":"Minhas listas","nav.reglas":"Regras","nav.descargar":"Baixar","nav.mis":"Meus livros","nav.inventario":"O que eu tenho","nav.ajustes":"Ajustes",
   "p1.search":"Buscar","p1.library":"Minha biblioteca","btn.descargar":"Baixar","btn.bajando":"Baixando…","btn.en_biblioteca":"Na sua biblioteca","btn.sembrar_autor":"Semear tudo deste autor","aviso.descargando":"Baixando: você verá na sua biblioteca.",
   "vol.intro":"Doe espaço do seu disco para semear livros do arquivo e escolha que tipo de conteúdo prefere compartilhar.","vol.motor":"O que você está compartilhando","vol.rules":"O que você quer compartilhar","vol.rules.ayuda":"Use estas regras para escolher quais livros ocupam o espaço que você doa.",
   "estado.archivos":"{n} arquivos no catálogo","estado.sin":"sem conexão com o servidor","estado.conectando":"conectando…",
@@ -1550,6 +1567,78 @@ Object.assign(TXT.pt, {
   "motor.estado":"Motor próprio",
   "motor.estado.tt":"Tudo pronto: seus livros ficam em {c}. O Unburned baixa e compartilha sozinho."
 });
+Object.assign(TXT.es, {
+  "dl.intro":"Aquí ves lo que Unburned está bajando ahora y los archivos que comparte mientras está abierto.",
+  "dl.bajando":"Descargando",
+  "dl.compartiendo":"Compartiendo",
+  "dl.c.bajando":"descargas activas",
+  "dl.c.compartiendo":"archivos compartidos",
+  "dl.c.bajada":"velocidad de bajada",
+  "dl.c.subido":"subido en total",
+  "dl.vacio.bajando":"No hay descargas activas ahora mismo.",
+  "dl.vacio.compartiendo":"Todavía no compartes ningún archivo. Cuando baje un libro o dones espacio, aparecerá aquí.",
+  "dl.t.archivo":"archivo",
+  "dl.t.libro":"libro",
+  "dl.t.torrent":"torrent",
+  "dl.de":"en",
+  "dl.bajada":"↓ {v}/s",
+  "dl.semilla":"{n} seeders · {m} pares",
+  "dl.subido":"↑ {v}",
+  "dl.error":"error",
+  "dl.fallo":"falló: {e}",
+  "dl.pct":"{p} %",
+  "dl.sembrando":"compartiendo",
+  "dl.parcial":"{a} de {b}",
+  "dl.bloques":"{n} bloques"
+});
+Object.assign(TXT.en, {
+  "dl.intro":"Here you can see what Unburned is downloading right now and the files it is sharing while it's open.",
+  "dl.bajando":"Downloading",
+  "dl.compartiendo":"Sharing",
+  "dl.c.bajando":"active downloads",
+  "dl.c.compartiendo":"files shared",
+  "dl.c.bajada":"download speed",
+  "dl.c.subido":"uploaded total",
+  "dl.vacio.bajando":"No active downloads right now.",
+  "dl.vacio.compartiendo":"You are not sharing any files yet. When a book finishes downloading or you donate space, it will show up here.",
+  "dl.t.archivo":"file",
+  "dl.t.libro":"book",
+  "dl.t.torrent":"torrent",
+  "dl.de":"in",
+  "dl.bajada":"↓ {v}/s",
+  "dl.semilla":"{n} seeders · {m} peers",
+  "dl.subido":"↑ {v}",
+  "dl.error":"error",
+  "dl.fallo":"failed: {e}",
+  "dl.pct":"{p}%",
+  "dl.sembrando":"sharing",
+  "dl.parcial":"{a} of {b}",
+  "dl.bloques":"{n} blocks"
+});
+Object.assign(TXT.pt, {
+  "dl.intro":"Aqui você vê o que o Unburned está baixando agora e os arquivos que compartilha enquanto está aberto.",
+  "dl.bajando":"Baixando",
+  "dl.compartiendo":"Compartilhando",
+  "dl.c.bajando":"downloads ativos",
+  "dl.c.compartindo":"arquivos compartilhados",
+  "dl.c.bajada":"velocidade de download",
+  "dl.c.subido":"enviado no total",
+  "dl.vacio.bajando":"Nenhum download ativo agora.",
+  "dl.vacio.compartiendo":"Você ainda não compartilha nenhum arquivo. Quando um livro terminar de baixar ou você doar espaço, ele aparecerá aqui.",
+  "dl.t.archivo":"arquivo",
+  "dl.t.libro":"livro",
+  "dl.t.torrent":"torrent",
+  "dl.de":"em",
+  "dl.bajada":"↓ {v}/s",
+  "dl.semilla":"{n} seeders · {m} pares",
+  "dl.subido":"↑ {v}",
+  "dl.error":"erro",
+  "dl.fallo":"falhou: {e}",
+  "dl.pct":"{p}%",
+  "dl.sembrando":"compartilhando",
+  "dl.parcial":"{a} de {b}",
+  "dl.bloques":"{n} blocos"
+});
 const LOCALES = {es:"es", en:"en", pt:"pt-BR"};
 let LANG = localStorage.getItem("idioma") || (navigator.language || "en").slice(0, 2);  // el de tu navegador
 if (!TXT[LANG]) LANG = "en";
@@ -1723,7 +1812,7 @@ function aviso(s) { const e = $("#toast"); e.textContent = s; e.classList.add("v
 
 /* ================================================================ navegación */
 // Direcciones en inglés (son las mismas para todo el mundo); por dentro las páginas conservan su nombre.
-const RUTAS = {search: "buscar", library: "buscar", lists: "buscar", download: "buscar", rules: "guardo", keeping: "guardo", volunteer: "guardo", settings: "ajustes", book: "libro"};
+const RUTAS = {search: "buscar", library: "buscar", lists: "buscar", download: "buscar", rules: "guardo", keeping: "guardo", volunteer: "guardo", downloads: "descargas", settings: "ajustes", book: "libro"};
 function seleccionarP1(cual) {
   const bib = cual === "library";
   $("#p1-search").classList.toggle("oculto", bib);
@@ -1745,6 +1834,7 @@ function ir() {
   if (p === "buscar") seleccionarP1(nombre === "library" ? "library" : "search");
   if (p === "ajustes") { cargarAjustes(); pintarCuentaAjustes(); }
   if (p === "guardo") { cargarReglas(); estadoMotor(); pintarGuardo(); tSondeo = setInterval(estadoMotor, 5000); sondearTarea(null, () => estadoMotor()); }
+  if (p === "descargas") { pintarDescargas(); tSondeo = setInterval(pintarDescargas, 5000); }
   if (INFO.local) cargarMarcas();
   window.scrollTo(0, 0);
 }
@@ -2283,6 +2373,48 @@ document.addEventListener("change", async ev => {
 });
 
 let APODO_MAPA = false;
+let DL_TICK = 0;
+function dlItem(x, bajando) {
+  const p = Math.max(0, Math.min(1, +x.progreso || 0));
+  const tipo = x.tipo ? `<span class="gu-chip">${esc(t("dl.t." + x.tipo))}</span>` : "";
+  const tor = x.torrent ? `<span>${esc(t("dl.de"))} <b>${esc(x.torrent)}</b></span>` : "";
+  const bloques = x.bloques_donados ? `<span class="gu-chip">${esc(t("dl.bloques", {n: miles(x.bloques_donados)}))}</span>` : "";
+  const mal = x.estado === "error" || x.fallo || x.error;
+  const err = mal ? `<div class="chip rojo" style="margin-top:4px;white-space:normal">⚠ ${esc(x.fallo ? trMsg(x.fallo) : x.error ? trMsg(x.error) : t("dl.error"))}</div>` : "";
+  const semilla = esc(t("dl.semilla", {n: miles(x.seeds || 0), m: miles(x.pares || 0)}));
+  const extra = bajando && x.bajada ? ` · ${esc(t("dl.bajada", {v: humano(x.bajada)}))}` : (!bajando && x.subido ? ` · ${esc(t("dl.subido", {v: humano(x.subido)}))}` : "");
+  const pie = bajando
+    ? `${esc(t("dl.parcial", {a: humano((x.tam || 0) * p), b: humano(x.tam || 0)}))} · ${esc(t("dl.pct", {p: Math.round(p * 100)}))}`
+    : `${esc(humano(x.tam || 0))} · ${esc(t("dl.sembrando"))}`;
+  return `<div class="gu-t dl-t">
+    <div><h3 title="${esc(x.nombre || "")}">${esc(x.nombre || "")}</h3>
+      <div class="meta">${tipo}${tor}${bloques}<span>${semilla}${extra}</span></div>${err}</div>
+    <div class="dl-prog"><div class="barra-prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>
+      <div class="gris peq">${pie}</div></div>
+  </div>`;
+}
+async function pintarDescargas() {
+  const cb = $("#dl-bajando"), cc = $("#dl-compartiendo"), cif = $("#dl-cifras");
+  if (!cb || !cc || !cif) return;
+  const tick = ++DL_TICK;
+  let d;
+  try { d = await api("/api/downloads"); } catch (e) {
+    if (tick !== DL_TICK) return;
+    cif.innerHTML = ""; cb.innerHTML = `<div class="aviso">${esc(trMsg(e.message))}</div>`; cc.innerHTML = ""; return;
+  }
+  if (tick !== DL_TICK) return;
+  if (!d.disponible) {
+    cif.innerHTML = "";
+    cb.innerHTML = `<div class="aviso">${esc(t("motor.sin_lt"))}</div>`;
+    cc.innerHTML = ""; return;
+  }
+  const b = d.bajando || [], c = d.compartiendo || [], tot = d.totales || {};
+  cif.innerHTML = [[miles(b.length), t("dl.c.bajando")], [miles(c.length), t("dl.c.compartiendo")],
+    [`${humano(tot.bajada || 0)}/s`, t("dl.c.bajada")], [humano(tot.subido_total || 0), t("dl.c.subido")]]
+    .map(([v, k]) => `<div class="gu-cifra"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  cb.innerHTML = b.length ? b.map(x => dlItem(x, true)).join("") : `<p class="gris peq">${esc(t("dl.vacio.bajando"))}</p>`;
+  cc.innerHTML = c.length ? c.map(x => dlItem(x, false)).join("") : `<p class="gris peq">${esc(t("dl.vacio.compartiendo"))}</p>`;
+}
 async function pintarCuentaAjustes() {
   const caja = $("#aj-com"); if (!caja || !INFO.local) return;
   const ico = `<div class="set-ico green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.6 8.6 0 0 1-3.8-.9L3 20l1.1-5.4a8.1 8.1 0 0 1-1.1-4A8.4 8.4 0 0 1 11.5 3 8.4 8.4 0 0 1 21 11.5Z"/><path d="M8.5 10.5h.01M12.5 10.5h.01M16.5 10.5h.01"/></svg></div>`;

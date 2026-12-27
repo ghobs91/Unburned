@@ -257,6 +257,7 @@ RUTAS_EN = [
     ("/api/download", "/api/descargar"),
     ("/api/my-cover", "/api/tapa_md5"),
     ("/api/my-pieces", "/api/mis_piezas"),
+    ("/api/downloads", "/api/descargas"),
     ("/api/c/delete", "/api/c/borrar"),
     ("/api/c/thread", "/api/c/hilo"),
     ("/api/c/report", "/api/c/reportar"),
@@ -1447,6 +1448,96 @@ def _de_motor():
     return out
 
 
+def _descargas_motor():
+    """Lo que el motor está bajando y los archivos que está compartiendo ahora mismo."""
+    import motor_piezas as mp
+    m = _MOTOR["m"]
+    out = {"disponible": mp.disponible(), "encendido": m is not None, "carpeta": carpeta_piezas(),
+           "bajando": [], "compartiendo": [],
+           "totales": {"bajando": 0, "compartiendo": 0, "bajada": 0, "subida": 0, "subido_total": 0},
+           "log": _MOTOR["log"][-50:]}
+    if m is None:
+        return out
+    est = m.estado()
+    archivos = m.archivos()
+    torrentes = {str(x.get("btih") or "").lower(): x for x in est.get("torrents") or []}
+
+    def de_torrente(btih, nombre=""):
+        h = str(btih or "").lower()
+        t = torrentes.get(h) or {}
+        return {"btih": h,
+                "torrent": nombre or os.path.basename((t.get("ruta") or "").rstrip("/\\")),
+                "bajada": t.get("bajada", 0), "subida": t.get("subida", 0),
+                "seeds": t.get("seeds", 0), "pares": t.get("pares", 0),
+                "subido_total": t.get("subido_total", 0), "tipo_torrente": t.get("tipo", ""),
+                "donado": bool(t.get("donado")), "bloques_donados": t.get("bloques_donados", 0),
+                "fallo": t.get("fallo") or ""}
+
+    vistos = set()
+
+    def clave(x):
+        return (x.get("btih") or "", x.get("ruta") or x.get("nombre") or "")
+
+    for a in archivos:
+        prog = max(0.0, min(1.0, float(a.get("progreso") or 0)))
+        h = str(a.get("btih") or "").lower()
+        item = {"tipo": "archivo", "nombre": os.path.basename(a.get("nombre") or a.get("ruta") or ""),
+                "ruta": a.get("ruta") or "", "tam": a.get("tam") or 0,
+                "progreso": prog, "subido": a.get("subido") or 0,
+                "extra": bool(a.get("extra")), "donado": bool(a.get("donado"))}
+        item.update(de_torrente(h, a.get("torrent") or ""))
+        if prog >= 1:
+            k = clave(item)
+            if k not in vistos:
+                vistos.add(k)
+                out["compartiendo"].append(item)
+        else:
+            out["bajando"].append(item)
+    for lb in m.libros_pendientes():
+        h = str(lb.get("btih") or "").lower()
+        item = {"tipo": "libro", "nombre": lb.get("archivo") or lb.get("titulo") or lb.get("md5") or "",
+                "titulo": lb.get("titulo") or "", "autor": lb.get("autor") or "", "ruta": "",
+                "tam": lb.get("tam") or 0,
+                "progreso": max(0.0, min(1.0, float(lb.get("progreso") or 0))),
+                "subido": 0, "estado": lb.get("estado") or "downloading", "error": lb.get("error") or ""}
+        item.update(de_torrente(h))
+        out["bajando"].append(item)
+    for lb in m.libros_listos():
+        h = str(lb.get("btih") or "").lower()
+        r = lb.get("ruta_local") or ""
+        item = {"tipo": "libro", "nombre": os.path.basename(r) or lb.get("titulo") or lb.get("md5") or "",
+                "titulo": lb.get("titulo") or "", "ruta": r, "tam": lb.get("tam") or 0,
+                "progreso": 1.0, "subido": 0, "extra": bool(lb.get("regalo")),
+                "existe": bool(r and os.path.exists(r))}
+        item.update(de_torrente(h))
+        k = clave(item)
+        if k not in vistos:
+            vistos.add(k)
+            out["compartiendo"].append(item)
+    # torrents sin archivos/book entries: bloques donados, paquetes todavía sin lista o con fallo
+    con_items = {x.get("btih") for x in out["bajando"] + out["compartiendo"]}
+    for h, t in torrentes.items():
+        if h in con_items:
+            continue
+        nombre = os.path.basename((t.get("ruta") or "").rstrip("/\\")) or h[:12]
+        quiero = float(t.get("quiero_bytes") or 0)
+        tengo = float(t.get("tengo_bytes") or 0)
+        libros, listos = int(t.get("libros") or 0), int(t.get("listos") or 0)
+        prog = (tengo / quiero) if quiero else (1.0 if libros and listos >= libros else 0.0)
+        item = {"tipo": "torrent", "nombre": nombre, "ruta": t.get("ruta") or "",
+                "tam": quiero or t.get("paquete_bytes") or 0,
+                "progreso": max(0.0, min(1.0, prog)), "subido": t.get("subido_total") or 0,
+                "bloques_donados": t.get("bloques_donados") or 0, "donado": bool(t.get("donado"))}
+        item.update(de_torrente(h, nombre))
+        terminado = (quiero > 0 and tengo >= quiero) or (libros > 0 and listos >= libros and not t.get("errores"))
+        (out["compartiendo"] if terminado else out["bajando"]).append(item)
+    out["totales"] = {"bajando": len(out["bajando"]), "compartiendo": len(out["compartiendo"]),
+                      "bajada": sum(x.get("bajada", 0) for x in torrentes.values()),
+                      "subida": sum(x.get("subida", 0) for x in torrentes.values()),
+                      "subido_total": est.get("subido_total", 0)}
+    return out
+
+
 # ----------------------------------------------------------------------------- metadatos del propio archivo
 
 _META_ARCHIVO = {"datos": None, "cambios": 0, "t": 0}
@@ -2072,6 +2163,8 @@ class Local(BaseHTTPRequestHandler):
                 e.update(disponible=mp.disponible(), encendido=m is not None, log=_MOTOR["log"][-50:],
                          carpeta=carpeta_piezas())
                 return self.responder(e)
+            if u.path == "/api/descargas":
+                return self.responder(_descargas_motor())
             if u.path == "/api/adoptar":
                 return self.responder(remoto(u.path + ("?" + u.query if u.query else ""), timeout=30))
             if u.path == "/api/mis_libros":
