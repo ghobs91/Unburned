@@ -67,8 +67,7 @@ jobs:
           done
 
   docker:
-    # Docker image, published in this Forgejo's registry:
-    #   docker pull git.theunburned.org/theunburned/unburned:latest
+    # Docker image, published in this repo's registry (configured below):
     needs: exe
     runs-on: kaniko   # builds the image without a Docker daemon
     steps:
@@ -79,7 +78,7 @@ jobs:
           mkdir -p /workspace && cd /workspace
           wget -q --header "Authorization: token ${{ github.token }}" -O src.tgz "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/archive/${{ github.sha }}.tar.gz"
           tar xzf src.tgz && cd unburned
-          REG=127.0.0.1:3300; IMG=$REG/theunburned/unburned
+          REG=127.0.0.1:3300; IMG=$REG/$(printf '%s' "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           AUTH=$(printf "%s:%s" unburned-bot "${{ secrets.REGISTRY_TOKEN }}" | base64 | tr -d "\n")
           echo "{\"auths\":{\"$REG\":{\"auth\":\"$AUTH\"}}}" > /kaniko/.docker/config.json
           DEST="--destination $IMG:${{ github.sha }}"
