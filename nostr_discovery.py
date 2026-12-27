@@ -14,15 +14,25 @@ import uuid
 
 from catalog_protocol import (
     ANNOUNCE_D_TAG, ANNOUNCE_FORMAT, ANNOUNCE_KIND, ProtocolError, build_announcement,
-    parse_announcement_event, parse_pubkey, sign_event, verify_event,
+    npub_encode, parse_announcement_event, parse_pubkey, sign_event, verify_event,
 )
 
+# Public relays checked live (NIP-01/NIP-78 reads) on 2026-12-26. Some require
+# NIP-42 AUTH for writes; publish_event() signs that challenge with the publisher
+# key when private_key is supplied. Override with catalogo_relays / --relay.
 DEFAULT_RELAYS = [
     "wss://relay.damus.io",
     "wss://nos.lol",
     "wss://relay.primal.net",
-    "wss://relay.nostr.band",
+    "wss://relay.snort.social",
+    "wss://offchain.pub",
+    "wss://nostr.mom",
+    "wss://nostr.bitcoiner.social",
+    "wss://relay.nostr.net",
 ]
+RELAY_LIST_KIND = 10002
+NIP42_AUTH_KIND = 22242
+MAX_RELAYS_PER_PUBLISHER = 20
 
 
 def normalize_relay(url):
@@ -64,6 +74,11 @@ def relay_filter(authors, d_tag=ANNOUNCE_D_TAG):
     return {"kinds": [ANNOUNCE_KIND], "authors": sorted({a.lower() for a in authors if a}), "#d": [d_tag]}
 
 
+def relay_list_filter(authors):
+    """NIP-65 kind 10002 filter: no #d tag, replaceable event per author."""
+    return {"kinds": [RELAY_LIST_KIND], "authors": sorted({a.lower() for a in authors if a})}
+
+
 class RelayEvents(list):
     """Raw EVENT dicts from one relay, plus whether that relay was reachable."""
 
@@ -74,7 +89,7 @@ class RelayEvents(list):
         self.eose = bool(eose)
 
 
-def fetch_events(relay, authors, d_tag=ANNOUNCE_D_TAG, timeout=6.0):
+def fetch_events(relay, authors, d_tag=ANNOUNCE_D_TAG, timeout=6.0, kind=None, filter_obj=None):
     """Subscribe, collect EVENT frames until EOSE or timeout, then close.
 
     Returns a RelayEvents list (still a plain list for callers/tests) carrying
@@ -93,7 +108,9 @@ def fetch_events(relay, authors, d_tag=ANNOUNCE_D_TAG, timeout=6.0):
         with connect(url, **_connect_kwargs(url, timeout)) as ws:
             connected = True
             result.ok = True
-            ws.send(json.dumps(["REQ", sub, relay_filter(authors, d_tag)], separators=(",", ":")))
+            if filter_obj is None:
+                filter_obj = relay_list_filter(authors) if kind == RELAY_LIST_KIND else relay_filter(authors, d_tag)
+            ws.send(json.dumps(["REQ", sub, filter_obj], separators=(",", ":")))
             while time.time() < deadline:
                 remaining = max(0.05, deadline - time.time())
                 try:
@@ -192,8 +209,105 @@ def discover(relays, authors, timeout=6.0, d_tag=ANNOUNCE_D_TAG, details=None):
     return results, errors
 
 
-def publish_event(relays, event, timeout=8.0):
-    """Publish a signed event to each relay. Returns list of (relay, ok, detail)."""
+def parse_relay_list_event(event):
+    """Validate a NIP-65 kind 10002 event and return its write relays."""
+    verify_event(event)
+    if event.get("kind") != RELAY_LIST_KIND:
+        raise ProtocolError("not a NIP-65 relay list")
+    pubkey = parse_pubkey(event.get("pubkey"))
+    relays = []
+    seen = set()
+    for tag in event.get("tags") or []:
+        if not isinstance(tag, list) or len(tag) < 2 or tag[0] != "r":
+            continue
+        if len(tag) >= 3 and str(tag[2]).strip().lower() == "read":
+            continue
+        url = normalize_relay(tag[1])
+        if not url or not url.startswith(("ws://", "wss://")):
+            continue
+        if url not in seen:
+            seen.add(url)
+            relays.append(url)
+        if len(relays) >= MAX_RELAYS_PER_PUBLISHER:
+            break
+    return {
+        "pubkey": pubkey, "relays": relays,
+        "created_at": int(event.get("created_at") or 0), "event_id": event.get("id") or "",
+    }
+
+
+def discover_relay_lists(relays, authors, timeout=6.0, details=None):
+    """Fetch NIP-65 relay lists for the given publishers from bootstrap relays."""
+    authors = [parse_pubkey(a) for a in (authors or [])]
+    if not authors:
+        return {}, []
+    relays = [normalize_relay(r) for r in (relays or [])]
+    relays = list(dict.fromkeys(r for r in relays if r))
+    errors, events = [], []
+    checked_at = int(time.time())
+    for relay in relays:
+        if details is not None:
+            details.setdefault(relay, {"relay": relay, "ok": None, "error": None, "eose": False, "checked_at": checked_at})
+    try:
+        import concurrent.futures as cf
+        with cf.ThreadPoolExecutor(max_workers=min(8, max(1, len(relays)))) as ex:
+            futs = {
+                ex.submit(fetch_events, r, authors, "", timeout, RELAY_LIST_KIND): r
+                for r in relays
+            }
+            for fut in cf.as_completed(futs):
+                relay = futs[fut]
+                info = details.get(relay) if details is not None else None
+                try:
+                    raw = fut.result()
+                    if info is not None:
+                        if isinstance(raw, RelayEvents):
+                            info["nip65_ok"] = raw.ok
+                            info["nip65_error"] = raw.error
+                            info["nip65_eose"] = raw.eose
+                        else:
+                            info["nip65_ok"] = True
+                            info["nip65_error"] = None
+                    events.extend((relay, ev) for ev in raw)
+                except Exception as exc:  # noqa: BLE001
+                    message = str(exc) or exc.__class__.__name__
+                    if info is not None:
+                        info["nip65_ok"] = False
+                        info["nip65_error"] = message
+                    errors.append(f"{relay}: {message}")
+    except Exception as exc:  # noqa: BLE001
+        errors.append(str(exc) or exc.__class__.__name__)
+    trusted = set(authors)
+    best = {}
+    for relay, ev in events:
+        try:
+            parsed = parse_relay_list_event(ev)
+        except (ProtocolError, ValueError):
+            continue
+        if parsed["pubkey"] not in trusted:
+            continue
+        old = best.get(parsed["pubkey"])
+        if old is None or (parsed["created_at"], parsed["event_id"]) > (old["created_at"], old["event_id"]):
+            best[parsed["pubkey"]] = parsed
+    return best, errors
+
+
+def _nip42_auth_event(private_key, url, challenge):
+    """Build the signed kind 22242 event answering a relay's NIP-42 challenge."""
+    return sign_event({
+        "created_at": int(time.time()),
+        "kind": NIP42_AUTH_KIND,
+        "tags": [["relay", url], ["challenge", challenge]],
+        "content": "",
+    }, private_key)
+
+
+def publish_event(relays, event, timeout=8.0, private_key=None):
+    """Publish a signed event, answering NIP-42 AUTH when private_key is given.
+
+    Returns list of (relay, ok, detail) with ok taken from the relay's NIP-20 OK
+    frame (a missing OK is reported as a failure, not as a successful send).
+    """
     verify_event(event)
     connect = _websockets_connect()
     out = []
@@ -201,29 +315,63 @@ def publish_event(relays, event, timeout=8.0):
         url = normalize_relay(relay)
         if not url:
             continue
+        result = None
+        detail = ""
         try:
             with connect(url, **_connect_kwargs(url, timeout)) as ws:
                 ws.send(json.dumps(["EVENT", event], ensure_ascii=False, separators=(",", ":")))
-                detail = "sent"
-                try:
-                    raw = ws.recv(timeout=timeout)
-                    msg = json.loads(raw if isinstance(raw, str) else raw.decode("utf-8", "replace"))
-                    if isinstance(msg, list) and msg and msg[0] == "OK" and len(msg) >= 3:
-                        detail = str(msg[2])
-                        out.append((url, bool(msg[1]), detail))
+                deadline = time.time() + float(timeout)
+                while time.time() < deadline:
+                    remaining = max(0.05, deadline - time.time())
+                    try:
+                        raw = ws.recv(timeout=remaining)
+                    except TimeoutError:
+                        break
+                    if raw is None:
+                        break
+                    try:
+                        msg = json.loads(raw if isinstance(raw, str) else raw.decode("utf-8", "replace"))
+                    except (TypeError, ValueError):
                         continue
-                except Exception:  # noqa: BLE001 - relay accepted but did not send OK before close
-                    pass
-                out.append((url, True, detail))
+                    if not isinstance(msg, list) or not msg:
+                        continue
+                    if msg[0] == "OK" and len(msg) >= 3 and msg[1] == event.get("id"):
+                        detail = str(msg[3]) if len(msg) > 3 and msg[3] else ("accepted" if msg[2] else "rejected")
+                        result = (url, bool(msg[2]), detail)
+                        break
+                    if msg[0] == "AUTH" and len(msg) >= 2:
+                        if not private_key:
+                            result = (url, False, "AUTH required")
+                            break
+                        challenge = str(msg[1])
+                        auth = _nip42_auth_event(private_key, url, challenge)
+                        ws.send(json.dumps(["AUTH", auth], ensure_ascii=False, separators=(",", ":")))
+                        # Re-send after authenticating in case the relay discarded the first EVENT.
+                        ws.send(json.dumps(["EVENT", event], ensure_ascii=False, separators=(",", ":")))
+                    elif msg[0] == "CLOSED":
+                        result = (url, False, str(msg[-1]) if len(msg) >= 2 else "closed by relay")
+                        break
+                    elif msg[0] == "NOTICE":
+                        detail = str(msg[-1]) if len(msg) >= 2 else ""
+            if result is None:
+                result = (url, False, detail or "no OK response")
         except Exception as exc:  # noqa: BLE001
-            out.append((url, False, str(exc)))
+            result = (url, False, str(exc) or exc.__class__.__name__)
+        out.append(result)
     return out
 
 
 def make_announcement_event(private_key, created_at, manifest_sha256, sequence, infohash, magnet,
-                            size, files, mirrors, notes="", aux=b""):
+                            size, files, mirrors, notes="", aux=b"", trackers=None):
+    pub = pubkey_from_key(private_key)
+    clean_trackers = []
+    for tracker in trackers or ():
+        value = str(tracker or "").strip()
+        if value and value not in clean_trackers:
+            clean_trackers.append(value)
     content = {
         "format": ANNOUNCE_FORMAT,
+        "npub": npub_encode(pub),
         "manifest_sha256": manifest_sha256,
         "sequence": int(sequence),
         "infohash": infohash.lower(),
@@ -231,10 +379,27 @@ def make_announcement_event(private_key, created_at, manifest_sha256, sequence, 
         "size": int(size),
         "files": list(files),
         "mirrors": list(mirrors),
+        "trackers": clean_trackers,
         "notes": notes or "",
     }
-    unsigned = build_announcement(pubkey_from_key(private_key), created_at, content)
+    unsigned = build_announcement(pub, created_at, content)
     return sign_event(unsigned, private_key, aux=aux)
+
+
+def make_relay_list_event(private_key, relays, created_at=None):
+    """Build and sign a NIP-65 kind 10002 event advertising write relays."""
+    clean = []
+    for relay in relays or []:
+        url = normalize_relay(relay)
+        if url and url.startswith(("ws://", "wss://")) and url not in clean:
+            clean.append(url)
+    unsigned = {
+        "created_at": int(time.time() if created_at is None else created_at),
+        "kind": RELAY_LIST_KIND,
+        "tags": [["r", url] for url in clean],
+        "content": "",
+    }
+    return sign_event(unsigned, private_key)
 
 
 def pubkey_from_key(private_key):

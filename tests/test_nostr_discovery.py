@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import json
+
 import catalog_protocol as cp
 import nostr_discovery as nd
 
@@ -105,3 +107,84 @@ def test_discover_details_plain_list_compat(monkeypatch):
     assert res[PUB_A]["event_id"] == good["id"]
     assert details["wss://r1"]["ok"] is True
     assert errs == []
+
+
+def test_default_relays_cover_popular_live_relays():
+    assert len(nd.DEFAULT_RELAYS) >= 5
+    assert len(set(nd.DEFAULT_RELAYS)) == len(nd.DEFAULT_RELAYS)
+    assert all(url.startswith("wss://") for url in nd.DEFAULT_RELAYS)
+
+
+def test_announcement_event_contains_npub_and_trackers():
+    manifest = "ef" * 32
+    infohash = "%040x" % 7
+    event = nd.make_announcement_event(
+        PRIV_A, 1234, manifest, 7, infohash, "magnet:?xt=urn:btih:" + infohash,
+        99, ["manifest.json"], [], trackers=["udp://tracker.example:6969/announce",
+                                            "udp://tracker.example:6969/announce"])
+    parsed = cp.parse_announcement_event(event)
+    assert parsed["npub"] == cp.npub_encode(PUB_A)
+    assert parsed["trackers"] == ["udp://tracker.example:6969/announce"]
+    assert parsed["sequence"] == 7 and parsed["manifest_sha256"] == manifest
+    # A mismatched npub is rejected even when the signature itself is valid.
+    content = json.loads(event["content"])
+    content["npub"] = cp.npub_encode(PUB_B)
+    bad = cp.sign_event(cp.build_announcement(PUB_A, 1234, content), PRIV_A, aux=b"\x01" * 32)
+    import pytest
+    with pytest.raises(cp.ProtocolError):
+        cp.parse_announcement_event(bad)
+
+
+class _FakeWS:
+    def __init__(self, auth=False, result=True):
+        self.auth = auth
+        self.result = result
+        self.authed = False
+        self.frames = []
+        self.sent = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def send(self, raw):
+        msg = json.loads(raw)
+        self.sent.append(msg)
+        if msg[0] == "EVENT":
+            if self.auth and not self.authed:
+                self.frames.append(json.dumps(["AUTH", "challenge-123"]))
+            else:
+                self.frames.append(json.dumps(["OK", msg[1]["id"], self.result, "done"]))
+        elif msg[0] == "AUTH":
+            cp.verify_event(msg[1])
+            assert ["relay", "wss://relay.example"] in msg[1]["tags"]
+            assert ["challenge", "challenge-123"] in msg[1]["tags"]
+            self.authed = True
+
+    def recv(self, timeout=None):
+        if not self.frames:
+            raise TimeoutError()
+        return self.frames.pop(0)
+
+
+def test_publish_event_answers_nip42_auth(monkeypatch):
+    created = nd.make_announcement_event(
+        PRIV_A, 100, "ab" * 32, 1, "%040x" % 1,
+        "magnet:?xt=urn:btih:" + "%040x" % 1, 10, ["manifest.json"], [])
+    ws = _FakeWS(auth=True)
+    monkeypatch.setattr(nd, "_websockets_connect", lambda: (lambda url, **kw: ws))
+    res = nd.publish_event(["wss://relay.example"], created, timeout=1, private_key=PRIV_A)
+    assert res == [("wss://relay.example", True, "done")]
+    assert any(m[0] == "AUTH" for m in ws.sent)
+
+
+def test_publish_event_reports_auth_required_without_key(monkeypatch):
+    created = nd.make_announcement_event(
+        PRIV_A, 100, "ab" * 32, 1, "%040x" % 1,
+        "magnet:?xt=urn:btih:" + "%040x" % 1, 10, ["manifest.json"], [])
+    ws = _FakeWS(auth=True)
+    monkeypatch.setattr(nd, "_websockets_connect", lambda: (lambda url, **kw: ws))
+    res = nd.publish_event(["wss://relay.example"], created, timeout=1)
+    assert res == [("wss://relay.example", False, "AUTH required")]

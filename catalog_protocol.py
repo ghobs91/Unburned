@@ -466,9 +466,24 @@ def parse_announcement_event(event):
         raise ProtocolError("invalid announcement files")
     if not isinstance(content.get("mirrors"), list) or not all(isinstance(x, str) for x in content["mirrors"]):
         raise ProtocolError("invalid announcement mirrors")
+    npub = content.get("npub")
+    if npub is None:
+        npub = npub_encode(event["pubkey"])
+    elif not isinstance(npub, str):
+        raise ProtocolError("invalid announcement npub")
+    else:
+        try:
+            if npub_decode(npub) != event["pubkey"].lower():
+                raise ProtocolError("announcement npub does not match signer")
+        except ProtocolError as exc:
+            raise ProtocolError(str(exc)) from exc
+    trackers = content.get("trackers", [])
+    if not isinstance(trackers, list) or not all(isinstance(x, str) for x in trackers):
+        raise ProtocolError("invalid announcement trackers")
     return {
-        "event_id": event["id"], "pubkey": event["pubkey"], "created_at": event["created_at"],
+        "event_id": event["id"], "pubkey": event["pubkey"], "npub": npub, "created_at": event["created_at"],
         "sequence": content["sequence"], "manifest_sha256": content["manifest_sha256"],
         "infohash": ih.lower(), "magnet": content["magnet"], "size": content["size"],
-        "files": content["files"], "mirrors": content["mirrors"], "notes": content.get("notes") or "",
+        "files": content["files"], "mirrors": content["mirrors"], "trackers": trackers,
+        "notes": content.get("notes") or "",
     }

@@ -12,9 +12,12 @@ import hashlib
 import io
 import json
 import os
+import random
 import re
 import shutil
+import socket
 import sqlite3
+import struct
 import tempfile
 import threading
 import time
@@ -24,7 +27,7 @@ import urllib.request
 
 import catalog_protocol as cp
 from catalog_protocol import ProtocolError
-from nostr_discovery import DEFAULT_RELAYS, discover, normalize_relay
+from nostr_discovery import DEFAULT_RELAYS, discover, discover_relay_lists, normalize_relay
 
 CATALOG_DATA_FILE = "catalog.tsv.gz"
 CATALOG_TORRENTS_FILE = "torrents.json.gz"
@@ -74,34 +77,45 @@ def normalize_publisher(item):
     return {"pubkey_hex": hexkey, "npub": cp.npub_encode(hexkey), "label": label or cp.npub_encode(hexkey)[:20] + "…"}
 
 
-def load_trusted_publishers(cfg, datos=None):
-    """Ordered trust list. Config first; otherwise env or data/trusted_publishers.json."""
-    datos = datos or _datos_root()
-    raw = (cfg or {}).get("catalogo_pubs") or (cfg or {}).get("catalog_publishers") or []
+def _as_list(raw):
+    if raw is None:
+        return []
     if isinstance(raw, str):
-        raw = raw.strip()
-        if raw.startswith("["):
+        text = raw.strip()
+        if text.startswith("["):
             try:
-                raw = json.loads(raw)
+                parsed = json.loads(text)
+                return parsed if isinstance(parsed, list) else []
             except ValueError:
-                raw = []
-        else:
-            raw = [x for x in raw.replace("\n", ",").split(",") if x.strip()] if "," in raw else raw.split()
-    if not raw:
-        env = os.environ.get("UNBURNED_TRUSTED_PUBLISHERS", "").strip()
-        if env:
-            raw = [x for x in env.replace("\n", ",").replace(" ", ",").split(",") if x.strip()]
-        else:
-            fp = os.path.join(datos, "trusted_publishers.json")
-            if os.path.isfile(fp):
-                raw = _load_json(fp, [])
+                pass
+        return [x for x in re.split(r"[\n,]+", text) if x.strip()]
+    if isinstance(raw, (list, tuple, set)):
+        return list(raw)
+    return [raw]
+
+
+def load_trusted_publishers(cfg, datos=None):
+    """Ordered trust list from config/env plus data/trusted_publishers.json.
+
+    The file is merged even when config/env has entries, so a locally bootstrapped
+    snapshot's publisher can be trusted persistently without editing the config.
+    """
+    datos = datos or _datos_root()
+    raw = []
+    raw.extend(_as_list((cfg or {}).get("catalogo_pubs") or (cfg or {}).get("catalog_publishers")))
+    env = os.environ.get("UNBURNED_TRUSTED_PUBLISHERS", "").strip()
+    if env:
+        raw.extend(_as_list(env.replace(" ", ",")))
+    fp = os.path.join(datos, "trusted_publishers.json")
+    if os.path.isfile(fp):
+        raw.extend(_as_list(_load_json(fp, [])))
     out, seen = [], set()
-    for item in raw or []:
+    for item in raw:
         try:
             # allow "label=npub" / "label=hex" in env/file strings
             if isinstance(item, str) and "=" in item and not item.startswith("npub"):
                 label, item = item.split("=", 1)
-                if isinstance(raw, list) and label:
+                if label:
                     item = {"pubkey_hex": item, "label": label}
             pub = normalize_publisher(item)
         except ProtocolError:
@@ -113,12 +127,102 @@ def load_trusted_publishers(cfg, datos=None):
     return out
 
 
+def trust_publisher_file(datos, pub):
+    """Persist a locally verified publisher in data/trusted_publishers.json."""
+    fp = os.path.join(datos or _datos_root(), "trusted_publishers.json")
+    current = _as_list(_load_json(fp, []))
+    try:
+        normalized = normalize_publisher(pub)
+    except ProtocolError:
+        return False
+    found = False
+    for item in current:
+        try:
+            if normalize_publisher(item)["pubkey_hex"] == normalized["pubkey_hex"]:
+                found = True
+                break
+        except ProtocolError:
+            continue
+    if not found:
+        current.append({"pubkey_hex": normalized["pubkey_hex"], "label": normalized["label"]})
+        _write_json_atomic(fp, current)
+    return True
+
+
 def configured_relays(cfg):
-    raw = (cfg or {}).get("catalogo_relays") or (cfg or {}).get("catalog_relays")
+    raw = (cfg or {}).get("catalogo_relays")
+    if raw is None:
+        raw = (cfg or {}).get("catalog_relays")
     if isinstance(raw, str):
         raw = [x for x in raw.replace("\n", ",").split(",") if x.strip()]
-    relays = [normalize_relay(x) for x in (raw or []) if x]
-    return relays or list(DEFAULT_RELAYS)
+    if not raw:
+        raw = DEFAULT_RELAYS
+    return [normalize_relay(x) for x in (raw or []) if x]
+
+
+def configured_trackers(cfg):
+    raw = (cfg or {}).get("catalogo_trackers") or (cfg or {}).get("catalog_trackers") or []
+    if isinstance(raw, str):
+        raw = [x.strip() for x in raw.replace("\n", ",").split(",") if x.strip()]
+    out = []
+    for item in raw or []:
+        value = str(item or "").strip()
+        if value and value not in out:
+            out.append(value)
+    return out
+
+
+def configured_dht_nodes(cfg):
+    raw = (cfg or {}).get("catalogo_dht_nodes") or (cfg or {}).get("catalog_dht_nodes") or []
+    if isinstance(raw, str):
+        raw = [x.strip() for x in raw.replace("\n", ",").split(",") if x.strip()]
+    out = []
+    for item in raw or []:
+        node = None
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            try:
+                node = (str(item[0]).strip(), int(item[1]))
+            except (TypeError, ValueError):
+                node = None
+        elif isinstance(item, str):
+            host, sep, port = item.strip().rpartition(":")
+            if sep and host:
+                try:
+                    node = (host.strip("[]"), int(port))
+                except ValueError:
+                    node = None
+        if node and node[1] > 0 and node not in out:
+            out.append(node)
+    return out
+
+
+def bootstrap_sources(cfg, datos=None):
+    """Local bundle/directory sources for startup bootstrap (tier 0)."""
+    raw = (cfg or {}).get("catalogo_bootstrap") or (cfg or {}).get("catalog_bootstrap")
+    items = _as_list(raw)
+    env = os.environ.get("UNBURNED_CATALOG_BOOTSTRAP", "").strip()
+    if env:
+        items.extend(_as_list(env))
+    out = []
+    for item in items:
+        value = os.path.expanduser(str(item or "").strip())
+        if value and value not in out:
+            out.append(value)
+    default = os.path.join(catalogs_root(datos), "bootstrap")
+    if os.path.isdir(default) and default not in out:
+        out.append(default)
+    return out
+
+
+def configured_bool(cfg, key, default=True):
+    value = (cfg or {}).get(key)
+    if value is None or value == "":
+        return bool(default)
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return str(value).strip().lower() not in ("0", "false", "no", "off", "")
 
 
 def _safe_rel(path, root):
@@ -129,12 +233,13 @@ def _safe_rel(path, root):
     return full
 
 
-def build_catalog_torrent(bundle_dir, mirrors=()):
+def build_catalog_torrent(bundle_dir, mirrors=(), trackers=None, dht_nodes=None):
     """Build the deterministic v1-only torrent for a snapshot bundle.
 
     Returns (torrent_bytes, infohash_hex, magnet_uri). Piece size is fixed so the
     client can reconstruct the exact same infohash from a verified HTTP bundle
-    and seed it even when no peer ever sent metadata.
+    and seed it even when no peer ever sent metadata. Trackers and DHT bootstrap
+    nodes are optional hints; they do not affect the v1 info hash.
     """
     import libtorrent as lt
     manifest_path = os.path.join(bundle_dir, "manifest.json")
@@ -156,16 +261,37 @@ def build_catalog_torrent(bundle_dir, mirrors=()):
         ct.set_creator("The Unburned catalog")
     except Exception:  # noqa: BLE001 - older libtorrent bindings may not expose setters
         pass
+    clean_mirrors = []
     for mirror in mirrors or ():
         m = (mirror or "").strip()
         if not m:
             continue
+        clean_mirrors.append(m)
         # Mirror URLs point at the snapshot directory. BEP 19 base URLs are the
         # parent when libtorrent appends the torrent root name.
         base = m.rstrip("/") + "/"
         if base.rstrip("/").endswith("/" + name):
             base = base.rstrip("/")[: -len(name)]
         ct.add_url_seed(base)
+    clean_trackers = []
+    for tracker in trackers or ():
+        t = str(tracker or "").strip()
+        if not t or t in clean_trackers:
+            continue
+        clean_trackers.append(t)
+        try:
+            ct.add_tracker(t)
+        except Exception:  # noqa: BLE001 - ignore malformed/unsupported tracker hints
+            pass
+    for node in dht_nodes or ():
+        try:
+            if isinstance(node, (list, tuple)) and len(node) >= 2:
+                ct.add_node(str(node[0]), int(node[1]))
+            elif isinstance(node, str) and ":" in node:
+                host, _, port = node.rpartition(":")
+                ct.add_node(host.strip("[]"), int(port))
+        except Exception:  # noqa: BLE001
+            pass
     lt.set_piece_hashes(ct, os.path.dirname(os.path.normpath(bundle_dir)))
     raw = ct.generate()
     if isinstance(raw, dict):
@@ -173,6 +299,10 @@ def build_catalog_torrent(bundle_dir, mirrors=()):
     ti = lt.torrent_info(raw)
     ih = str(ti.info_hash())
     magnet = f"magnet:?xt=urn:btih:{ih}&dn={name}"
+    for tracker in clean_trackers:
+        magnet += "&tr=" + urllib.parse.quote(tracker, safe="")
+    for mirror in clean_mirrors:
+        magnet += "&ws=" + urllib.parse.quote(mirror, safe="")
     return raw, ih, magnet
 
 
@@ -234,17 +364,19 @@ def _normalize_shard_row(row):
     return out
 
 
-def _write_shard_db(path, rows, entries_for_row):
-    """Build one deterministic SQLite FTS5 shard. rows are normalized dicts sorted by md5."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    if os.path.exists(path):
-        os.remove(path)
-    db = sqlite3.connect(path)
-    try:
-        db.execute("PRAGMA page_size=4096")
-        db.execute("PRAGMA journal_mode=OFF")
-        db.execute("PRAGMA synchronous=OFF")
-        db.executescript("""
+class ShardWriter:
+    """Incremental writer for one self-contained SQLite/FTS5 catalog shard."""
+
+    def __init__(self, path):
+        os.makedirs(os.path.dirname(str(path)) or ".", exist_ok=True)
+        if os.path.exists(path):
+            os.remove(path)
+        self.path = str(path)
+        self.db = sqlite3.connect(self.path)
+        self.db.execute("PRAGMA page_size=4096")
+        self.db.execute("PRAGMA journal_mode=OFF")
+        self.db.execute("PRAGMA synchronous=OFF")
+        self.db.executescript("""
             CREATE TABLE shard_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE books (
                 id INTEGER PRIMARY KEY,
@@ -271,44 +403,72 @@ def _write_shard_db(path, rows, entries_for_row):
             );
             CREATE INDEX idx_torrent_refs_md5 ON torrent_refs(md5);
         """)
-        fts = True
+        self.fts = True
         try:
-            db.execute("""CREATE VIRTUAL TABLE books_fts USING fts5(
+            self.db.execute("""CREATE VIRTUAL TABLE books_fts USING fts5(
                 md5, titulo, autor, editorial, isbn13, colecciones, descripcion,
                 tokenize='unicode61 remove_diacritics 2')""")
         except sqlite3.OperationalError:
-            fts = False
-        db.executemany("INSERT INTO shard_meta(key, value) VALUES(?, ?)",
-                       [("format", "unburned-shard/1"), ("fts5", "1" if fts else "0"),
-                        ("schema_version", str(SHARD_SCHEMA_VERSION))])
-        cols = ("md5", "tipo", "anio", "idiomas", "extension", "tamano", "titulo", "autor",
-                "editorial", "edicion", "isbn13", "colecciones", "torrents", "aacids", "descripcion")
-        placeholders = ",".join("?" for _ in cols)
-        for row in sorted(rows, key=lambda r: r["md5"]):
-            cur = db.execute(f"INSERT INTO books({','.join(cols)}) VALUES({placeholders})",
-                             [row.get(c, "") for c in cols])
-            if fts:
-                db.execute("""INSERT INTO books_fts(rowid, md5, titulo, autor, editorial, isbn13,
-                              colecciones, descripcion) VALUES(?,?,?,?,?,?,?,?)""",
-                           (cur.lastrowid, row.get("md5", ""), row.get("titulo", ""),
-                            row.get("autor", ""), row.get("editorial", ""), row.get("isbn13", ""),
-                            row.get("colecciones", ""), row.get("descripcion", "")))
-            entries = entries_for_row(row)
-            seen = set()
-            for entry in entries:
-                ej = json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-                if ej in seen:
-                    continue
-                seen.add(ej)
-                db.execute("INSERT OR IGNORE INTO torrent_refs(md5, entry) VALUES(?, ?)", (row["md5"], ej))
-        db.commit()
-    finally:
-        db.close()
+            self.fts = False
+        self.db.executemany("INSERT INTO shard_meta(key, value) VALUES(?, ?)",
+                            [("format", "unburned-shard/1"), ("fts5", "1" if self.fts else "0"),
+                             ("schema_version", str(SHARD_SCHEMA_VERSION))])
+        self._cols = ("md5", "tipo", "anio", "idiomas", "extension", "tamano", "titulo", "autor",
+                      "editorial", "edicion", "isbn13", "colecciones", "torrents", "aacids", "descripcion")
+        self._insert = f"INSERT INTO books({','.join(self._cols)}) VALUES({','.join('?' for _ in self._cols)})"
+        self.closed = False
 
+    def add(self, row, entries=()):
+        if self.closed:
+            raise RuntimeError("shard writer is closed")
+        cur = self.db.execute(self._insert, [row.get(c, "") for c in self._cols])
+        if self.fts:
+            self.db.execute("""INSERT INTO books_fts(rowid, md5, titulo, autor, editorial, isbn13,
+                              colecciones, descripcion) VALUES(?,?,?,?,?,?,?,?)""",
+                            (cur.lastrowid, row.get("md5", ""), row.get("titulo", ""),
+                             row.get("autor", ""), row.get("editorial", ""), row.get("isbn13", ""),
+                             row.get("colecciones", ""), row.get("descripcion", "")))
+        seen = set()
+        for entry in entries or ():
+            ej = json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            if ej in seen:
+                continue
+            seen.add(ej)
+            self.db.execute("INSERT OR IGNORE INTO torrent_refs(md5, entry) VALUES(?, ?)", (row["md5"], ej))
+
+    def close(self, commit=True):
+        if self.closed:
+            return
+        try:
+            if commit:
+                self.db.commit()
+        finally:
+            self.db.close()
+            self.closed = True
+
+    def abort(self):
+        if self.closed:
+            return
+        try:
+            self.db.close()
+        finally:
+            self.closed = True
+
+
+def _write_shard_db(path, rows, entries_for_row):
+    """Build one deterministic SQLite FTS5 shard. rows are normalized dicts sorted by md5."""
+    writer = ShardWriter(path)
+    try:
+        for row in sorted(rows, key=lambda r: r["md5"]):
+            writer.add(row, entries_for_row(row))
+        writer.close()
+    except Exception:
+        writer.abort()
+        raise
 
 def write_sharded_bundle(rows, torrents_raw, out_dir, publisher, sequence, created_at=None,
                          prev_manifest_sha256=None, private_key=None, mirrors=(),
-                         shard_by="language", snapshot_date=None):
+                         shard_by="language", snapshot_date=None, trackers=None, dht_nodes=None):
     """Build a v2 snapshot with self-contained SQLite/FTS5 shards, manifest, torrent.
 
     Each row belongs to one shard by primary language. Torrent references needed by
@@ -378,7 +538,8 @@ def write_sharded_bundle(rows, torrents_raw, out_dir, publisher, sequence, creat
         }
         return write_bundle(data_files, out_dir, publisher, sequence, created_at=created_at,
                             prev_manifest_sha256=prev_manifest_sha256, catalog_summary=summary,
-                            private_key=private_key, mirrors=mirrors)
+                            private_key=private_key, mirrors=mirrors,
+                            trackers=trackers, dht_nodes=dht_nodes)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -390,7 +551,7 @@ def _count_torrent_entries(raw):
 
 
 def write_bundle(data_files, out_dir, publisher, sequence, created_at=None, prev_manifest_sha256=None,
-                 catalog_summary=None, private_key=None, mirrors=()):
+                 catalog_summary=None, private_key=None, mirrors=(), trackers=None, dht_nodes=None):
     """Create a snapshot directory, manifest, signed manifest and torrent. Used by tools/publish_catalog.py."""
     created_at = int(created_at if created_at is not None else time.time())
     os.makedirs(out_dir, exist_ok=True)
@@ -399,7 +560,12 @@ def write_bundle(data_files, out_dir, publisher, sequence, created_at=None, prev
         src = data_files[rel]
         dst = _safe_rel(rel, out_dir)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copyfile(src, dst)
+        if os.path.exists(dst):
+            os.remove(dst)
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copyfile(src, dst)
         h = hashlib.sha256()
         with open(dst, "rb") as fh:
             for chunk in iter(lambda: fh.read(1024 * 1024), b""):
@@ -420,7 +586,7 @@ def write_bundle(data_files, out_dir, publisher, sequence, created_at=None, prev
     manifest_bytes = json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
     with open(os.path.join(out_dir, "manifest.json"), "wb") as fh:
         fh.write(manifest_bytes)
-    raw, infohash, magnet = build_catalog_torrent(out_dir, mirrors)
+    raw, infohash, magnet = build_catalog_torrent(out_dir, mirrors, trackers=trackers, dht_nodes=dht_nodes)
     return manifest, manifest_bytes, raw, infohash, magnet
 
 
@@ -602,6 +768,67 @@ class SnapshotCatalog:
             row["tamano"] = 0
         rows.append(row)
         by_md5[row["md5"]] = row
+
+    def _connect_shard(self, path):
+        con = _open_shard(path)
+        import unburned_nucleo as fa
+        con.create_function("unorm", 1, lambda s: fa.norm("" if s is None else str(s)))
+        con.create_function("gtext", 6, lambda *xs: fa.norm(" ".join("" if x is None else str(x) for x in xs)))
+        return con
+
+    def iter_torrent_rows(self, where="", params=(), sample=None, sample_seed="", limit=None, shards=None, deadline=None):
+        """Yield (row, raw_entry_json_or_obj, token) joined with torrents without loading the snapshot."""
+        if not self._shard_paths:
+            self._ensure_memory()
+            index = _torrent_index(self._torrents or {})
+            for row in self._rows or []:
+                tokens = _split_tokens(row.get("torrents")) + _split_tokens(row.get("aacids"))
+                md5 = row.get("md5") or ""
+                keys = [md5, "/torrents/" + md5] + tokens + [t.rstrip("/").rsplit("/", 1)[-1] for t in tokens]
+                for key in keys:
+                    for raw in index.get(str(key).lower()) or []:
+                        yield row, raw, key
+            return
+        for shard, path in (shards if shards is not None else self._shard_paths):
+            if deadline is not None and time.time() > deadline:
+                break
+            con = self._connect_shard(path)
+            try:
+                base = "SELECT b.*, t.entry AS _entry FROM books b JOIN torrent_refs t ON t.md5 = b.md5"
+                if sample:
+                    mx = con.execute("SELECT MAX(id) FROM books").fetchone()[0]
+                    if not mx:
+                        continue
+                    seed = f"{sample_seed}:{shard.get('id')}".encode()
+                    start = int(hashlib.sha1(seed).hexdigest()[:8], 16) % int(mx)
+                    if where:
+                        q = base + " WHERE b.id >= ? AND (" + where + ") ORDER BY b.id LIMIT ?"
+                        rows = list(con.execute(q, (start,) + tuple(params) + (int(sample),)))
+                        if not rows and start:
+                            rows = list(con.execute(base + " WHERE (" + where + ") ORDER BY b.id LIMIT ?", tuple(params) + (int(sample),)))
+                    else:
+                        q = base + " WHERE b.id >= ? ORDER BY b.id LIMIT ?"
+                        rows = list(con.execute(q, (start, int(sample))))
+                        if not rows and start:
+                            rows = list(con.execute(base + " ORDER BY b.id LIMIT ?", (int(sample),)))
+                else:
+                    q = base + ((" WHERE " + where) if where else "")
+                    args = tuple(params)
+                    if limit:
+                        q += " LIMIT ?"
+                        args = args + (int(limit),)
+                    rows = con.execute(q, args)
+                for r in rows:
+                    if deadline is not None and time.time() > deadline:
+                        break
+                    d = {c: r[c] for c in SHARD_COLUMNS}
+                    try:
+                        d["tamano"] = int(d.get("tamano") or 0)
+                    except (TypeError, ValueError):
+                        d["tamano"] = 0
+                    yield d, r["_entry"], None
+            finally:
+                con.close()
 
     def _ensure_memory(self):
         if self._rows is not None:
@@ -1154,8 +1381,7 @@ def build_local_plan(reglas, contenedores=False, piezas=False, skip=None, datos=
     archivos = bytes_ = bytes_torrents = 0
 
     for row in snap.rows:
-        cols = [row.get(c, "") for c in COLS]
-        if not rules.quiere(cols):
+        if not rules.quiere(_donation_row_cols(row)):
             continue
         md5 = row["md5"]
         size = int(row.get("tamano") or 0)
@@ -1270,6 +1496,375 @@ def build_local_plan(reglas, contenedores=False, piezas=False, skip=None, datos=
     return plan
 
 
+DONATE_BLOCK = 1 << 30  # ~1 GB cover blocks, same idea as the server's rarest-torrent split
+DONATE_TRACKERS = [("tracker.opentrackr.org", 1337), ("open.stealth.si", 80)]
+_LANG_SHARD = {"es": "spanish", "en": "english", "fr": "french", "de": "german", "pt": "portuguese",
+               "it": "italian", "ru": "russian", "zh": "chinese", "ja": "japanese", "ar": "arabic",
+               "nl": "dutch", "pl": "polish", "ca": "catalan", "gl": "galician", "eu": "basque"}
+
+
+def _donation_row_cols(row):
+    vals = []
+    for c in COLS:
+        v = row.get(c, "")
+        vals.append("" if v is None else str(v))
+    vals.append(str(row.get("descripcion") or ""))
+    return vals
+
+
+def _fts_or(vals):
+    """Build a permissive FTS5 MATCH expression (AND of prefix words, OR across values)."""
+    import unburned_nucleo as fa
+    terms = []
+    for val in vals:
+        ws = [w for w in re.findall(r"[a-z0-9]+", fa.norm(str(val))) if w]
+        if ws:
+            terms.append("(" + " AND ".join(w + "*" for w in ws) + ")")
+    return " OR ".join(terms)
+
+
+def _donation_rule_sql(r):
+    """Rough SQL prefilter for a rule; Python Regla still makes the final decision."""
+    import unburned_nucleo as fa
+    if not isinstance(r, dict):
+        return None
+    clauses, params = [], []
+    for k, v in r.items():
+        if k.startswith("_") or v in (None, "", []):
+            continue
+        lst = v if isinstance(v, list) else [v]
+        if k == "tipo":
+            vals = [fa.ALIAS_TIPO.get(fa.norm(x), x) for x in lst]
+            clauses.append("b.tipo IN (" + ",".join("?" for _ in vals) + ")")
+            params.extend(vals)
+        elif k == "idioma":
+            vals = []
+            for x in lst:
+                n = fa.norm(x)
+                vals.append(n)
+                name = fa.LANG_NAMES.get(n)
+                if name and name not in vals:
+                    vals.append(name)
+            clauses.append("(" + " OR ".join("(',' || unorm(b.idiomas) || ',') LIKE ?" for _ in vals) + ")")
+            params.extend("%," + v + ",%" for v in vals)
+        elif k == "formato":
+            vals = [fa.norm(x).lstrip(".") for x in lst]
+            clauses.append("unorm(b.extension) IN (" + ",".join("?" for _ in vals) + ")")
+            params.extend(vals)
+        elif k in ("autor", "titulo", "editorial", "coleccion"):
+            expr = _fts_or(lst)
+            if expr:
+                clauses.append("b.id IN (SELECT rowid FROM books_fts WHERE books_fts MATCH ?)")
+                params.append(expr)
+            else:
+                clauses.append("0")
+        elif k == "serie":
+            clauses.append("(" + " OR ".join("unorm(b.edicion) LIKE ?" for _ in lst) + ")")
+            params.extend("%" + fa.norm(x) + "%" for x in lst)
+        elif k == "texto":
+            expr = _fts_or(lst)
+            if expr:
+                clauses.append("b.id IN (SELECT rowid FROM books_fts WHERE books_fts MATCH ?)")
+                params.append(expr)
+            else:
+                clauses.append("0")
+        elif k == "genero":
+            # FTS prefilter: fast even over the whole snapshot; Regla still makes the exact decision.
+            kws = list(dict.fromkeys(kw for g in (fa.norm(x) for x in lst) for kw in fa.GENEROS.get(g, [])))
+            expr = _fts_or(kws)
+            if expr:
+                clauses.append("b.id IN (SELECT rowid FROM books_fts WHERE books_fts MATCH ?)")
+                params.append(expr)
+            else:
+                clauses.append("0")
+        elif k == "torrent":
+            clauses.append("(" + " OR ".join("LOWER(b.torrents) LIKE ?" for _ in lst) + ")")
+            params.extend("%" + str(x).lower() + "%" for x in lst)
+        elif k == "isbn":
+            clauses.append("(" + " OR ".join("b.isbn13 LIKE ?" for _ in lst) + ")")
+            params.extend("%" + str(x) + "%" for x in lst)
+        elif k in ("anio_min", "anio_max", "tamano_min_mb", "tamano_max_mb"):
+            col = "anio" if k.startswith("anio") else "tamano"
+            val = int(v) if k.startswith("anio") else float(v) * 1024 * 1024
+            op = ">=" if k.endswith("min") or k.endswith("min_mb") else "<="
+            clauses.append(f"CAST(b.{col} AS REAL) {op} ?")
+            params.append(val)
+        elif k == "md5":
+            clauses.append("LOWER(b.md5) IN (" + ",".join("?" for _ in lst) + ")")
+            params.extend(str(x).lower() for x in lst)
+        else:
+            return None
+    if not clauses:
+        return None
+    return " AND ".join(clauses), params
+
+
+def _donation_sql_filter(reglas):
+    inc = [r for r in (reglas or {}).get("incluir") or [] if r]
+    if not inc:
+        return "", []
+    parts, params = [], []
+    for r in inc:
+        got = _donation_rule_sql(r)
+        if got is None:
+            return "", []
+        w, p = got
+        parts.append("(" + w + ")")
+        params.extend(p)
+    return "(" + " OR ".join(parts) + ")", params
+
+
+def _parse_udp_tracker(raw):
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    if "://" in s:
+        u = urllib.parse.urlparse(s)
+        if u.scheme.lower() != "udp" or not u.hostname:
+            return None
+        return u.hostname, int(u.port or 80)
+    if ":" in s:
+        host, port = s.rsplit(":", 1)
+        try:
+            return host, int(port)
+        except ValueError:
+            return None
+    return None
+
+
+def _scrape_tracker(host, port, hashes, timeout=0.85):
+    hs = [h.lower() for h in hashes if re.fullmatch(r"[0-9a-f]{40}", str(h).lower())]
+    if not hs:
+        return {}
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(timeout)
+    try:
+        tx = random.randrange(0, 2 ** 31)
+        s.sendto(struct.pack("!QII", 0x41727101980, 0, tx), (host, port))
+        data, _ = s.recvfrom(1024)
+        if len(data) < 16:
+            return {}
+        action, rtx, cid = struct.unpack("!IIQ", data[:16])
+        if action != 0 or rtx != tx:
+            return {}
+        tx2 = random.randrange(0, 2 ** 31)
+        packet = struct.pack("!QII", cid, 2, tx2) + b"".join(bytes.fromhex(h) for h in hs)
+        s.sendto(packet, (host, port))
+        data, _ = s.recvfrom(4096)
+        if len(data) < 8:
+            return {}
+        action, rtx = struct.unpack("!II", data[:8])
+        if action != 2 or rtx != tx2:
+            return {}
+        out = {}
+        for i, h in enumerate(hs):
+            off = 8 + i * 12
+            if off + 12 > len(data):
+                break
+            se, _comp, _le = struct.unpack("!III", data[off:off + 12])
+            out[h] = int(se)
+        return out
+    except Exception:  # noqa: BLE001 - scrape is best effort
+        return {}
+    finally:
+        try:
+            s.close()
+        except Exception:
+            pass
+
+
+def _scrape_seeders(hashes, trackers=None, workers=12, timeout=0.85):
+    """Ask UDP trackers for seeder counts (BEP 15); best effort, returns {btih: seeders}."""
+    hs = list(dict.fromkeys(str(h).lower() for h in hashes if re.fullmatch(r"[0-9a-f]{40}", str(h).lower())))
+    if not hs:
+        return {}
+    parsed = []
+    for t in list(trackers or []) + DONATE_TRACKERS:
+        p = _parse_udp_tracker(t)
+        if p and p not in parsed:
+            parsed.append(p)
+    parsed = parsed[:4]
+    if not parsed:
+        return {}
+    batches = [hs[i:i + 20] for i in range(0, len(hs), 20)]
+    jobs = [(t, b) for t in parsed for b in batches]
+    out = {}
+    try:
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, len(jobs)))) as ex:
+            futs = [ex.submit(_scrape_tracker, t[0], t[1], b, timeout) for t, b in jobs]
+            for f in as_completed(futs):
+                try:
+                    res = f.result()
+                except Exception:
+                    continue
+                for h, n in res.items():
+                    out[h] = max(n, out.get(h, 0))
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, snap=None, inst="", auto=False):
+    """Pick cover blocks to volunteer from the local snapshot, honoring the user's content rules.
+
+    With auto=True, sample torrents across the snapshot, ask UDP trackers for their seeder
+    counts and prefer the ones that need seeders most. Otherwise filter books with the rules.
+    """
+    import unburned as app
+    import unburned_nucleo as fa
+    datos = datos or _datos_root()
+    cfg = cfg if cfg is not None else app.config()
+    snap = snap or get_snapshot(datos, cfg)
+    if snap is None:
+        raise RuntimeError("sin catálogo local activo")
+    reglas = reglas or {}
+    rules = None if auto else (fa.Reglas(reglas, base=datos, permitir_archivos=False) if any(reglas.get(k) for k in ("incluir", "excluir", "siempre")) else None)
+    ya = set()
+    for x in tengo or []:
+        s = str(x).lower()
+        ya.add(s)
+        ya.add(s.split(":", 1)[0])
+    presupuesto = int(bytes_presupuesto)
+    if auto:
+        max_candidates = max(300, min(2500, int(presupuesto / (64 * 1024 ** 2)) * 3 + 200))
+    else:
+        max_candidates = max(40, min(250, int(presupuesto / (128 * 1024 ** 2)) * 3 + 20))
+    cand = {}
+    deadline = time.time() + 8.0
+    if auto:
+        n_shards = max(1, len(getattr(snap, "_shard_paths", []) or [1]))
+        per_shard = max(3, min(12, (max_candidates * 2) // n_shards + 1))
+        rows_iter = snap.iter_torrent_rows(sample=per_shard, sample_seed=f"{inst}:{time.time_ns()}:{random.random()}", deadline=deadline)
+    else:
+        where, params = _donation_sql_filter(reglas)
+        # Visit shards in the user's preferred languages first so a common language
+        # fills the candidate list quickly without scanning the whole snapshot.
+        shard_paths = None
+        idiomas = set()
+        for r in reglas.get("incluir") or []:
+            if isinstance(r, dict) and r.get("idioma"):
+                vs = r["idioma"] if isinstance(r["idioma"], list) else [r["idioma"]]
+                idiomas.update(fa.norm(str(x)) for x in vs)
+        all_shards = getattr(snap, "_shard_paths", None) or []
+        if idiomas and all_shards:
+            names = set(idiomas) | {_LANG_SHARD.get(c, c) for c in idiomas}
+            pref = [p for p in all_shards if (p[0].get("id") or "").replace("lang-", "") in names]
+            if pref:
+                # A chosen language is a strong preference: the shards are already
+                # split by language, so stay inside them instead of scanning all 158.
+                shard_paths = pref
+        rows_iter = None
+    def _consume(rows_iter):
+        it = iter(rows_iter)
+        try:
+            for row, raw, token in it:
+                if len(cand) >= max_candidates or time.time() > deadline:
+                    break
+                if rules is not None and not rules.quiere(_donation_row_cols(row)):
+                    continue
+                try:
+                    raw_obj = json.loads(raw) if isinstance(raw, str) else raw
+                except (TypeError, ValueError):
+                    continue
+                norm = _norm_entry(raw_obj, token)
+                if not norm:
+                    continue
+                h = norm["btih"].lower()
+                if h in ya or h in cand:
+                    continue
+                total = int(norm.get("bytes_torrent") or 0) or int(row.get("tamano") or 0)
+                if total <= 0:
+                    continue
+                cand[h] = {"btih": h, "magnet": norm["magnet"], "ruta": norm["ruta"], "bytes_torrent": total,
+                           "titulo": row.get("titulo") or "", "md5": row.get("md5") or "", "seeders": None}
+                if len(cand) >= max_candidates:
+                    break
+        finally:
+            try:
+                it.close()
+            except Exception:
+                pass
+    if auto:
+        _consume(rows_iter)
+    else:
+        # Random-offset chunks: books in a shard are often clustered in a few huge
+        # torrents, so a plain LIMIT returns almost no unique torrents.
+        n_sh = len(shard_paths) if shard_paths is not None else len(all_shards or [1])
+        rounds = 30 if n_sh <= 2 else 3
+        chunk = 300 if n_sh <= 2 else max(30, min(160, 900 // n_sh))
+        for rnd in range(rounds):
+            if len(cand) >= max_candidates or time.time() > deadline:
+                break
+            _consume(snap.iter_torrent_rows(
+                where=where, params=params, sample=chunk,
+                sample_seed=f"{inst}:{time.time_ns()}:{random.random()}:{rnd}",
+                shards=shard_paths, deadline=deadline))
+    if not cand:
+        return {"torrents": [], "bytes": 0, "auto": bool(auto)}
+
+    if auto:
+        # Sample the largest candidates for tracker scrape so the budget can be filled.
+        pick = sorted(cand, key=lambda h: (-cand[h]["bytes_torrent"], h))[:700]
+        trackers = list(cfg.get("catalogo_trackers") or [])
+        for h in pick[:120]:
+            mag = cand[h].get("magnet") or ""
+            try:
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(mag).query)
+                trackers.extend(qs.get("tr", []))
+            except Exception:
+                pass
+            if len(trackers) >= 6:
+                break
+        counts = _scrape_seeders(pick, trackers=trackers)
+        for h, n in counts.items():
+            if h in cand:
+                cand[h]["seeders"] = n
+        known_live = any(cand[h]["seeders"] and cand[h]["seeders"] > 0 for h in pick)
+        if known_live:
+            for h in list(cand):
+                if cand[h]["seeders"] == 0 and h in pick:
+                    cand.pop(h, None)
+
+    def _orden(x):
+        if inst:
+            return hashlib.sha1(f"{inst}:{x['btih']}".encode()).hexdigest()
+        return x["btih"]
+
+    if auto:
+        any_known = any(x.get("seeders") is not None for x in cand.values())
+        if any_known:
+            ordered = sorted(cand.values(), key=lambda x: (x.get("seeders") is None, x.get("seeders") or 0, -int(x["bytes_torrent"]), _orden(x)))
+        else:
+            ordered = sorted(cand.values(), key=_orden)
+    else:
+        ordered = sorted(cand.values(), key=_orden)
+
+    restantes = presupuesto
+    out, total_out = [], 0
+    for x in ordered:
+        if restantes < 64 * 1024 ** 2:
+            break
+        total = int(x["bytes_torrent"])
+        if total <= restantes and total <= DONATE_BLOCK * 4:
+            item = dict(x, bloque=0, de=1, inicio=0, fin=total, bytes=total)
+        else:
+            de = max(1, (total + DONATE_BLOCK - 1) // DONATE_BLOCK)
+            if inst:
+                b = int(hashlib.sha1(f"{inst}:{x['btih']}".encode()).hexdigest()[:8], 16) % de
+            else:
+                b = int(x["btih"][:8], 16) % de
+            inicio = b * DONATE_BLOCK
+            fin = min(total, inicio + DONATE_BLOCK)
+            item = dict(x, bloque=b, de=de, inicio=inicio, fin=fin, bytes=fin - inicio)
+        if item["bytes"] > restantes:
+            continue
+        out.append(item)
+        restantes -= item["bytes"]
+        total_out += item["bytes"]
+    return {"torrents": out, "bytes": total_out, "auto": bool(auto)}
+
+
 def local_response(camino, cuerpo=None, datos=None, cfg=None):
     """Answer catalog API calls from the active local snapshot. Returns NO_LOCAL when not applicable."""
     import unburned as app
@@ -1323,6 +1918,7 @@ class CatalogManager:
         self.last_result = None
         self.last_check = 0
         self.relay_status = []
+        self.nip65_status = []
         self.stop_event = event or threading.Event()
 
     def _cfg(self):
@@ -1356,9 +1952,10 @@ class CatalogManager:
                 seeding = bool(m and active.get("infohash") and active["infohash"] in getattr(m, "handles", {}))
             except Exception:  # noqa: BLE001
                 seeding = False
-        relays = configured_relays(cfg)
+        relays = self._effective_relays(cfg, pubs, self.registry())
         with self.lock:
             saved_relays = {row.get("relay"): dict(row) for row in self.relay_status if row.get("relay")}
+            nip65_status = list(self.nip65_status)
         relay_status = []
         for relay in relays:
             row = saved_relays.get(relay)
@@ -1371,6 +1968,8 @@ class CatalogManager:
             "trusted": pub_status,
             "relays": relays,
             "relay_status": relay_status,
+            "nip65": nip65_status,
+            "bootstrap_sources": bootstrap_sources(cfg, self.datos),
             "refresh_hours": _float_cfg(cfg.get("catalogo_refresco_h"), 24).__int__() if _float_cfg(cfg.get("catalogo_refresco_h"), 24).is_integer() else _float_cfg(cfg.get("catalogo_refresco_h"), 24),
             "keep": int(_float_cfg(cfg.get("catalogo_conservar"), 2)),
             "busy": self.busy,
@@ -1427,7 +2026,11 @@ class CatalogManager:
         except Exception:  # noqa: BLE001
             archivos = None
         try:
-            raw, ih, _magnet = build_catalog_torrent(src_bundle, ())
+            cfg = self._cfg()
+            raw, ih, _magnet = build_catalog_torrent(
+                src_bundle, (), trackers=configured_trackers(cfg),
+                dht_nodes=configured_dht_nodes(cfg),
+            )
             if info.get("infohash") and ih.lower() == info["infohash"].lower():
                 torrent_bytes = raw
         except Exception as exc:  # noqa: BLE001
@@ -1553,6 +2156,213 @@ class CatalogManager:
             except Exception:  # noqa: BLE001
                 pass
 
+    def _effective_relays(self, cfg, pubs, reg):
+        """Seed/configured relays plus cached NIP-65 write relays (deduped)."""
+        out = []
+        for relay in configured_relays(cfg):
+            if relay not in out:
+                out.append(relay)
+        relay_lists = reg.get("relay_lists") or {}
+        for pub in pubs:
+            cached = (relay_lists.get(pub["pubkey_hex"]) or {}).get("relays") or []
+            for relay in cached:
+                try:
+                    relay = normalize_relay(relay)
+                except Exception:  # noqa: BLE001
+                    relay = ""
+                if relay and relay not in out:
+                    out.append(relay)
+        for relay in reg.get("relays_last_good") or []:
+            if relay and relay not in out:
+                out.append(relay)
+        return out
+
+    def _resolve_relays(self, cfg, pubs):
+        """Resolve publisher relays: optional NIP-65 discovery with cached fallback."""
+        seed = configured_relays(cfg)
+        reg = self.registry()
+        reg.setdefault("relay_lists", {})
+        nip_details = {}
+        nip_errors = []
+        discovered = {}
+        if configured_bool(cfg, "catalogo_nip65", True) and seed and pubs:
+            timeout = _float_cfg(
+                cfg.get("catalogo_nip65_timeout") or cfg.get("catalogo_nostr_timeout"), 6)
+            try:
+                discovered, nip_errors = discover_relay_lists(
+                    seed, [p["pubkey_hex"] for p in pubs], timeout=timeout, details=nip_details)
+            except Exception as exc:  # noqa: BLE001 - discovery is optional
+                discovered, nip_errors = {}, [str(exc) or exc.__class__.__name__]
+        changed = False
+        now = int(time.time())
+        status = []
+        resolved = []
+        for pub in pubs:
+            pk = pub["pubkey_hex"]
+            got = discovered.get(pk)
+            relay_list = (got or {}).get("relays") or []
+            source = "nip65" if got is not None else "cache"
+            if got is not None and relay_list:
+                if (reg["relay_lists"].get(pk) or {}).get("relays") != relay_list:
+                    reg["relay_lists"][pk] = {
+                        "relays": relay_list, "updated_at": now,
+                        "created_at": got.get("created_at"), "event_id": got.get("event_id"),
+                    }
+                    changed = True
+            elif got is not None:
+                # A valid kind 10002 with no write relays is meaningful: don't keep
+                # using stale cached relays for this publisher.
+                if reg["relay_lists"].get(pk) != {"relays": [], "updated_at": now}:
+                    reg["relay_lists"][pk] = {"relays": [], "updated_at": now}
+                    changed = True
+            cached_one = (reg["relay_lists"].get(pk) or {}).get("relays") or []
+            chosen = relay_list if got is not None else cached_one
+            status.append({
+                "publisher": pk, "label": pub["label"], "npub": pub["npub"],
+                "relays": chosen, "source": source if chosen else "none",
+                "found": got is not None, "error": None,
+                "checked_at": now,
+            })
+            for relay in chosen:
+                if relay not in resolved:
+                    resolved.append(relay)
+        # Announcement queries try publisher relays first, then configured seeds
+        # and last-known-good relays. A valid NIP-65 list with no write relays must
+        # not resurrect stale relays cached for that publisher.
+        ordered = list(resolved)
+        for relay in seed:
+            if relay not in ordered:
+                ordered.append(relay)
+        for relay in reg.get("relays_last_good") or []:
+            if relay and relay not in ordered:
+                ordered.append(relay)
+        if changed:
+            reg["updated_at"] = now
+            self._save_registry(reg)
+        with self.lock:
+            self.nip65_status = status
+        return ordered, nip_errors, nip_details
+
+    def _bootstrap_candidates(self, sources):
+        manifest_dirs = []
+        for source in sources or []:
+            src = os.path.expanduser(str(source or "").strip())
+            if not src:
+                continue
+            if os.path.isfile(os.path.join(src, "manifest.json")):
+                manifest_dirs.append(src)
+                continue
+            if not os.path.isdir(src):
+                continue
+            for root, dirs, files in os.walk(src):
+                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                if "manifest.json" in files:
+                    manifest_dirs.append(root)
+                    dirs[:] = []
+        best = {}
+        errors = []
+        for bdir in manifest_dirs:
+            try:
+                manifest, raw, digest = cp.verify_bundle(bdir)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{bdir}: {exc}")
+                continue
+            pub = normalize_publisher(manifest["publisher"])
+            seq = int(manifest["sequence"])
+            old = best.get(pub["pubkey_hex"])
+            if old is None or seq > old[0]["sequence"] or (
+                    seq == old[0]["sequence"] and digest == old[2] and
+                    str(manifest.get("created_at") or "") > str(old[0].get("created_at") or "")):
+                best[pub["pubkey_hex"]] = (manifest, raw, digest, os.path.normpath(bdir), pub)
+        return best, errors
+
+    def bootstrap(self):
+        """Trust and activate locally provided signed bundle(s) (tier 0).
+
+        Sources are `catalogo_bootstrap`/`UNBURNED_CATALOG_BOOTSTRAP` paths plus
+        `data/catalogs/bootstrap`. A bundle is only activated after full signature
+        and manifest verification; the verified publisher is then persisted in
+        `data/trusted_publishers.json`.
+        """
+        try:
+            cfg = self._cfg()
+            if (cfg.get("catalogo_fuente") or "nostr") == "http":
+                return {"ok": False, "error": "fuente configurada: solo HTTP"}
+            sources = bootstrap_sources(cfg, self.datos)
+            if not sources:
+                return {"ok": False, "error": "sin fuentes de arranque"}
+            best, errors = self._bootstrap_candidates(sources)
+            if not best:
+                return {"ok": False, "error": errors[0] if errors else "sin snapshots válidos",
+                        "errors": errors}
+            reg = self.registry()
+            reg.setdefault("publishers", {})
+            activated = []
+            root = catalogs_root(self.datos)
+            for pk, (manifest, raw, digest, bdir, pub) in best.items():
+                trust_publisher_file(self.datos, pub)
+                # Copy external bootstrap dirs into our catalog root so GC and
+                # relative state paths never touch user-managed source files.
+                try:
+                    if os.path.commonpath([os.path.abspath(bdir), os.path.abspath(root)]) != os.path.abspath(root):
+                        dest = os.path.join(root, "bootstrap", cp.bundle_name(pk, int(manifest["sequence"])))
+                        if not os.path.isfile(os.path.join(dest, "manifest.json")):
+                            os.makedirs(os.path.dirname(dest), exist_ok=True)
+                            shutil.copytree(bdir, dest)
+                        bdir = dest
+                except ValueError:
+                    pass
+                state = reg["publishers"].get(pk) or {}
+                seq = int(manifest["sequence"])
+                if state.get("sequence") is not None:
+                    if seq < int(state["sequence"]):
+                        errors.append(f"{pub['label']}: secuencia {seq} anterior a {state['sequence']}")
+                        continue
+                    if seq == int(state["sequence"]) and digest != state.get("manifest_sha256"):
+                        errors.append(f"{pub['label']}: manifiesto en conflicto para la secuencia {seq}")
+                        continue
+                    if seq == int(state["sequence"]) and state.get("manifest_sha256") == digest:
+                        path = state.get("bundle") or bdir
+                        full = path if os.path.isabs(path) else os.path.join(catalogs_root(self.datos), path)
+                        if os.path.isdir(full) and os.path.isfile(os.path.join(full, "manifest.json")):
+                            if reg.get("active") != pk:
+                                reg["active"] = pk
+                                self._save_registry(reg)
+                            self.ensure_seeding()
+                            activated.append({"publisher": pk, "label": pub["label"],
+                                              "sequence": seq, "manifest_sha256": digest,
+                                              "bundle": state.get("bundle")})
+                            continue
+                # Reconstruct the deterministic torrent from verified files.
+                try:
+                    raw_torrent, ih, magnet = build_catalog_torrent(
+                        bdir, (), trackers=configured_trackers(cfg),
+                        dht_nodes=configured_dht_nodes(cfg))
+                except Exception as exc:  # noqa: BLE001
+                    errors.append(f"{bdir}: {exc}")
+                    continue
+                ann = {
+                    "pubkey": pk, "sequence": seq, "manifest_sha256": digest,
+                    "infohash": ih, "magnet": magnet, "mirrors": [],
+                }
+                # Keep external bootstrap dirs intact by referencing them absolutely.
+                new_state = self._activate(reg, pub, ann, manifest, bdir, "bootstrap", state)
+                activated.append({"publisher": pk, "label": pub["label"], "sequence": seq,
+                                  "manifest_sha256": digest, "bundle": new_state["bundle"],
+                                  "infohash": ih})
+                reg = self.registry()
+                try:
+                    m = self.motor_fn(True)
+                    self._seed_bundle(m, new_state)
+                except Exception as exc:  # noqa: BLE001
+                    self.log(f"Catálogo: arranque sin siembra inmediata: {exc}")
+            if not activated:
+                return {"ok": False, "error": errors[0] if errors else "snapshot ya aceptado",
+                        "errors": errors}
+            return {"ok": True, "activated": activated, "errors": errors}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
+
     def refresh(self, force=False):
         with self.lock:
             if self.busy:
@@ -1632,18 +2442,26 @@ class CatalogManager:
         if not pubs:
             self.reconcile_trust()
             return {"ok": False, "error": "sin editores de confianza"}
-        relays = configured_relays(cfg)
+        relays, nip_errors, _nip_details = self._resolve_relays(cfg, pubs)
         self.log(f"Catálogo: consultando {len(relays)} relay(s) Nostr…")
         relay_details = {}
+        errors = list(nip_errors)
         try:
-            announcements, errors = discover(
+            announcements, discovery_errors = discover(
                 relays, [p["pubkey_hex"] for p in pubs],
                 timeout=float(cfg.get("catalogo_nostr_timeout") or 6),
                 details=relay_details,
             )
+            errors.extend(discovery_errors or [])
+        except Exception as exc:  # noqa: BLE001 - fall back to cached snapshots
+            announcements, errors = {}, errors + [str(exc) or exc.__class__.__name__]
         finally:
             self._record_relay_status(relays, relay_details)
         reg = self.registry()
+        ok_relays = [r for r in relays if (relay_details.get(r) or {}).get("ok")]
+        if ok_relays and reg.get("relays_last_good") != ok_relays[:20]:
+            reg["relays_last_good"] = ok_relays[:20]
+            self._save_registry(reg)
         reg.setdefault("publishers", {})
         last_error = None
         outdated_only = False
@@ -1781,6 +2599,13 @@ class CatalogManager:
     def loop(self):
         """Periodic refresh thread; never deletes a working catalog when refresh fails."""
         self.reconcile_trust()
+        try:
+            boot = self.bootstrap()
+            if boot.get("ok"):
+                for row in boot.get("activated") or []:
+                    self.log(f"Catálogo de arranque activo: {row.get('label')} secuencia {row.get('sequence')}")
+        except Exception as exc:  # noqa: BLE001 - local bootstrap is optional
+            self.log(f"Catálogo de arranque: {exc}")
         self.ensure_seeding()
         while not self.stop_event.is_set():
             try:

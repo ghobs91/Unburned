@@ -318,11 +318,16 @@ def build_parser():
     ap.add_argument("--gen-key", action="store_true", help="generate a publisher keypair and write the private key")
     ap.add_argument("--force", action="store_true", help="with --gen-key: overwrite an existing key file")
     ap.add_argument("--catalog", help="source data: directory, TSV/TSV.GZ, torrents JSON or SQLite db")
+    ap.add_argument("--bundle", help="publish an already built signed bundle directory (manifest.json + shards) without rebuilding")
     ap.add_argument("--key-file", default=DEFAULT_KEY_FILE, help=f"publisher private key file (default {DEFAULT_KEY_FILE})")
     ap.add_argument("--sequence", type=int, default=None, help="snapshot sequence (default: previous local +1)")
     ap.add_argument("--created-at", type=int, default=None, help="unix timestamp for manifest and event")
     ap.add_argument("--mirror-url", action="append", default=[], help="HTTP mirror URL of the snapshot directory (repeatable)")
+    ap.add_argument("--tracker", action="append", default=[], help="BitTorrent tracker URL hint for the snapshot torrent (repeatable)")
+    ap.add_argument("--dht-node", action="append", default=[], help="DHT bootstrap node host:port hint (repeatable)")
     ap.add_argument("--relay", action="append", default=[], help="Nostr relay URL (repeatable; default: client defaults)")
+    ap.add_argument("--nip65-relay", action="append", default=[], help="write relay URL to advertise in publisher NIP-65 kind 10002 (repeatable; default: --relay values)")
+    ap.add_argument("--no-relay-list", action="store_true", help="do not publish a NIP-65 relay list event")
     ap.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR, help=f"where snapshots and .torrent files go (default {DEFAULT_OUTPUT_DIR})")
     ap.add_argument("--dry-run", action="store_true", help="build everything and skip connecting to relays")
     ap.add_argument("--print-event", action="store_true", help="print the signed Nostr event JSON")
@@ -330,17 +335,106 @@ def build_parser():
     return ap
 
 
+def _finish_publish(a, key, pub, npub, sequence, bundle_dir, torrent_path, manifest_sha,
+                   infohash, magnet, files, mirrors, trackers, created_at, size, prev_sha=None):
+    event = nd.make_announcement_event(
+        key, created_at, manifest_sha, sequence, infohash, magnet, size,
+        files, mirrors, notes=a.notes, trackers=trackers)
+    relays = [nd.normalize_relay(r) for r in (a.relay or []) if nd.normalize_relay(r)]
+    if not relays:
+        relays = list(nd.DEFAULT_RELAYS)
+    print(f"publisher_hex: {pub}")
+    print(f"npub: {npub}")
+    print(f"sequence: {sequence}")
+    print(f"snapshot_dir: {bundle_dir}")
+    print(f"torrent_file: {torrent_path}")
+    print(f"manifest_sha256: {manifest_sha}")
+    print(f"infohash: {infohash}")
+    print(f"magnet: {magnet}")
+    print(f"event_id: {event['id']}")
+    if prev_sha:
+        print(f"prev_manifest_sha256: {prev_sha}")
+    if a.print_event or a.dry_run:
+        print(json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+    if a.dry_run:
+        print(f"dry_run: would publish to {len(relays)} relay(s): {', '.join(relays)}")
+        return 0
+    if not relays:
+        print("error: no relay configured; pass at least one --relay", file=sys.stderr)
+        return 2
+    print(f"publishing to {len(relays)} relay(s)...")
+    results = nd.publish_event(relays, event, private_key=key)
+    for relay, ok, detail in results:
+        print(f"relay {relay}: {'ok' if ok else 'FAILED'} ({detail})")
+    if not any(ok for _r, ok, _d in results):
+        print("error: no relay accepted the event", file=sys.stderr)
+        return 1
+    if not a.no_relay_list:
+        nip_relays = [nd.normalize_relay(r) for r in (a.nip65_relay or relays) if nd.normalize_relay(r)]
+        if nip_relays:
+            relay_event = nd.make_relay_list_event(key, nip_relays, created_at=created_at)
+            relay_results = nd.publish_event(relays, relay_event, private_key=key)
+            for relay, ok, detail in relay_results:
+                print(f"relay-list {relay}: {'ok' if ok else 'FAILED'} ({detail})")
+    return 0
+
+
+def _publish_existing_bundle(a, key, pub, npub):
+    bundle_dir = Path(a.bundle).expanduser().resolve()
+    manifest_path = bundle_dir / "manifest.json"
+    if not manifest_path.is_file():
+        _die(f"bundle manifest not found: {manifest_path}")
+    manifest_bytes = manifest_path.read_bytes()
+    try:
+        manifest = json.loads(manifest_bytes)
+        cp.verify_manifest(manifest)
+    except Exception as exc:  # noqa: BLE001
+        _die(f"invalid bundle manifest: {exc}")
+    if ct.normalize_publisher(manifest.get("publisher", ""))["pubkey_hex"] != pub:
+        _die("bundle publisher does not match --key-file")
+    trackers = [t.strip() for t in a.tracker if t.strip()]
+    mirrors = [m.strip() for m in a.mirror_url if m.strip()]
+    dht_nodes = []
+    for raw_node in a.dht_node:
+        host, sep, port = str(raw_node).strip().rpartition(":")
+        if not sep or not host or not port.isdigit():
+            _die(f"invalid --dht-node {raw_node!r}; expected host:port")
+        dht_nodes.append((host.strip("[]"), int(port)))
+    raw_torrent, infohash, magnet = ct.build_catalog_torrent(
+        str(bundle_dir), mirrors, trackers=trackers, dht_nodes=dht_nodes)
+    out_dir = bundle_dir.parent
+    bundle_name = bundle_dir.name
+    torrent_path = out_dir / f"{bundle_name}.torrent"
+    if torrent_path.exists():
+        if torrent_path.read_bytes() != raw_torrent:
+            _die(f"existing torrent {torrent_path} does not match bundle and --tracker/--mirror/--dht-node hints")
+    else:
+        torrent_path.write_bytes(raw_torrent)
+    manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
+    files = ["manifest.json"] + [e["path"] for e in manifest["files"]]
+    size = len(manifest_bytes) + sum(int(e["size"]) for e in manifest.get("files", []))
+    created_at = int(a.created_at if a.created_at is not None else manifest.get("created_at", 0))
+    sequence = int(manifest.get("sequence", 0))
+    return _finish_publish(a, key, pub, npub, sequence, bundle_dir, torrent_path,
+                           manifest_sha, infohash, magnet, files, mirrors, trackers,
+                           created_at, size, manifest.get("previous_manifest_sha256"))
+
+
 def main(argv=None):
     ap = build_parser()
     a = ap.parse_args(argv)
     if a.gen_key:
         return cmd_gen_key(a.key_file, force=a.force)
-    if not a.catalog:
-        ap.error("--catalog is required (or use --gen-key)")
+    if not a.catalog and not a.bundle:
+        ap.error("--catalog or --bundle is required (or use --gen-key)")
+    if a.catalog and a.bundle:
+        ap.error("use either --catalog or --bundle, not both")
 
     key = _read_key(a.key_file)
     pub = cp.pubkey_from_private(key)
     npub = cp.npub_encode(pub)
+    if a.bundle:
+        return _publish_existing_bundle(a, key, pub, npub)
     out_dir = Path(a.output_dir).expanduser()
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -375,6 +469,13 @@ def main(argv=None):
         if bundle_dir.exists():
             shutil.rmtree(bundle_dir)
         mirrors = [m.strip() for m in a.mirror_url if m.strip()]
+        trackers = [t.strip() for t in a.tracker if t.strip()]
+        dht_nodes = []
+        for raw_node in a.dht_node:
+            host, sep, port = str(raw_node).strip().rpartition(":")
+            if not sep or not host or not port.isdigit():
+                _die(f"invalid --dht-node {raw_node!r}; expected host:port")
+            dht_nodes.append((host.strip("[]"), int(port)))
         rows = _read_tsv_rows(Path(data_files[ct.CATALOG_DATA_FILE])) if ct.CATALOG_DATA_FILE in data_files else []
         torrents_raw = []
         if ct.CATALOG_TORRENTS_FILE in data_files:
@@ -387,7 +488,7 @@ def main(argv=None):
             manifest, manifest_bytes, torrent_bytes, infohash, magnet = ct.write_sharded_bundle(
                 rows, torrents_raw, str(bundle_dir), pub, sequence, created_at=a.created_at,
                 prev_manifest_sha256=prev_sha, private_key=key, mirrors=mirrors,
-                snapshot_date=summary.get("snapshot_date"))
+                snapshot_date=summary.get("snapshot_date"), trackers=trackers, dht_nodes=dht_nodes)
         except cp.ProtocolError as exc:
             _die(str(exc))
         torrent_path = out_dir / f"{bundle_name}.torrent"
@@ -396,34 +497,9 @@ def main(argv=None):
         files = ["manifest.json"] + [e["path"] for e in manifest["files"]]
         size = len(manifest_bytes) + sum(int(e["size"]) for e in manifest["files"])
         created_at = int(a.created_at if a.created_at is not None else manifest["created_at"])
-        event = nd.make_announcement_event(
-            key, created_at, manifest_sha, sequence, infohash, magnet, size,
-            files, mirrors, notes=a.notes)
-        relays = [nd.normalize_relay(r) for r in (a.relay or nd.DEFAULT_RELAYS) if nd.normalize_relay(r)]
-        print(f"publisher_hex: {pub}")
-        print(f"npub: {npub}")
-        print(f"sequence: {sequence}")
-        print(f"snapshot_dir: {bundle_dir}")
-        print(f"torrent_file: {torrent_path}")
-        print(f"manifest_sha256: {manifest_sha}")
-        print(f"infohash: {infohash}")
-        print(f"magnet: {magnet}")
-        print(f"event_id: {event['id']}")
-        if prev_sha:
-            print(f"prev_manifest_sha256: {prev_sha}")
-        if a.print_event or a.dry_run:
-            print(json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
-        if a.dry_run:
-            print(f"dry_run: would publish to {len(relays)} relay(s): {', '.join(relays)}")
-            return 0
-        print(f"publishing to {len(relays)} relay(s)...")
-        results = nd.publish_event(relays, event)
-        for relay, ok, detail in results:
-            print(f"relay {relay}: {'ok' if ok else 'FAILED'} ({detail})")
-        if not any(ok for _r, ok, _d in results):
-            print("error: no relay accepted the event", file=sys.stderr)
-            return 1
-        return 0
+        return _finish_publish(a, key, pub, npub, sequence, bundle_dir, torrent_path,
+                               manifest_sha, infohash, magnet, files, mirrors, trackers,
+                               created_at, size, prev_sha)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 

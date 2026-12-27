@@ -22,7 +22,8 @@ shards (for example `es`) and download only those files, both over BitTorrent an
   (ordered `[{"pubkey_hex","npub","label"}]`), `catalog_relays`, `catalog_shards` (list of
   shard ids/languages/collections; empty = all shards), `catalog_refresh_hours` (default
   24), `catalog_keep` (default 2), `catalog_nostr_timeout`, `catalog_torrent_timeout`,
-  `catalog_http_timeout`.
+  `catalog_http_timeout`, `catalog_bootstrap` (local signed bundle paths), `catalog_nip65`,
+  `catalog_trackers`, `catalog_dht_nodes`.
 - The libtorrent session is created once by `motor_piezas.Motor` (via `unburned.motor()`) and used
   for books, the piece engine and catalog seeding. `agregar_catalogo()` tracks catalog handles
   separately so they never appear in “My books”; `estado_catalogo()` exposes their progress.
@@ -97,7 +98,7 @@ the client.
 ## Torrent
 
 `create_torrent` uses **v1-only** mode so the infohash is a standard 40-hex `btih` understood by
-qBittorrent and existing magnet handling. The private flag is off and no trackers are required:
+standard BitTorrent clients and existing magnet handling. The private flag is off and no trackers are required:
 DHT and PEX provide discovery. Each optional HTTP mirror of the bundle is added as a BEP 19 web seed
 (`add_url_seed`), so mirrors and seeders are interchangeable; every byte is still verified against
 the manifest hashes before activation.
@@ -115,13 +116,15 @@ Kind `30078` (NIP-78 addressable data), tag `["d", "unburned/catalog/1"]`. `cont
 ```json
 {
   "format": "unburned-announce/1",
+  "npub": "npub1<64-hex publisher pubkey>",
   "manifest_sha256": "<64-hex sha256 of manifest.json bytes>",
   "sequence": 42,
   "infohash": "<40-hex btih>",
   "magnet": "magnet:?xt=urn:btih:<40-hex>&dn=unburned-catalog-...",
   "size": 12345678,
-  "files": ["manifest.json", "catalog.tsv.gz", "torrents.json.gz"],
+  "files": ["manifest.json", "shards/lang-es.sqlite"],
   "mirrors": ["https://mirror.example/catalog/unburned-catalog-ab12cd34-42/"],
+  "trackers": ["udp://tracker.example:6969/announce"],
   "notes": ""
 }
 ```
@@ -136,9 +139,13 @@ outbound websockets (plus `certifi` for TLS trust); no listening ports or servic
 ## Trust model and rollback protection
 
 - Client settings hold an ordered list of trusted publishers (`{pubkey_hex, npub, label}`) and a
-  list of relay URLs. Default relays are public relays (`relay.damus.io`, `nos.lol`,
-  `relay.primal.net`, `relay.nostr.band`) and can be overridden. Trusted publishers are empty by
-  default and can come from `catalog_publishers` in config, `UNBURNED_TRUSTED_PUBLISHERS`, or
+  list of relay URLs. The built-in defaults (`nostr_discovery.DEFAULT_RELAYS`) are eight widely used
+  public relays verified live for reads (and, with NIP-42 AUTH where required, writes) on
+  2026-12-26: `relay.damus.io`, `nos.lol`, `relay.primal.net`, `relay.snort.social`,
+  `offchain.pub`, `nostr.mom`, `nostr.bitcoiner.social`, and `relay.nostr.net`. Override them with
+  `catalog_relays` / `UNBURNED_CATALOG_RELAYS`; an empty list also falls back to these defaults.
+  Use `catalog_source=http` to skip Nostr discovery. Trusted publishers are empty by default and
+  can come from `catalog_publishers` in config, `UNBURNED_TRUSTED_PUBLISHERS`, or
   `data/trusted_publishers.json`. No publisher is hardcoded; the UI can add/remove an npub.
 - With trusted publishers configured, the app tries Nostr discovery → torrent first, and falls back
   to the HTTP mirror URL from the announcement on failure or stall; if none are configured it
@@ -172,6 +179,74 @@ outbound websockets (plus `certifi` for TLS trust); no listening ports or servic
   with any public relay; torrent peers see the client IP while seeding, as with any torrent. The app
   only makes outbound connections and opens no new listening ports.
 
+## Local-first startup (tiers 0–4)
+
+No publisher or HTTP domain is hardcoded; built-in default relays are public Nostr relays. The default local-first path is:
+
+- **Tier 0 — local bootstrap:** on startup `CatalogManager.bootstrap()` scans
+  `catalog_bootstrap` / `UNBURNED_CATALOG_BOOTSTRAP` paths plus `data/catalogs/bootstrap`
+  for signed bundles. Each bundle is fully verified (manifest signature, hashes, declared
+  files) before its publisher is persisted in `data/trusted_publishers.json` and the snapshot
+  is activated, trusted and seeded immediately. Nothing is trusted from a directory name; only
+  a valid signature is accepted, and an older sequence never replaces a newer active one.
+- **Tier 1 — Docker/Compose defaults:** the container includes `tools/`, `zstandard`, and the
+  `/data/catalogs/bootstrap` default path. Compose passes
+  `UNBURNED_CATALOG_BOOTSTRAP=${UNBURNED_CATALOG_BOOTSTRAP:-/data/catalogs/bootstrap}`. Existing
+  `config.json` settings are never overwritten by environment defaults.
+- **Tier 2 — NIP-65 relay discovery:** with `catalog_nip65` enabled (default), the built-in or
+  configured bootstrap relays are queried for trusted publishers’ kind `10002` relay lists
+  (`make_relay_list_event` in `nostr_discovery.py`). Discovered write relays are cached per
+  publisher in `state.json` and used before falling back to the last known-good relays; a valid
+  list with no write relays clears stale cached relays. Discovery failure never blocks startup.
+- **Tier 3 — torrent hints:** `catalog_trackers` and `catalog_dht_nodes` (and the corresponding
+  `publish_catalog.py` / importer flags) add trackers and optional DHT bootstrap nodes. They are
+  hints only and do not change the v1 infohash. The engine still uses DHT/PEX and seeds
+  immediately after verification.
+- **Tier 4 — local covers and community degradation:** the local app serves covers extracted
+  from the user’s own EPUB/CBZ/FB2/MOBI files first (`/api/cover/<md5>` and
+  `/api/my-cover/<md5>`), then the optional server cache, then the remote URL; UI cards fall back
+  to a generated colored cover when no image exists. Community/map endpoints that require a
+  server show a clear local-mode message instead of erroring when no server is configured.
+
+### Importing an Anna’s Archive dump
+
+`tools/import_annas_archive.py` converts local Anna’s Archive metadata and torrent dumps into a
+signed v2 snapshot without network access:
+
+```sh
+python tools/import_annas_archive.py \
+  --metadata /path/to/zlib3_records.jsonl.seekable.zst \
+  --files-metadata /path/to/zlib3_files_metadata.jsonl.seekable.zst \
+  --torrents /path/to/data-torrents/ \
+  --out data/catalogs/bootstrap \
+  --sequence 1 \
+  --tracker udp://tracker.opentrackr.org:1337/announce \
+  --dht-node router.example:6881
+```
+
+`--metadata` accepts JSONL/JSON/TSV/CSV/SQLite, plain or `.gz`/`.zst`. For a full Anna’s
+Archive dump, pass the `files` metadata stream via `--files-metadata` and the directory of
+`annas_archive_data__aacid__zlib3_files__*.torrent` files via `--torrents`. The default
+streaming importer writes a disk sidecar (`md5 → aacid → data torrent + file range`) and feeds
+matched records directly into per-language SQLite shards; it never holds the full dump in RAM.
+`--in-memory` selects the legacy all-in-memory path for small fixtures. Descriptions are
+dropped and per-book torrent entries keep only the compact magnet plus file range, so a full
+catalog stays small. `--torrents` also accepts JSON/JSONL indexes, and metadata records carrying
+magnets are used directly.
+
+Rows are normalized to `catalog_torrent.COLS` and associated by MD5; when `--files-metadata`
+is supplied, rows without a file/torrent match are skipped unless `--keep-unmatched` is added.
+The tool writes a sharded bundle with `manifest.json` and `.torrent` under
+`<out>/<publisher-hex>/<sequence>/unburned-catalog-<pub8>-<sequence>/` and prints a JSON summary.
+A publisher key is read from `--private-key`, `UNBURNED_PUBLISHER_KEY`, or
+`~/.config/unburned/publisher.key`; if none exists a key is generated with mode `0600`.
+Shader files are hard-linked into the final bundle when possible, avoiding a second copy of the
+full catalog on the same filesystem.
+
+The resulting directory is directly usable as a local bootstrap source (`--out` defaults to
+`data/catalogs/bootstrap`, the tier-0 default). Re-running with `--prev-manifest <sha256>` builds
+a chained upgrade.
+
 ## Publishing a snapshot
 
 `tools/publish_catalog.py` is the publisher CLI (consumer clients never contain a private key).
@@ -186,11 +261,11 @@ python tools/publish_catalog.py --catalog /path/to/export \
   --mirror-url https://mirror.example/catalog/unburned-catalog-ab12cd34-0/ \
   --output-dir ./snapshots --dry-run --print-event
 
-# publish to relays (omit --relay to use the client defaults)
+# publish to relays (uses the built-in live relays unless --relay is passed)
 python tools/publish_catalog.py --catalog /path/to/export \
   --key-file ~/.config/unburned/publisher.key --sequence 1 \
   --mirror-url https://mirror.example/catalog/unburned-catalog-ab12cd34-1/ \
-  --relay wss://relay.damus.io --output-dir ./snapshots
+  --relay wss://relay.example --output-dir ./snapshots
 ```
 
 `--catalog` accepts a directory containing v1 `catalog.tsv[.gz]` and `torrents.json[.gz]`, or a TSV /
@@ -201,13 +276,37 @@ optional. The command prints publisher hex, npub, sequence, snapshot directory, 
 hash, infohash, magnet and event id. A mirror is just an HTTP server serving the snapshot directory
 (for example `python -m http.server`) at the mirror URL.
 
+To announce an already built bundle (for example the compact full catalog written by
+`tools/import_annas_archive.py`) without rebuilding it, pass `--bundle` instead of `--catalog` and
+repeat the same `--tracker`/`--mirror-url`/`--dht-node` hints used to build its `.torrent`:
+
+```sh
+python tools/publish_catalog.py --bundle data/catalogs/bootstrap/<publisher>/3/unburned-catalog-<pub8>-3 \
+  --key-file ~/.config/unburned/publisher.key \
+  --tracker udp://tracker.opentrackr.org:1337/announce --dry-run --print-event
+```
+
+The tool checks the manifest signature and publisher key, rebuilds the deterministic torrent to
+verify it matches the sibling `.torrent`, then signs and prints/publishes the kind `30078`
+announcement (with `d=unburned/catalog/1`, publisher npub, sequence, manifest hash, infohash and
+trackers).
+
 ## Manual end-to-end verification
+
+Local-first smoke test (no relay or server required):
+
+1. Import a small fixture dump with `python tools/import_annas_archive.py --metadata ... --out data/catalogs/bootstrap --limit 2`.
+2. Start `UNBURNED_DATA=/tmp/profile python unburned.py --no-browser --port 8790` with `src/catalogo_fuente=nostr` and no publishers.
+3. Call `GET /api/catalog/status`: `active.source` should be `bootstrap`, the publisher should be in `trusted`, and the snapshot should be active; after `bootstrap()` the bundle is seeded by the engine.
+4. Search with the HTTP server unset/killed: `/api/search` and `/api/book/<md5>` should answer from the local snapshot; `/api/cover/<md5>` should serve a local file cover if the matching book is present.
+5. With no community server configured, open a book: the community section shows the local-mode message rather than a network error.
 
 1. Generate a test key with `publish_catalog.py --gen-key --key-file /tmp/pub.key` and note the
    printed npub.
 2. Prepare an export directory (`catalog.tsv`, `torrents.json`; see the format above), serve it with
    a local HTTP mirror, and run `publish_catalog.py --dry-run` to inspect the manifest/torrent.
-3. Publish with `publish_catalog.py --relay wss://relay.damus.io ... --mirror-url http://127.0.0.1:8898/<bundle>/`.
+3. Publish with `publish_catalog.py --mirror-url http://127.0.0.1:8898/<bundle>/` (uses the built-in
+   live relays, answering NIP-42 AUTH when a relay requests it) or pass explicit `--relay` values.
 4. Start a second profile: `UNBURNED_DATA=/tmp/profile python unburned.py --no-browser --port 8790`
    with `catalog_source=nostr`, `catalog_publishers` containing that npub, and `catalog_relays`
    containing the relay. The app should discover the event, try the torrent, fall back to the HTTP

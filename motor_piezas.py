@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-motor_piezas.py - El motor propio: baja y comparte sin necesitar qBittorrent.
+motor_piezas.py - El motor propio de Unburned: baja y comparte libros.
 
 Hace tres cosas (un mismo torrent puede tener de las tres):
   - archivos sueltos de un torrent, o el torrent completo, directo a tu carpeta de descarga;
@@ -48,7 +48,7 @@ def disponible():
 
 class Motor:
     def __init__(self, dir_datos, carpeta_libros, puerto=6891, nombre_de=None, escribir=print, vecinos=None,
-                 clave_de=None, quiere_extra=None, al_terminar=None, pieces_root=None):
+                 clave_de=None, quiere_extra=None, al_terminar=None, pieces_root=None, dht_nodes=None):
         if lt is None:
             raise RuntimeError("Falta libtorrent: instala con «pip install libtorrent».")
         self.dir = dir_datos
@@ -92,6 +92,20 @@ class Motor:
             "active_downloads": 40, "active_seeds": 1000, "active_limit": 1200, "alert_queue_size": 20000,
             "user_agent": "Unburned/1.0 libtorrent/" + lt.__version__,
         })
+        for node in dht_nodes or []:
+            try:
+                host, port = node[0], int(node[1])
+                if hasattr(self.ses, "add_dht_node"):
+                    self.ses.add_dht_node((str(host), port))
+            except Exception:  # noqa: BLE001 - optional DHT bootstrap hint
+                pass
+        if dht_nodes:
+            try:
+                self.ses.apply_settings({
+                    "dht_bootstrap_nodes": ",".join(f"{str(h)}:{int(p)}" for h, p in dht_nodes if str(h) and int(p) > 0)
+                })
+            except Exception:  # noqa: BLE001 - unsupported/old libtorrent setting
+                pass
         self._cargar()
         self.vivo = True
         self.hilo = threading.Thread(target=self._bucle, daemon=True)
@@ -223,6 +237,18 @@ class Motor:
                 atp.renamed_files = {int(i): a["nombre"] for i, a in t["archivos"].items()}
         if not atp.peers and "magnet" in t:
             atp.peers = lt.parse_magnet_uri(t["magnet"]).peers  # los que traiga el propio enlace
+        if torrent_bytes and t.get("magnet"):
+            try:
+                mp = lt.parse_magnet_uri(t["magnet"])
+                extra_trackers = list(getattr(mp, "trackers", None) or [])
+                if extra_trackers:
+                    current = list(getattr(atp, "trackers", None) or [])
+                    for tr in extra_trackers:
+                        if tr not in current:
+                            current.append(tr)
+                    atp.trackers = current
+            except Exception:  # noqa: BLE001 - magnet might have malformed tracker hints
+                pass
         atp.save_path = self._base(h)
         atp.flags &= ~lt.torrent_flags.paused
         if carpeta:
@@ -1171,5 +1197,28 @@ class Motor:
 
     def libros_listos(self):
         with self.lock:
-            return [lb for t in self.trabajos.values() for lb in t["libros"].values()
+            return [dict(lb, btih=h) for h, t in self.trabajos.items() for lb in t["libros"].values()
                     if lb["estado"] == "listo" and lb.get("ruta_local")]
+
+    def libros_pendientes(self):
+        """Libros de piezas que aún se están bajando (o fallaron), para mostrarlos en la biblioteca."""
+        out = []
+        with self.lock:
+            for h, t in self.trabajos.items():
+                if t.get("catalogo") or t.get("todo") or t.get("pedido") or t.get("rangos"):
+                    continue
+                hd = self.handles.get(h)
+                st = hd.status() if hd and hd.is_valid() else None
+                tengo = self.tengo(hd) if st and st.has_metadata else []
+                for lb in t["libros"].values():
+                    if lb["estado"] == "listo" or lb.get("ruta_local"):
+                        continue
+                    prog = 0.0
+                    p = lb.get("_p") or []
+                    if p and tengo:
+                        prog = min(0.999, sum(1 for i in p if i < len(tengo) and tengo[i]) / max(1, len(p)))
+                    out.append({"md5": lb["md5"], "titulo": lb.get("titulo") or lb["md5"],
+                                "autor": lb.get("autor") or "", "archivo": self.nombre_de(lb),
+                                "tam": lb.get("tam") or 0, "estado": lb["estado"],
+                                "error": lb.get("error") or "", "progreso": round(prog, 3), "btih": h})
+        return out

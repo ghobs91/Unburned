@@ -45,7 +45,8 @@ def test_gen_key_and_dry_run(tmp_path):
     export = _make_export(tmp_path)
     out_dir = tmp_path / "out"
     r2 = _run("--catalog", export, "--key-file", key, "--sequence", "0", "--output-dir", out_dir,
-              "--mirror-url", "https://mirror.example/catalog/", "--dry-run", "--print-event")
+              "--mirror-url", "https://mirror.example/catalog/",
+              "--tracker", "udp://tracker.example:6969/announce", "--dry-run", "--print-event")
     assert r2.returncode == 0, r2.stderr
     info = dict(line.split(": ", 1) for line in r2.stdout.splitlines() if ": " in line and not line.startswith("{"))
     bundle = out_dir / cp.bundle_name(pub, 0)
@@ -66,9 +67,11 @@ def test_gen_key_and_dry_run(tmp_path):
     event_line = next(line for line in r2.stdout.splitlines() if line.startswith("{") and '"kind"' in line)
     event = json.loads(event_line)
     parsed = cp.parse_announcement_event(event)
-    assert parsed["pubkey"] == pub and parsed["sequence"] == 0
+    assert parsed["pubkey"] == pub and parsed["npub"] == cp.npub_encode(pub)
+    assert parsed["sequence"] == 0
     assert parsed["manifest_sha256"] == digest and parsed["infohash"] == info["infohash"]
     assert parsed["files"] == ["manifest.json", "shards/lang-es.sqlite"]
+    assert parsed["trackers"] == ["udp://tracker.example:6969/announce"]
     assert manifest["format"] == cp.CATALOG_FORMAT
     assert manifest["catalog"]["shards"][0]["id"] == "lang-es"
 
@@ -111,3 +114,26 @@ def test_snapshot_catalog_query_shim(tmp_path):
     assert res["total"] == 1 and res["resultados"][0]["md5"] == "abc123"
     assert snap.book("abc123")["detalles"]["stripped_description_best"] == ""
     assert snap.info()["libros"] == 1
+
+
+def test_publish_existing_bundle(tmp_path):
+    key = tmp_path / "publisher.key"
+    assert _run("--gen-key", "--key-file", key).returncode == 0
+    export = _make_export(tmp_path)
+    out_dir = tmp_path / "out"
+    args = ["--catalog", export, "--key-file", key, "--sequence", "0", "--output-dir", out_dir,
+            "--tracker", "udp://tracker.example:6969/announce"]
+    assert _run(*args, "--dry-run").returncode == 0
+    pub = cp.pubkey_from_private(key.read_text().strip())
+    bundle = out_dir / cp.bundle_name(pub, 0)
+    r = _run("--bundle", bundle, "--key-file", key, "--dry-run", "--print-event",
+             "--tracker", "udp://tracker.example:6969/announce")
+    assert r.returncode == 0, r.stderr
+    event = json.loads(next(line for line in r.stdout.splitlines() if line.startswith("{") and '"kind"' in line))
+    parsed = cp.parse_announcement_event(event)
+    assert parsed["sequence"] == 0 and parsed["pubkey"] == pub
+    assert parsed["trackers"] == ["udp://tracker.example:6969/announce"]
+    # different hints would make a different torrent: refuse rather than mismatch event and file
+    bad = _run("--bundle", bundle, "--key-file", key, "--dry-run",
+               "--tracker", "udp://other.example:6969/announce")
+    assert bad.returncode == 2 and "does not match" in bad.stderr
