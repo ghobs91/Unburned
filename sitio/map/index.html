@@ -12,8 +12,6 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Map · The Unburned">
-<meta property="og:image" content="https://theunburned.org/social.jpg">
-<meta name="twitter:card" content="summary_large_image">
 <style>
 html{scrollbar-gutter:stable}
 :root{--fondo:#14110d;--fondo2:#1c1813;--carta:#221d17;--linea:#3a3128;--tinta:#f3ece2;--suave:#b9ad9c;--tenue:#8a7f70;--ambar:#f59e0b;--ambar2:#fbbf24;
@@ -94,7 +92,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
     <a href="../community/" data-n="comunidad">Community</a>
     <a href="../map/" data-n="mapa">Map</a>
     <a href="../guardians/" data-n="guardianes">Guardians</a>
-    <a href="https://git.theunburned.org/theunburned/unburned" data-n="codigo">Code</a>
+    <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
   <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
@@ -116,8 +114,9 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
   <div class="panel" id="panel"></div>
 </main>
 <div class="globo" id="globo"></div>
+<script src="../config.js"></script>
 <script>
-const API = "https://catalog.theunburned.org";
+const API = window.UNBURNED.api;
 const EN = {tuyo:"yours", tuya:"yours", tu:"you", d_tuyas:"Your pieces are the amber ones.", cubre:"{p}% kept by {n} on The Unburned", tiene_p:"{n} pieces ({p}%)", pieza_i:"Piece {i} of {n}", piezas_r:"Pieces {a}–{b} of {n}", d_grupo:"Too many pieces to draw one by one: each square is {g} pieces.", d_sin_pieza:"We don't have this torrent's piece size yet, so it is drawn by blocks for now.", d_pieza:"Each square is one piece ({p}). Whoever donates space keeps a block of ~1 GB = {n} pieces in a row.", mapa:"Map", inicio:"Home", comunidad:"Community", guardianes:"Guardians", descargar:"Download", titulo:"Every torrent, today.",
   intro:"Each square is one public library torrent, coloured by how many people seed it today (checked every day with the tracker). A white ring means people using The Unburned keep blocks of it. Click any square to see its blocks and who keeps them.",
   l0:"nobody seeds it", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"more than 10", lg:"kept by The Unburned users", solo:"Only torrents we keep pieces of",
@@ -297,6 +296,7 @@ function idioma(l) {
 $("#idioma").addEventListener("change", () => idioma($("#idioma").value));
 let g0 = null; try { g0 = localStorage.getItem("idioma"); } catch (_) {}
 idioma(g0 || (navigator.language || "en").slice(0, 2));
+window.UNBURNED.apply();
 fetch(API + "/api/c/map").then(r => r.json()).then(async d => {
   D = d; cifras(); dibujar();
   if (/^[0-9a-f]{40}$/.test(MIAS.btih)) {

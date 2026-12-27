@@ -8,9 +8,6 @@
 <meta name="description" content="Pick exactly the books you want from the public book torrents, read them, and keep them alive by sharing. Free, open source, independent.">
 <meta property="og:title" content="The Unburned">
 <meta property="og:description" content="Keep what you read. Share what you keep.">
-<meta property="og:image" content="https://theunburned.org/social.jpg">
-<meta property="og:url" content="https://theunburned.org/">
-<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#14110d">
 <link rel="icon" href="logo.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -269,7 +266,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <a href="community/" data-t="nav.comunidad">Community</a>
     <a href="map/" data-t="nav.mapa">Map</a>
     <a href="guardians/" data-t="nav.guardianes">Guardians</a>
-    <a href="https://git.theunburned.org/theunburned/unburned" data-t="nav.codigo">Code</a>
+    <a href="#" data-repo data-t="nav.codigo">Code</a>
     <a href="#download" data-t="nav.descargar" class="dl">Download</a>
   </nav>
   <select class="idioma" id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
@@ -418,7 +415,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
       <div class="cifra"><b>0</b><span data-t="obj.c4">accounts or paywalls</span></div>
     </div>
     <ul class="objetivos">
-      <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.1.t">Pick and download only what you want</b><small data-t="obj.1.p">Search, lists, rules, built-in download engine, qBittorrent optional, built-in reader, covers.</small></div></li>
+      <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.1.t">Pick and download only what you want</b><small data-t="obj.1.p">Search, lists, rules, built-in download engine, built-in reader, covers.</small></div></li>
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.2.t">Piece engine for giant packages</b><small data-t="obj.2.p">Single books out of multi-terabyte archives, verified and seeded.</small></div></li>
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.3.t">Full public catalog online</b><small data-t="obj.3.p">All 157 million records, books and papers, searchable in under a second.</small></div></li>
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.7.t">Public release</b><small data-t="obj.7.p">Open code on our own server, built in public for Windows, Linux, macOS and Docker.</small></div></li>
@@ -437,7 +434,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <div class="descargas">
       <div class="descarga"><div class="ico-os">🪟</div><h3>Windows</h3><p data-t="des.win">One file. Double-click and it opens in your browser. No Python needed.</p><a class="boton primario" data-enlace="exe" href="#" data-t="des.bajar">Download .exe</a></div>
       <div class="descarga"><div class="ico-os">🐍</div><h3 data-t="des.src.t">Without the .exe</h3><p data-t="des.src">Windows, Linux or macOS with Python 3.9 to 3.13. Unzip it and run the launcher: the first run installs everything by itself.</p><code>Unburned.bat</code><code>./unburned.sh</code><a class="boton segundo" data-enlace="exe" href="#" data-t="des.bajar2">Download .tar.gz / .zip</a></div>
-      <div class="descarga"><div class="ico-os">🐳</div><h3>Docker · NAS</h3><p data-t="des.docker">Runs together with qBittorrent on your server, protected with a password.</p><code>docker compose up -d</code><a class="boton segundo" data-enlace="docker" href="#" data-t="des.guia">Setup guide</a></div>
+      <div class="descarga"><div class="ico-os">🐳</div><h3>Docker · NAS</h3><p data-t="des.docker">Runs on your server, protected with a password.</p><code>docker compose up -d</code><a class="boton segundo" data-enlace="docker" href="#" data-t="des.guia">Setup guide</a></div>
     </div>
     <div class="verificar">
       <div class="sello">🔏</div>
@@ -446,10 +443,10 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
         <p data-t="des.ver.p">Every file is built by the project's public workflow from the tagged source code, never on someone's own computer. Compare the fingerprint of what you downloaded with this one:</p>
         <code id="huella">SHA-256 Unburned.exe · 7186a88eab729e5a5f8d1d856df62015b65dc01e7bf830924ad0d53a597c6baf</code>
         <code>certutil -hashfile Unburned.exe SHA256</code>
-        <div class="enlaces"><a href="https://git.theunburned.org/theunburned/unburned/src/branch/main/.forgejo/workflows/build.yml" data-t="des.ver.receta">Build recipe</a><a href="https://git.theunburned.org/theunburned/unburned/actions" data-t="des.ver.registro">Build logs</a><a href="https://git.theunburned.org/theunburned/unburned/releases" data-t="des.ver.notas">All versions</a><a href="https://git.theunburned.org/theunburned/unburned" data-t="des.codigo">Source code</a></div>
+        <div class="enlaces"><a href="#" data-repo="src/branch/main/.forgejo/workflows/build.yml" data-t="des.ver.receta">Build recipe</a><a href="#" data-repo="actions" data-t="des.ver.registro">Build logs</a><a href="#" data-repo="releases" data-t="des.ver.notas">All versions</a><a href="#" data-repo data-t="des.codigo">Source code</a></div>
       </div>
     </div>
-    <p class="requisito" data-h="des.req">Nothing else to install. If you already use <a href="https://www.qbittorrent.org/" rel="noopener">qBittorrent</a> 4.5 or newer, the app can use it too.</p>
+    <p class="requisito" data-h="des.req">Nothing else to install: the app downloads and shares by itself.</p>
     <p class="requisito" data-h="des.https"><b>Does your app say “the secure connection (https) failed”?</b> That was a bug in 1.4.3 and older on some Windows PCs. Download the latest version here by hand, because the Update button in the old one can fail for the same reason.</p>
   </div>
 </section>
@@ -491,7 +488,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <details><summary data-t="faq.3.q">Is it safe? Is my IP visible?</summary><p data-t="faq.3.a">The app is open source, so anyone can check what it does. Like any torrent, when you download and share, your IP is visible to the other people in that swarm. Depending on where you live, you may want to use a VPN. Each person is responsible for what they download.</p></details>
     <details><summary data-t="faq.4.q">Why do I have to keep sharing?</summary><p data-t="faq.4.a">You don't have to. But a book only survives if someone keeps a copy online. The app shares while it's open, and it suggests torrents that are about to die. Helping is optional, and it makes all the difference.</p></details>
     <details><summary data-t="faq.5.q">Why is the catalog server not open source?</summary><p data-t="faq.5.a">The app you run, the piece engine and the interface are free software (AGPL-3.0). How the central catalog server is operated stays private for the safety of the people running it. The goal is to publish the catalog itself as a torrent so anyone can host a mirror.</p></details>
-    <details><summary data-t="faq.7.q">Can I trust the .exe?</summary><p data-t="faq.7.a">You don't have to trust us: check it. The .exe is built by a public workflow from the open source code, and its SHA-256 fingerprint is published with every version. It needs no admin rights, installs no services, only talks to the catalog and the torrent network (and your qBittorrent, if you use it), and you remove it by deleting its folder. Windows may warn about an unknown publisher because the file isn't code-signed yet; prefer not to run it? Use the command-line version or Docker.</p></details>
+    <details><summary data-t="faq.7.q">Can I trust the .exe?</summary><p data-t="faq.7.a">You don't have to trust us: check it. The .exe is built by a public workflow from the open source code, and its SHA-256 fingerprint is published with every version. It needs no admin rights, installs no services, only talks to the catalog and the torrent network , and you remove it by deleting its folder. Windows may warn about an unknown publisher because the file isn't code-signed yet; prefer not to run it? Use the command-line version or Docker.</p></details>
     <details><summary data-t="faq.8.q">What does the app send, and to whom?</summary><p data-t="faq.8.a">Your searches go to the catalog server, which keeps no IP addresses. To show titles and covers, the app asks the catalog about your files by their hash. That is all by default. If you turn on anonymous stats in Settings, it also sends every 30 minutes how much you seed, which torrent pieces you hold and which files match the catalog, with a random id. Your lists and rules never leave your computer.</p></details>
     <details><summary data-t="faq.9.q">How do comments work without an account?</summary><p data-t="faq.9.a">You pick a nickname and get a secret token. That token is your login: no email, no password, no phone. Keep it safe, because whoever has it can post as you, and if you lose it nobody can recover it. You can delete your nickname at any time.</p></details>
     <details><summary data-t="faq.10.q">What happens if the catalog server goes down?</summary><p data-t="faq.10.a">Books you already have keep working and keep seeding: they're on your disk and in the swarm. The app can use several catalog mirrors (Settings → Catalog server), and the goal is to publish the catalog itself as a torrent so anyone can run one.</p></details>
@@ -509,14 +506,16 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
       <a data-enlace="codigo" href="#" data-t="pie.codigo">Source code</a>
       <a href="community/" data-t="nav.comunidad">Community</a>
       <a href="#support" data-t="pie.apoyo">Support</a>
-      <a href="mailto:theunburned@qrypty.com"><span data-t="pie.contacto">Contact</span>: theunburned@qrypty.com</a>
+      <a data-contact href="#" hidden></a>
     </div>
   </div>
 </footer>
 
+<script src="config.js"></script>
 <script>
-// Enlaces: rellenar cuando exista el repositorio. Si están vacíos, el botón sale como "Pronto".
-const ENLACES = { exe: "https://git.theunburned.org/theunburned/unburned/releases/latest", codigo: "https://git.theunburned.org/theunburned/unburned", docker: "https://git.theunburned.org/theunburned/unburned#docker" };
+// Enlaces: rellenar sitio/config.js para apuntar al repositorio. Si están vacíos, el botón sale como "Pronto".
+const R = window.UNBURNED;
+const ENLACES = { exe: R.repoUrl("releases/latest"), codigo: R.repo, docker: R.repo ? R.repo + "#docker" : "" };
 let LANG_ACTUAL = "en", COLS = null, TODAS = false;
 
 const T = {
@@ -532,7 +531,7 @@ es: {
  "faq.8.q":"¿Qué manda el programa, y a quién?","faq.8.a":"Tus búsquedas van al servidor del catálogo, que no guarda direcciones IP. Para ponerles título y portada, el programa le pregunta al catálogo por tus archivos usando su huella. Por defecto es todo. Si enciendes las estadísticas anónimas en Ajustes, cada 30 minutos manda también cuánto compartes, qué piezas de torrent tienes y qué archivos coinciden con el catálogo, con un id al azar. Tus listas y reglas nunca salen de tu computadora.",
  "faq.9.q":"¿Cómo funcionan los comentarios sin cuenta?","faq.9.a":"Eliges un apodo y te llevas un token secreto. Ese token es tu acceso: sin correo, sin contraseña, sin teléfono. Guárdalo bien, porque quien lo tenga puede publicar como tú, y si lo pierdes nadie lo puede recuperar. Puedes borrar tu apodo cuando quieras.",
  "faq.10.q":"¿Qué pasa si se cae el servidor del catálogo?","faq.10.a":"Los libros que ya tienes siguen funcionando y compartiéndose: están en tu disco y en el enjambre. El programa puede usar varios espejos del catálogo (Ajustes → Servidor del catálogo), y la meta es publicar el catálogo mismo como torrent para que cualquiera monte uno.",
- "faq.7.q":"¿Puedo confiar en el .exe?","faq.7.a":"No tienes que confiar en nosotros: compruébalo. El .exe lo compila un flujo público a partir del código abierto y su huella SHA-256 se publica con cada versión. No pide permisos de administrador, no instala servicios, solo habla con el catálogo y la red de torrents (y con tu qBittorrent, si lo usas), y se quita borrando su carpeta. Windows puede avisar de «editor desconocido» porque aún no está firmado; si prefieres no correrlo, usa la versión de línea de comandos o Docker.",
+ "faq.7.q":"¿Puedo confiar en el .exe?","faq.7.a":"No tienes que confiar en nosotros: compruébalo. El .exe lo compila un flujo público a partir del código abierto y su huella SHA-256 se publica con cada versión. No pide permisos de administrador, no instala servicios, solo habla con el catálogo y la red de torrents , y se quita borrando su carpeta. Windows puede avisar de «editor desconocido» porque aún no está firmado; si prefieres no correrlo, usa la versión de línea de comandos o Docker.",
  "hist.ante":"Nuestra historia","hist.titulo":"Las bibliotecas arden. Las copias sobreviven.",
  "hist.p1":"Desde que existen las bibliotecas existen los incendios. La lección siempre fue la misma: un libro guardado en un solo lugar puede perderse en una noche. Un libro copiado muchas veces, en muchas manos, sobrevive.",
  "hist.h1.c":"Antigüedad","hist.h1.t":"Alejandría","hist.h1.p":"La mayor biblioteca del mundo antiguo se fue apagando entre incendios, guerras y abandono. Mucho de lo que guardaba existe hoy solo porque alguien, en algún lugar, había hecho una copia.",
@@ -567,7 +566,7 @@ es: {
  "apo.don.pronto":"Las direcciones para donar llegan muy pronto. Mientras, compartir (seedear) es la mejor donación.",
  "apo.copiar":"Copiar","apo.copiado":"¡Copiado!","apo.abrir":"Abrir","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"cuentas o pagos",
  "obj.hecho":"Hecho","obj.ahora":"Ahora","obj.luego":"Después",
- "obj.1.t":"Elegir y bajar solo lo que quieres","obj.1.p":"Búsqueda, listas, reglas, motor de descarga propio, qBittorrent opcional, lector integrado, portadas.",
+ "obj.1.t":"Elegir y bajar solo lo que quieres","obj.1.p":"Búsqueda, listas, reglas, motor de descarga propio, lector integrado, portadas.",
  "obj.2.t":"Motor de piezas para paquetes gigantes","obj.2.p":"Libros sueltos sacados de archivos de varios terabytes, verificados y compartidos.",
  "obj.3.t":"Catálogo público completo en línea","obj.3.p":"Los 157 millones de registros, libros y artículos, con búsqueda en menos de un segundo.",
  "obj.4.t":"Cada libro con al menos 3 seeders","obj.4.p":"Un mapa público de la salud de los torrents y un empujón de la comunidad para adoptar los más débiles.",
@@ -576,8 +575,8 @@ es: {
  "des.ante":"Descargar","des.titulo":"Consigue The Unburned.",
  "des.win":"Un solo archivo. Doble clic y se abre en tu navegador. No necesita Python.","des.bajar":"Bajar .exe",
  "des.src.t":"Sin el .exe","des.src":"Windows, Linux o macOS con Python 3.9 a 3.13. Descomprímelo y abre el lanzador: la primera vez instala todo solo.","des.codigo":"Código fuente",
- "des.docker":"Corre junto con qBittorrent en tu servidor, protegido con contraseña.","des.guia":"Guía de instalación",
- "des.req":"No hay que instalar nada más. Si ya usas <a href=\"https://www.qbittorrent.org/\" rel=\"noopener\">qBittorrent</a> 4.5 o más nuevo, el programa también puede usarlo.",
+ "des.docker":"Corre en tu servidor, protegido con contraseña.","des.guia":"Guía de instalación",
+ "des.req":"No hay que instalar nada más: el programa baja y comparte solo.",
  "des.https":"<b>¿Tu programa dice «falló la conexión segura (https)»?</b> Era un error de la 1.4.3 y anteriores en algunas PC con Windows. Baja aquí la última versión a mano, porque el botón de actualizar de la vieja puede fallar por lo mismo.",
  "des.pronto":"Pronto",
  "apo.ante":"Apoyo","apo.titulo":"Gratis para siempre. Vivo gracias a ti.",
@@ -612,7 +611,7 @@ pt: {
  "faq.8.q":"O que o app envia, e para quem?","faq.8.a":"Suas buscas vão ao servidor do catálogo, que não guarda endereços IP. Para mostrar título e capa, o app pergunta ao catálogo sobre seus arquivos usando a impressão deles. Por padrão é só isso. Se você ligar as estatísticas anônimas em Ajustes, a cada 30 minutos ele envia também quanto você semeia, quais peças de torrent tem e quais arquivos conferem com o catálogo, com um id aleatório. Suas listas e regras nunca saem do seu computador.",
  "faq.9.q":"Como funcionam os comentários sem conta?","faq.9.a":"Você escolhe um apelido e recebe um token secreto. Esse token é o seu acesso: sem e-mail, sem senha, sem telefone. Guarde bem, porque quem o tiver pode publicar como você, e se perder ninguém recupera. Você pode apagar seu apelido quando quiser.",
  "faq.10.q":"E se o servidor do catálogo cair?","faq.10.a":"Os livros que você já tem continuam funcionando e sendo compartilhados: estão no seu disco e no enxame. O app pode usar vários espelhos do catálogo (Ajustes → Servidor do catálogo), e a meta é publicar o próprio catálogo como torrent para que qualquer um rode um.",
- "faq.7.q":"Posso confiar no .exe?","faq.7.a":"Você não precisa confiar em nós: confira. O .exe é compilado por um fluxo público a partir do código aberto e sua impressão SHA-256 é publicada em cada versão. Não pede administrador, não instala serviços, só fala com o catálogo e a rede de torrents (e com o seu qBittorrent, se você usar), e sai apagando a pasta. O Windows pode avisar de «editor desconhecido» porque ainda não é assinado; se preferir, use a versão de linha de comando ou o Docker.",
+ "faq.7.q":"Posso confiar no .exe?","faq.7.a":"Você não precisa confiar em nós: confira. O .exe é compilado por um fluxo público a partir do código aberto e sua impressão SHA-256 é publicada em cada versão. Não pede administrador, não instala serviços, só fala com o catálogo e a rede de torrents , e sai apagando a pasta. O Windows pode avisar de «editor desconhecido» porque ainda não é assinado; se preferir, use a versão de linha de comando ou o Docker.",
  "hist.ante":"Nossa história","hist.titulo":"Bibliotecas queimam. Cópias sobrevivem.",
  "hist.p1":"Desde que existem bibliotecas existem incêndios. A lição sempre foi a mesma: um livro guardado num só lugar pode se perder numa noite. Um livro copiado muitas vezes, em muitas mãos, sobrevive.",
  "hist.h1.c":"Antiguidade","hist.h1.t":"Alexandria","hist.h1.p":"A maior biblioteca do mundo antigo foi se apagando entre incêndios, guerras e abandono. Muito do que ela guardava existe hoje só porque alguém, em algum lugar, tinha feito uma cópia.",
@@ -647,7 +646,7 @@ pt: {
  "apo.don.pronto":"Os endereços para doação chegam muito em breve. Enquanto isso, compartilhar (semear) é a melhor doação.",
  "apo.copiar":"Copiar","apo.copiado":"Copiado!","apo.abrir":"Abrir","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"contas ou pagamentos",
  "obj.hecho":"Feito","obj.ahora":"Agora","obj.luego":"Depois",
- "obj.1.t":"Escolher e baixar só o que você quer","obj.1.p":"Busca, listas, regras, motor de download próprio, qBittorrent opcional, leitor integrado, capas.",
+ "obj.1.t":"Escolher e baixar só o que você quer","obj.1.p":"Busca, listas, regras, motor de download próprio, leitor integrado, capas.",
  "obj.2.t":"Motor de peças para pacotes gigantes","obj.2.p":"Livros avulsos tirados de arquivos de vários terabytes, verificados e compartilhados.",
  "obj.3.t":"Catálogo público completo online","obj.3.p":"Os 157 milhões de registros, livros e artigos, com busca em menos de um segundo.",
  "obj.4.t":"Cada livro com pelo menos 3 seeders","obj.4.p":"Um mapa público da saúde dos torrents e um empurrão da comunidade para adotar os mais fracos.",
@@ -656,8 +655,8 @@ pt: {
  "des.ante":"Baixar","des.titulo":"Baixe The Unburned.",
  "des.win":"Um único arquivo. Clique duas vezes e abre no seu navegador. Não precisa de Python.","des.bajar":"Baixar .exe",
  "des.src.t":"Sem o .exe","des.src":"Windows, Linux ou macOS com Python 3.9 a 3.13. Descompacte e abra o lançador: na primeira vez instala tudo sozinho.","des.codigo":"Código-fonte",
- "des.docker":"Roda junto com o qBittorrent no seu servidor, protegido por senha.","des.guia":"Guia de instalação",
- "des.req":"Não é preciso instalar mais nada. Se você já usa o <a href=\"https://www.qbittorrent.org/\" rel=\"noopener\">qBittorrent</a> 4.5 ou mais novo, o programa também pode usá-lo.",
+ "des.docker":"Roda no seu servidor, protegido por senha.","des.guia":"Guia de instalação",
+ "des.req":"Não é preciso instalar mais nada: o programa baixa e compartilha sozinho.",
  "des.https":"<b>Seu programa diz «a conexão segura (https) falhou»?</b> Era um erro da 1.4.3 e anteriores em alguns PCs com Windows. Baixe aqui a última versão manualmente, porque o botão de atualizar da antiga pode falhar pelo mesmo motivo.",
  "des.pronto":"Em breve",
  "apo.ante":"Apoio","apo.titulo":"Grátis para sempre. Vivo graças a você.",
@@ -709,10 +708,11 @@ $sel.addEventListener("change", () => idioma($sel.value));
 let guardado = null; try { guardado = localStorage.getItem("idioma"); } catch (_) {}
 const nav = (navigator.language || "en").slice(0, 2);
 idioma(guardado || (["es", "pt"].includes(nav) ? nav : "en"));
+window.UNBURNED.apply();
 
 
 // ---------------------------------------------------------------- datos en vivo
-const CATALOGO = "https://catalog.theunburned.org";
+const CATALOGO = window.UNBURNED.api;
 const tx = k => (LANG_ACTUAL === "en" ? EN : Object.assign({}, EN, T[LANG_ACTUAL]))[k] || k;
 const LOC = () => ({es: "es-MX", pt: "pt-BR"}[LANG_ACTUAL] || "en-US");
 const num = n => Number(n).toLocaleString(LOC());

@@ -147,7 +147,7 @@ html:has(.puerta:not([hidden])){overflow:hidden}
     <a href="../community/" data-n="comunidad">Community</a>
     <a href="../map/" data-n="mapa">Map</a>
     <a href="../guardians/" data-n="guardianes">Guardians</a>
-    <a href="https://git.theunburned.org/theunburned/unburned" data-n="codigo">Code</a>
+    <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
   <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
@@ -164,31 +164,32 @@ html:has(.puerta:not([hidden])){overflow:hidden}
     <select id="ord"><option value="relevancia" data-t="o1"></option><option value="nuevos" data-t="o2"></option><option value="antiguos" data-t="o3"></option></select></div>
   <div id="lista"></div>
   <div class="paginas" id="paginas" hidden><button class="boton segundo" id="ant" data-t="ant"></button><span id="pag"></span><button class="boton segundo" id="sig" data-t="sig"></button></div>
-  <p class="pie"><span data-t="pie"></span> <a href="mailto:theunburned@qrypty.com">theunburned@qrypty.com</a></p>
+  <p class="pie"><span data-t="pie"></span> <a data-contact href="#" hidden></a></p>
 </main>
 <div class="puerta" id="puerta" role="dialog" aria-modal="true" aria-labelledby="pt" hidden><div><img src="../logo.svg" alt=""><h2 id="pt" data-t="h1"></h2><p data-t="h2"></p><div id="ts"></div><p class="er" id="pe" role="alert" hidden></p><button class="boton segundo" id="pr" data-t="h4" hidden></button></div></div>
 <dialog id="dlg" aria-labelledby="dt"><div class="tope"><button class="cerrar" id="x"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div><div id="det" tabindex="-1" autofocus></div></dialog>
+<script src="../config.js"></script>
 <script>
-const API = "https://catalog.theunburned.org";
+const API = window.UNBURNED.api;
 const T = {
  en: {titulo:"Find a book", intro:"See if it is in the library and how many people are keeping it alive.", ph:"Title, author or ISBN", buscar:"Search", lupa:"Searching…",
-  n:"{n} results", h1:"One moment", h2:"We check that you are a person, so nobody can copy the whole catalog with a bot.", h3:"The check could not be completed. If you block scripts, allow challenges.cloudflare.com.", h4:"Try again", nt:"More than {n} results", pr:"showing the best {n}", quitar:"Clear filters", n0:"Nothing found. Try fewer words, or only the author's surname.", err:"The catalog didn't answer. Try again in a moment.", err429:"Too many searches in a row. Wait a minute and try again.",
+  n:"{n} results", h1:"One moment", h2:"We check that you are a person, so nobody can copy the whole catalog with a bot.", h3:"The check could not be completed. Try again.", h4:"Try again", h5:"This catalog requires verification, but no verification key is configured on this site.", nt:"More than {n} results", pr:"showing the best {n}", quitar:"Clear filters", n0:"Nothing found. Try fewer words, or only the author's surname.", err:"The catalog didn't answer. Try again in a moment.", err429:"Too many searches in a row. Wait a minute and try again.",
   idi:"Language", fmt:"Format", o1:"Best match", o2:"Newest first", o3:"Oldest first", ant:"Previous", sig:"Next", pag:"Page {a} of {b}", sin:"Not in any torrent", cerrar:"Close", st:"Untitled",
   donde:"Where it is kept", s0:"Nobody seen sharing it", s1:"1 person sharing it", sn:"{n} people sharing it", ss:"Seeders unknown", mapa:"View map", mas:"Read more", menos:"Read less", como:"How to get it",
   p1:"Download The Unburned (Windows, or from the source code).", p2:"Copy this book's code and paste it in the app's search box.", p3:"Download only this book. Keeping the app open helps others get it too.",
-  bajar:"Get the app", copiar:"Copy the code", copiado:"Copied ✓", nodisp:"This one is listed in the catalog, but no public torrent has it, so the app can't download it.", pie:"This page only shows catalog information. It does not host or deliver files. Contact and claims:"},
+  bajar:"Get the app", copiar:"Copy the code", copiado:"Copied ✓", nodisp:"This one is listed in the catalog, but no public torrent has it, so the app can't download it.", pie:"This page only shows catalog information. It does not host or deliver files."},
  es: {titulo:"Encuentra un libro", intro:"Mira si está en la biblioteca y cuántas personas lo mantienen vivo.", ph:"Título, autor o ISBN", buscar:"Buscar", lupa:"Buscando…",
-  n:"{n} resultados", h1:"Un momento", h2:"Comprobamos que eres una persona, para que nadie copie todo el catálogo con un robot.", h3:"No se pudo completar la comprobación. Si bloqueas scripts, permite challenges.cloudflare.com.", h4:"Intentar de nuevo", nt:"Más de {n} resultados", pr:"se muestran los {n} más parecidos", quitar:"Quitar filtros", n0:"No encontré nada. Prueba con menos palabras o solo con el apellido del autor.", err:"El catálogo no respondió. Intenta de nuevo en un momento.", err429:"Demasiadas búsquedas seguidas. Espera un minuto e intenta de nuevo.",
+  n:"{n} resultados", h1:"Un momento", h2:"Comprobamos que eres una persona, para que nadie copie todo el catálogo con un robot.", h3:"No se pudo completar la comprobación. Intenta de nuevo.", h4:"Intentar de nuevo", h5:"Este catálogo requiere verificación, pero este sitio no tiene una clave de verificación configurada.", nt:"Más de {n} resultados", pr:"se muestran los {n} más parecidos", quitar:"Quitar filtros", n0:"No encontré nada. Prueba con menos palabras o solo con el apellido del autor.", err:"El catálogo no respondió. Intenta de nuevo en un momento.", err429:"Demasiadas búsquedas seguidas. Espera un minuto e intenta de nuevo.",
   idi:"Idioma", fmt:"Formato", o1:"Más parecidos", o2:"Más nuevos", o3:"Más antiguos", ant:"Anterior", sig:"Siguiente", pag:"Página {a} de {b}", sin:"No está en ningún torrent", cerrar:"Cerrar", st:"Sin título",
   donde:"Dónde está guardado", s0:"No se vio a nadie compartiéndolo", s1:"1 persona lo comparte", sn:"{n} personas lo comparten", ss:"No se sabe cuántos lo comparten", mapa:"Ver en el mapa", mas:"Leer más", menos:"Leer menos", como:"Cómo obtenerlo",
   p1:"Descarga The Unburned (Windows, o desde el código fuente).", p2:"Copia el código de este libro y pégalo en el buscador del programa.", p3:"Baja solo este libro. Si dejas abierto el programa, ayudas a que otros también lo consigan.",
-  bajar:"Descargar el programa", copiar:"Copiar el código", copiado:"Copiado ✓", nodisp:"Este aparece en el catálogo, pero ningún torrent público lo tiene, así que el programa no puede bajarlo.", pie:"Esta página solo muestra información del catálogo. No aloja ni entrega archivos. Contacto y reclamos:"},
+  bajar:"Descargar el programa", copiar:"Copiar el código", copiado:"Copiado ✓", nodisp:"Este aparece en el catálogo, pero ningún torrent público lo tiene, así que el programa no puede bajarlo.", pie:"Esta página solo muestra información del catálogo. No aloja ni entrega archivos."},
  pt: {titulo:"Encontre um livro", intro:"Veja se ele está na biblioteca e quantas pessoas o mantêm vivo.", ph:"Título, autor ou ISBN", buscar:"Buscar", lupa:"Buscando…",
-  n:"{n} resultados", h1:"Um momento", h2:"Verificamos que você é uma pessoa, para que ninguém copie todo o catálogo com um robô.", h3:"Não foi possível concluir a verificação. Se você bloqueia scripts, permita challenges.cloudflare.com.", h4:"Tentar de novo", nt:"Mais de {n} resultados", pr:"mostrando os {n} mais parecidos", quitar:"Limpar filtros", n0:"Nada encontrado. Tente menos palavras ou só o sobrenome do autor.", err:"O catálogo não respondeu. Tente de novo em instantes.", err429:"Buscas demais seguidas. Espere um minuto e tente de novo.",
+  n:"{n} resultados", h1:"Um momento", h2:"Verificamos que você é uma pessoa, para que ninguém copie todo o catálogo com um robô.", h3:"Não foi possível concluir a verificação. Tente de novo.", h4:"Tentar de novo", h5:"Este catálogo requer verificação, mas este site não tem uma chave de verificação configurada.", nt:"Mais de {n} resultados", pr:"mostrando os {n} mais parecidos", quitar:"Limpar filtros", n0:"Nada encontrado. Tente menos palavras ou só o sobrenome do autor.", err:"O catálogo não respondeu. Tente de novo em instantes.", err429:"Buscas demais seguidas. Espere um minuto e tente de novo.",
   idi:"Idioma", fmt:"Formato", o1:"Mais parecidos", o2:"Mais novos", o3:"Mais antigos", ant:"Anterior", sig:"Próxima", pag:"Página {a} de {b}", sin:"Não está em nenhum torrent", cerrar:"Fechar", st:"Sem título",
   donde:"Onde está guardado", s0:"Ninguém visto compartilhando", s1:"1 pessoa compartilha", sn:"{n} pessoas compartilham", ss:"Não se sabe quantos compartilham", mapa:"Ver no mapa", mas:"Ler mais", menos:"Ler menos", como:"Como obter",
   p1:"Baixe o The Unburned (Windows, ou pelo código-fonte).", p2:"Copie o código deste livro e cole na busca do programa.", p3:"Baixe só este livro. Deixar o programa aberto ajuda outras pessoas a consegui-lo.",
-  bajar:"Baixar o programa", copiar:"Copiar o código", copiado:"Copiado ✓", nodisp:"Este aparece no catálogo, mas nenhum torrent público o tem, então o programa não pode baixá-lo.", pie:"Esta página só mostra informações do catálogo. Não hospeda nem entrega arquivos. Contato e reclamações:"}};
+  bajar:"Baixar o programa", copiar:"Copiar o código", copiado:"Copiado ✓", nodisp:"Este aparece no catálogo, mas nenhum torrent público o tem, então o programa não pode baixá-lo.", pie:"Esta página só mostra informações do catálogo. Não hospeda nem entrega arquivos."}};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let LANG = "en", D = null, LIBRO = null, VEZ = 0, VEZL = 0, ERR = "";
@@ -196,9 +197,26 @@ const t = (k, v) => { let s = T[LANG][k] ?? k; for (const [a, b] of Object.entri
 const num = x => Number(x || 0).toLocaleString(LANG);
 const tam = b => { b = +b || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (b >= 1000 && i < 4) { b /= 1000; i++; } return b.toFixed(b < 10 && i > 1 ? 1 : 0) + " " + u[i]; };
 const lengua = c => { try { return new Intl.DisplayNames([LANG], {type: "language"}).of(c); } catch (_) { return c; } };
-const tapa = l => `<div class="tapa"><span>${esc(l.extension || "")}</span><img loading="lazy" alt="" src="${API}/api/cover/${esc(l.md5)}"></div>`;
+function isbnPortada(l) {
+  const xs = String(l.isbn13 || "").split(/[,|;\s]+/).map(x => x.replace(/-/g, "").trim().toUpperCase()).filter(Boolean);
+  return xs.find(x => /^\d{13}$/.test(x)) || xs.find(x => /^(?:\d{9}[\dX]|\d{13})$/.test(x)) || "";
+}
+function fuentesTapa(l) {
+  const f = l.md5 ? [`${API}/api/cover/${encodeURIComponent(l.md5)}`] : [];
+  const isbn = isbnPortada(l);
+  if (isbn) f.push(`${API}/api/cover-isbn/${encodeURIComponent(isbn)}`);
+  return f;
+}
+function tapa(l) {
+  const f = fuentesTapa(l), img = f.length ? `<img loading="lazy" alt="" src="${esc(f[0])}" data-resto="${esc(JSON.stringify(f.slice(1)))}">` : "";
+  return `<div class="tapa"><span>${esc(l.extension || "")}</span>${img}</div>`;
+}
 const datos = l => [l.anio, (l.idiomas || "").split(",").filter(Boolean).map(lengua).join(", "), (l.extension || "").toUpperCase(), l.tamano ? tam(l.tamano) : ""].filter(Boolean).map(esc);
-document.addEventListener("error", e => { if (e.target.tagName === "IMG" && e.target.closest(".tapa")) e.target.remove(); }, true);
+document.addEventListener("error", e => {
+  if (e.target.tagName !== "IMG" || !e.target.closest(".tapa")) return;
+  const r = JSON.parse(e.target.dataset.resto || "[]");
+  if (r.length) { e.target.dataset.resto = JSON.stringify(r.slice(1)); e.target.src = r[0]; } else e.target.remove();
+}, true);
 // lo buscado va en el # de la dirección: se puede compartir y no queda en los registros de la página
 const est = () => new URLSearchParams(location.hash.slice(1));
 function ir(cambios, reemplaza) { const p = est(); for (const [k, v] of Object.entries(cambios)) v ? p.set(k, v) : p.delete(k);
@@ -211,11 +229,12 @@ async function leer() {
   if (/^[0-9a-f]{32}$/.test(md5)) { if (!LIBRO || LIBRO.md5 !== md5 || !$("#dlg").open) ficha(md5); } else { VEZL++; if ($("#dlg").open) $("#dlg").close(); }
 }
 // comprobación de persona (Cloudflare Turnstile) a pantalla completa, antes de buscar
-const SITIO = "0x4AAAAAAG24B-M0Qhsy2Wnm";
+const SITIO = window.UNBURNED.turnstile;
 let PASE = ""; try { PASE = sessionStorage.getItem("pase") || ""; } catch (_) {}
 let PUERTA = null, WID = null;
 function cargarTs() { return window.turnstile ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.append(s); }); }
 function puerta() {
+  if (!SITIO) return Promise.reject(new Error("h5"));
   return PUERTA ||= new Promise(listo => {
     const mal = () => { $("#pe").textContent = t("h3"); $("#pe").hidden = $("#pr").hidden = false; };
     const abrir = async () => {
@@ -296,6 +315,7 @@ function idioma(l) { LANG = T[l] ? l : "en"; document.documentElement.lang = LAN
 $("#idioma").addEventListener("change", () => idioma($("#idioma").value));
 let g0 = null; try { g0 = localStorage.getItem("idioma"); } catch (_) {}
 idioma(g0 || (navigator.language || "en").slice(0, 2));
+window.UNBURNED.apply();
 addEventListener("hashchange", leer);
 (async () => { if (!PASE) { try { if ((await (await fetch(API + "/api/human")).json()).required) await puerta(); } catch (_) {} } leer(); })();
 </script>

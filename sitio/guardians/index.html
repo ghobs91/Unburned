@@ -13,8 +13,6 @@
 <link rel="manifest" href="../site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Guardians · The Unburned">
-<meta property="og:image" content="https://theunburned.org/social.jpg">
-<meta name="twitter:card" content="summary_large_image">
 <style>
 html{scrollbar-gutter:stable}
 :root{--fondo:#14110d;--fondo2:#1c1813;--carta:#221d17;--linea:#3a3128;--tinta:#f3ece2;--suave:#b9ad9c;--tenue:#8a7f70;--ambar:#f59e0b;--ambar2:#fbbf24;--verde:#10b981;
@@ -95,7 +93,7 @@ td.quien b{font-size:16.5px}
     <a href="../community/" data-n="comunidad">Community</a>
     <a href="../map/" data-n="mapa">Map</a>
     <a href="../guardians/" data-n="guardianes">Guardians</a>
-    <a href="https://git.theunburned.org/theunburned/unburned" data-n="codigo">Code</a>
+    <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
   <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
@@ -121,8 +119,9 @@ td.quien b{font-size:16.5px}
     <div><h3 data-t="k3.t">Private</h3><p data-t="k3.p">The board only learns which library torrents you seed and how much, never which books, and only if you opt in. Untick it to vanish.</p></div>
   </div>
 </main>
+<script src="../config.js"></script>
 <script>
-const API = "https://catalog.theunburned.org";
+const API = window.UNBURNED.api;
 const EN = {guardianes:"Guardians", inicio:"Home", comunidad:"Community", descargar:"Download", titulo:"The guardians.",
   intro:"The people keeping the most books alive. Holding a torrent nobody else seeds is worth far more than holding a popular one: that's where a book is closest to disappearing.",
   c1:"guardians on the board", c2:"being kept by them", c3:"rare torrents adopted", "o.mes":"This month", "o.total":"All time", "o.rescates":"Rescues", "o.racha":"Streak", "o.gb":"Most stored",
@@ -180,6 +179,7 @@ function idioma(l) {
 $("#idioma").addEventListener("change", () => idioma($("#idioma").value));
 let g0 = null; try { g0 = localStorage.getItem("idioma"); } catch (_) {}
 idioma(g0 || (navigator.language || "en").slice(0, 2));
+window.UNBURNED.apply();
 cargar();
 </script>
 <script>

@@ -13,8 +13,6 @@
 <link rel="manifest" href="../site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Community · The Unburned">
-<meta property="og:image" content="https://theunburned.org/social.jpg">
-<meta name="twitter:card" content="summary_large_image">
 <style>
 html{scrollbar-gutter:stable}
 :root{--fondo:#14110d;--fondo2:#1c1813;--carta:#221d17;--linea:#3a3128;--tinta:#f3ece2;--suave:#b9ad9c;--tenue:#8a7f70;
@@ -114,7 +112,7 @@ h2{font:700 22px/1.25 var(--serif);margin:0 0 4px}
     <a href="../community/" data-n="comunidad">Community</a>
     <a href="../map/" data-n="mapa">Map</a>
     <a href="../guardians/" data-n="guardianes">Guardians</a>
-    <a href="https://git.theunburned.org/theunburned/unburned" data-n="codigo">Code</a>
+    <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
   <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
@@ -136,16 +134,17 @@ h2{font:700 22px/1.25 var(--serif);margin:0 0 4px}
 </div>
 <div class="aviso" id="aviso"></div>
 
+<script src="../config.js"></script>
 <script>
-// Only the real catalog, or one running on this same computer (for development): never an address taken from a link.
-const API = (q => q && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(q) ? q : "https://catalog.theunburned.org")(new URLSearchParams(location.search).get("api"));
+// Catalog API comes from ../config.js (same origin by default; localhost may override for development).
+const API = window.UNBURNED.api;
 const CATS = ["general", "help", "requests", "rescue", "translations", "meta"];
 const TIPOS = ["broken", "wrong_book", "bad_metadata", "duplicate", "bad_quality", "malware"];
 const EN = {
   comunidad:"Community", inicio:"Home", descargar:"Download", codigo:"Code", categorias:"Categories", tu_cuenta:"You", reglas_t:"House rules",
   regla1:"Be kind. Disagree with ideas, not people.", regla2:"No personal data, yours or anyone's.", regla3:"No spam, no ads, no links to malware.", regla4:"Books, reading and keeping them alive.",
   todo:"Everything", "cat.general":"General", "cat.help":"Help", "cat.requests":"Book requests", "cat.rescue":"Rescue torrents", "cat.translations":"Translations", "cat.meta":"Announcements",
-  "desc.general":"Talk about books, reading and preservation.", "desc.help":"Questions about the app, qBittorrent, Docker…", "desc.requests":"Looking for a book or an edition? Ask here.",
+  "desc.general":"Talk about books, reading and preservation.", "desc.help":"Questions about the app, Docker…", "desc.requests":"Looking for a book or an edition? Ask here.",
   "desc.rescue":"Torrents about to die and people adopting them.", "desc.translations":"Help translate the app and the site.", "desc.meta":"News from the project.",
   bienvenida:"Welcome to the community", bienvenida_p:"Questions, help, book requests and rescuing torrents. No email and no password: just a nickname.",
   personas:"people", comentarios:"comments", reportes:"file reports", verificados:"files verified",
@@ -165,7 +164,7 @@ const T = {
 es: {comunidad:"Comunidad", inicio:"Inicio", descargar:"Descargar", codigo:"Código", categorias:"Categorías", tu_cuenta:"Tú", reglas_t:"Reglas de la casa",
   regla1:"Sé amable. Discute ideas, no personas.", regla2:"Nada de datos personales, tuyos ni de nadie.", regla3:"Nada de spam, anuncios ni enlaces a malware.", regla4:"Libros, lectura y mantenerlos vivos.",
   todo:"Todo", "cat.general":"General", "cat.help":"Ayuda", "cat.requests":"Pedidos de libros", "cat.rescue":"Rescate de torrents", "cat.translations":"Traducciones", "cat.meta":"Anuncios",
-  "desc.general":"Habla de libros, lectura y preservación.", "desc.help":"Dudas del programa, qBittorrent, Docker…", "desc.requests":"¿Buscas un libro o una edición? Pide aquí.",
+  "desc.general":"Habla de libros, lectura y preservación.", "desc.help":"Dudas del programa, Docker…", "desc.requests":"¿Buscas un libro o una edición? Pide aquí.",
   "desc.rescue":"Torrents a punto de morir y quienes los adoptan.", "desc.translations":"Ayuda a traducir el programa y la página.", "desc.meta":"Noticias del proyecto.",
   bienvenida:"Bienvenido a la comunidad", bienvenida_p:"Preguntas, ayuda, pedidos de libros y rescate de torrents. Sin correo ni contraseña: solo un apodo.",
   personas:"personas", comentarios:"comentarios", reportes:"reportes de archivos", verificados:"archivos verificados",
@@ -183,7 +182,7 @@ es: {comunidad:"Comunidad", inicio:"Inicio", descargar:"Descargar", codigo:"Cód
 pt: {comunidad:"Comunidade", inicio:"Início", descargar:"Baixar", codigo:"Código", categorias:"Categorias", tu_cuenta:"Você", reglas_t:"Regras da casa",
   regla1:"Seja gentil. Discorde de ideias, não de pessoas.", regla2:"Nada de dados pessoais, seus ou de ninguém.", regla3:"Nada de spam, anúncios ou links para malware.", regla4:"Livros, leitura e mantê-los vivos.",
   todo:"Tudo", "cat.general":"Geral", "cat.help":"Ajuda", "cat.requests":"Pedidos de livros", "cat.rescue":"Resgate de torrents", "cat.translations":"Traduções", "cat.meta":"Anúncios",
-  "desc.general":"Fale de livros, leitura e preservação.", "desc.help":"Dúvidas sobre o app, qBittorrent, Docker…", "desc.requests":"Procurando um livro ou edição? Peça aqui.",
+  "desc.general":"Fale de livros, leitura e preservação.", "desc.help":"Dúvidas sobre o app, Docker…", "desc.requests":"Procurando um livro ou edição? Peça aqui.",
   "desc.rescue":"Torrents quase morrendo e quem os adota.", "desc.translations":"Ajude a traduzir o app e o site.", "desc.meta":"Notícias do projeto.",
   bienvenida:"Bem-vindo à comunidade", bienvenida_p:"Perguntas, ajuda, pedidos de livros e resgate de torrents. Sem e-mail nem senha: só um apelido.",
   personas:"pessoas", comentarios:"comentários", reportes:"avisos de arquivos", verificados:"arquivos verificados",
@@ -373,6 +372,7 @@ function idioma(l) {
 $("#idioma").addEventListener("change", async () => { idioma($("#idioma").value); await pintarCuenta(); ruta(); });
 let guardado = null; try { guardado = localStorage.getItem("idioma"); } catch (_) {}
 idioma(guardado || (navigator.language || "en").slice(0, 2));
+window.UNBURNED.apply();
 window.addEventListener("hashchange", ruta);
 pintarCuenta().then(ruta);
 </script>
