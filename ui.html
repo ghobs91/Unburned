@@ -406,6 +406,11 @@ table.t-motor th:nth-child(6){width:11%}
 .vol-chip{border:1px solid var(--linea2);background:var(--papel);color:inherit;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer}
 .vol-chip.activo{background:var(--azul);border-color:var(--azul);color:#fff}
 .vol-start-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--linea);padding-top:12px}
+.vol-nsfw{display:flex;align-items:flex-start;gap:9px;max-width:640px;margin-top:14px;font-size:13.5px;cursor:pointer}
+.vol-nsfw input{width:auto;margin-top:2px}
+.vol-nsfw + p{margin:4px 0 0}
+.motor-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.motor-cab p{margin:0}
 @media (max-width:640px){
   .set-hero{gap:10px}
   .set-hero-ico{width:36px;height:36px;border-radius:10px}
@@ -571,6 +576,9 @@ table.t-motor th:nth-child(6){width:11%}
         <div id="vol-langs" class="vol-chips"></div></div>
       <p class="gris peq" style="margin:0" data-t="vol.wizard.any"></p>
     </div>
+    <label class="vol-nsfw"><input type="checkbox" id="vol-no-adult">
+      <span data-t="vol.wizard.noadult">Excluir colecciones adultas o explícitas (NSFW)</span></label>
+    <p class="gris peq" data-t="vol.wizard.noadult.p"></p>
     <div class="vol-start-row">
       <button class="btn pri" id="vol-start" data-t="vol.wizard.start">Empezar a compartir</button>
       <span id="vol-msg" class="peq gris"></span>
@@ -1058,6 +1066,8 @@ Object.assign(TXT.es, {
   "vol.wizard.start":"Empezar a compartir",
   "vol.wizard.starting":"Guardando preferencias y buscando torrents…",
   "vol.wizard.saved":"Listo: buscando y compartiendo.",
+  "vol.wizard.noadult":"Excluir colecciones adultas o explícitas (NSFW)",
+  "vol.wizard.noadult.p":"No compartiremos libros de colecciones claramente adultas, eróticas o explícitas.",
   "genero.ciencia_ficcion":"Ciencia ficción","genero.fantasia":"Fantasía","genero.misterio":"Misterio","genero.romance":"Romance",
   "genero.terror":"Terror","genero.historia":"Historia","genero.filosofia":"Filosofía","genero.ciencia":"Ciencia",
   "genero.poesia":"Poesía","genero.comic":"Cómic / manga","genero.infantil":"Infantil / juvenil","genero.biografia":"Biografía"
@@ -1078,6 +1088,8 @@ Object.assign(TXT.en, {
   "vol.wizard.start":"Start sharing",
   "vol.wizard.starting":"Saving preferences and finding torrents…",
   "vol.wizard.saved":"Done: finding and sharing torrents.",
+  "vol.wizard.noadult":"Leave out adult or explicit collections (NSFW)",
+  "vol.wizard.noadult.p":"We won't share books from clearly adult, erotic or explicit collections.",
   "genero.ciencia_ficcion":"Science fiction","genero.fantasia":"Fantasy","genero.misterio":"Mystery","genero.romance":"Romance",
   "genero.terror":"Horror","genero.historia":"History","genero.filosofia":"Philosophy","genero.ciencia":"Science",
   "genero.poesia":"Poetry","genero.comic":"Comics / manga","genero.infantil":"Children / YA","genero.biografia":"Biography"
@@ -1098,6 +1110,8 @@ Object.assign(TXT.pt, {
   "vol.wizard.start":"Começar a compartilhar",
   "vol.wizard.starting":"Salvando preferências e procurando torrents…",
   "vol.wizard.saved":"Pronto: procurando e compartilhando torrents.",
+  "vol.wizard.noadult":"Deixar de fora coleções adultas ou explícitas (NSFW)",
+  "vol.wizard.noadult.p":"Não compartilharemos livros de coleções claramente adultas, eróticas ou explícitas.",
   "genero.ciencia_ficcion":"Ficção científica","genero.fantasia":"Fantasia","genero.misterio":"Mistério","genero.romance":"Romance",
   "genero.terror":"Terror","genero.historia":"História","genero.filosofia":"Filosofia","genero.ciencia":"Ciência",
   "genero.poesia":"Poesia","genero.comic":"Quadrinhos / mangá","genero.infantil":"Infantil / juvenil","genero.biografia":"Biografia"
@@ -1108,9 +1122,9 @@ Object.assign(TXT.pt, {"plan.calculando":"Calculando…","plan.espera":"O servid
 Object.assign(TXT.es, {"humano.titulo":"Comprobación de persona","humano.texto":"El catálogo pide una comprobación rápida para confirmar que eres una persona. Complétala abajo para buscar.","humano.error":"No se pudo completar la comprobación. Revisa tu conexión o bloqueador de scripts e inténtalo de nuevo.","humano.sin_clave":"Este servidor de catálogo pide una comprobación de persona, pero no hay ninguna clave de Turnstile configurada (turnstile_key / UNBURNED_TURNSTILE_KEY).","humano.reintentar":"Reintentar","humano.cerrar":"Cerrar","humano.cancelado":"Comprobación cancelada."});
 Object.assign(TXT.en, {"humano.titulo":"Human check","humano.texto":"The catalog asks for a quick check to confirm you're a person. Complete it below to search.","humano.error":"The check could not be completed. Check your connection or script blocker and try again.","humano.sin_clave":"This catalog server asks for a human check, but no Turnstile site key is configured (turnstile_key / UNBURNED_TURNSTILE_KEY).","humano.reintentar":"Try again","humano.cerrar":"Close","humano.cancelado":"Check cancelled."});
 Object.assign(TXT.pt, {"humano.titulo":"Verificação de pessoa","humano.texto":"O catálogo pede uma verificação rápida para confirmar que você é uma pessoa. Conclua-a abaixo para buscar.","humano.error":"Não foi possível concluir a verificação. Verifique sua conexão ou bloqueador de scripts e tente de novo.","humano.sin_clave":"Este servidor de catálogo pede uma verificação de pessoa, mas nenhuma chave do Turnstile está configurada (turnstile_key / UNBURNED_TURNSTILE_KEY).","humano.reintentar":"Tentar de novo","humano.cerrar":"Fechar","humano.cancelado":"Verificação cancelada."});
-Object.assign(TXT.es, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (solo las piezas de tus libros)","motor.paquete":"el paquete entero pesa {p}","motor.registro":"Registro"});
-Object.assign(TXT.en, {"motor.pares":"{s} seeders · {p} connected","motor.bajado":"{a} of {b} (only the pieces with your books)","motor.paquete":"the whole package is {p}","motor.registro":"Log"});
-Object.assign(TXT.pt, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (só as peças dos seus livros)","motor.paquete":"o pacote inteiro tem {p}","motor.registro":"Registro"});
+Object.assign(TXT.es, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (solo las piezas de tus libros)","motor.paquete":"el paquete entero pesa {p}","motor.registro":"Registro","motor.quitar_todo":"Quitar todo","motor.quitar_todo.conf":"¿Quitar los {n} torrents del motor?\n\nSe borran las piezas prestadas (los libros ya extraídos se quedan)."});
+Object.assign(TXT.en, {"motor.pares":"{s} seeders · {p} connected","motor.bajado":"{a} of {b} (only the pieces with your books)","motor.paquete":"the whole package is {p}","motor.registro":"Log","motor.quitar_todo":"Remove all","motor.quitar_todo.conf":"Remove all {n} torrents from the engine?\n\nBorrowed pieces are deleted (extracted books stay)."});
+Object.assign(TXT.pt, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (só as peças dos seus livros)","motor.paquete":"o pacote inteiro tem {p}","motor.registro":"Registro","motor.quitar_todo":"Remover tudo","motor.quitar_todo.conf":"Remover todos os {n} torrents do motor?\n\nAs peças emprestadas são apagadas (os livros extraídos ficam)."});
 Object.assign(TXT.es, {"apoyo.pedir":"Ya guardas {n} libros. ¿Te sirve Unburned? Ayuda a pagar los servidores del catálogo.","apoyo.luego":"Ahora no",
   "com.ranking":"Mostrarme en el tablero de guardianes (comparte qué torrents siembras, no qué libros)","com.ranking_on":"Saldrás en el tablero en tu próximo latido (máx. 30 min).","com.ranking_off":"Ya no sales en el tablero.","com.guardianes":"guardianes",
   "apoyo.enlace":"Apoya a Unburned","apoyo.titulo":"Apoya a Unburned","apoyo.intro":"Unburned es gratis y no tiene anuncios. Los servidores del catálogo y las portadas cuestan dinero cada mes: si te sirve y puedes, cualquier aporte ayuda a que siga en pie.","apoyo.nota":"Compartir también es apoyar: deja Unburned abierto y prueba «Dona espacio». Nunca te pediremos datos de tarjeta ni contraseñas.","apoyo.copiar":"Copiar","apoyo.copiado":"Copiado"});
@@ -1708,7 +1722,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const humano = n => { n = +n || 0; for (const u of ["B","KB","MB","GB","TB","PB"]) { if (n < 1024 || u === "PB") return (u === "B" ? n : n.toFixed(1)) + u; n /= 1024; } };
 const miles = n => (+n || 0).toLocaleString(LOCALES[LANG]);
 const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-let INFO = {local:false}, LISTAS = {quiero:{}, no_quiero:{}}, REGLAS = {incluir:[], excluir:[], siempre:[]};
+let INFO = {local:false}, LISTAS = {quiero:{}, no_quiero:{}}, REGLAS = {incluir:[], excluir:[], siempre:[], excluir_adultos:false};
 let ultimaBusqueda = null, tSondeo = null, PESTANA = "todo";
 
 /* Mensajes que llegan del programa (siempre en español): se traducen aquí al idioma elegido. */
@@ -2576,11 +2590,13 @@ function reglasAlWizard() {
     if (Object.keys(r).some(k => !["autor","genero","idioma"].includes(k))) VOL_EXTRA.push(r);
   }
   const inp = $("#vol-authors"); if (inp) inp.value = autores.join(", ");
+  const na = $("#vol-no-adult"); if (na) na.checked = !!REGLAS.excluir_adultos;
   if (!VOL_MODE) VOL_MODE = (autores.length || VOL_GENRES.size || VOL_LANGS.size) ? "custom" : "auto";
   pintarWizard(); gbHint();
 }
 function reglasDelWizard() {
-  const out = {incluir: [...VOL_EXTRA], excluir: REGLAS.excluir || [], siempre: REGLAS.siempre || []};
+  const out = {incluir: [...VOL_EXTRA], excluir: REGLAS.excluir || [], siempre: REGLAS.siempre || [],
+               excluir_adultos: !!$("#vol-no-adult")?.checked};
   const autores = ($("#vol-authors")?.value || "").split(",").map(x => x.trim()).filter(Boolean);
   if ((VOL_MODE || "auto") !== "auto") {
     if (autores.length) out.incluir.push({autor: autores});
@@ -2590,8 +2606,8 @@ function reglasDelWizard() {
   return out;
 }
 async function cargarReglas() {
-  try { const r = await api("/api/rules"); REGLAS = r && typeof r === "object" ? {incluir: r.incluir || [], excluir: r.excluir || [], siempre: r.siempre || []} : {incluir: [], excluir: [], siempre: []}; }
-  catch (e) { REGLAS = {incluir: [], excluir: [], siempre: []}; }
+  try { const r = await api("/api/rules"); REGLAS = r && typeof r === "object" ? {incluir: r.incluir || [], excluir: r.excluir || [], siempre: r.siempre || [], excluir_adultos: !!r.excluir_adultos} : {incluir: [], excluir: [], siempre: [], excluir_adultos: false}; }
+  catch (e) { REGLAS = {incluir: [], excluir: [], siempre: [], excluir_adultos: false}; }
   reglasAlWizard();
 }
 $("#p-reglas")?.addEventListener("click", e => {
@@ -2637,7 +2653,8 @@ async function estadoMotor() {
   pintarEstadoMotor(m);
   if (!m.disponible) { caja.innerHTML = `<div class="aviso">${esc(t("motor.sin_lt"))}</div>`; return; }
   if (!m.torrents.length) { caja.innerHTML = `<p class="gris peq">${esc(t("motor.vacio"))}</p>`; return; }
-  caja.innerHTML = `<p class="peq gris" style="overflow-wrap:anywhere">${esc(t("motor.resumen", {c: m.carpeta, b: humano(m.subido_total)}))}</p>
+  caja.innerHTML = `<div class="motor-cab"><p class="peq gris" style="overflow-wrap:anywhere">${esc(t("motor.resumen", {c: m.carpeta, b: humano(m.subido_total)}))}</p>
+    <button class="btn chico" data-quitar-motor-todo>${esc(t("motor.quitar_todo"))}</button></div>
     <table class="rayas fija t-motor"><tr><th>${t("ficha.torrent")}</th><th>${t("q.progreso")}</th><th class="num">↓</th><th class="num">↑</th><th class="num">${t("q.compartido")}</th><th></th></tr>
     ${m.torrents.map(x => { const ex = x.extras, corto = x.ruta.split("/").pop();
       const cuenta = !x.libros ? (x.bloques_donados ? t("motor.bloques", {n: x.bloques_donados}) : t("motor.lista"))
@@ -2649,6 +2666,14 @@ async function estadoMotor() {
     ${m.log.length ? `<details><summary class="peq gris">${esc(t("motor.registro"))}</summary><div class="log">${esc(trLog(m.log))}</div></details>` : ""}`;
 }
 document.addEventListener("click", async e => {
+  const todo = e.target.closest("[data-quitar-motor-todo]");
+  if (todo) {
+    const n = document.querySelectorAll("[data-quitar-motor]").length;
+    if (!n || !confirm(t("motor.quitar_todo.conf", {n}))) return;
+    todo.disabled = true;
+    try { await api("/api/pieces/remove", {todo: true}); estadoMotor(); } catch (err) { todo.disabled = false; aviso(err.message); }
+    return;
+  }
   const b = e.target.closest("[data-quitar-motor]"); if (!b) return;
   if (!confirm(b.dataset.tipo ? t("motor.quitar." + b.dataset.tipo, {n: b.dataset.nombre}) : t("motor.quitar.conf"))) return;
   try { await api("/api/pieces/remove", {btih: b.dataset.quitarMotor}); estadoMotor(); } catch (err) { aviso(err.message); }

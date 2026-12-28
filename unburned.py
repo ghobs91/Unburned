@@ -111,7 +111,8 @@ CLAVES = {
                     "comunidad_fuente": "community_source", "comunidad_relays": "community_relays",
                     "comunidad_sync_min": "community_sync_minutes"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
-    "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always"},
+    "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always",
+                    "excluir_adultos": "exclude_adult"},
 }
 
 
@@ -618,9 +619,11 @@ def motor(crear=True):
 
 def reglas_finales():
     """Las reglas del usuario + sus listas: 'quiero' va a 'siempre', 'no quiero' a 'excluir'."""
-    r = leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
+    raw = leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
     listas = leer_json("listas.json", {"quiero": {}, "no_quiero": {}})
-    r = {k: [x for x in (r.get(k) or []) if x] for k in ("incluir", "excluir", "siempre")}
+    r = {k: [x for x in (raw.get(k) or []) if x] for k in ("incluir", "excluir", "siempre")}
+    if raw.get("excluir_adultos"):
+        r["excluir_adultos"] = True
     if listas.get("quiero"):
         r["siempre"].append({"md5": sorted(listas["quiero"])})
     if listas.get("no_quiero"):
@@ -936,17 +939,18 @@ def tarea_donar(t, gb, auto=False):
         if presupuesto <= 0:
             return
     r = None
+    reglas = leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
     if not (config().get("servidor") or "").strip():
         try:
             import catalog_torrent as ct
-            reglas = leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
             inst = (leer_json("instalacion.json", {}) or {}).get("id") or ""
             r = ct.local_donate(reglas, presupuesto, tengo=list(m.trabajos),
                                 datos=DATOS, cfg=config(), inst=inst, auto=bool(auto))
         except Exception as exc:  # noqa: BLE001 - si falla el snapshot, se intenta el servidor
             t.escribir(f"Catálogo local: {exc}")
     if r is None:
-        r = remoto(f"/api/donate?bytes={presupuesto}&tengo={','.join(m.trabajos)}&auto={'1' if auto else '0'}", timeout=60)
+        extra = "&excluir_adultos=1" if reglas.get("excluir_adultos") else ""
+        r = remoto(f"/api/donate?bytes={presupuesto}&tengo={','.join(m.trabajos)}&auto={'1' if auto else '0'}{extra}", timeout=60)
     if not r["torrents"]:
         t.escribir("No encontré torrents que quepan en ese espacio.")
         return
@@ -2156,7 +2160,8 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/listas":
                 return self.responder(leer_json("listas.json", {"quiero": {}, "no_quiero": {}}))
             if u.path == "/api/reglas":
-                return self.responder(leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []}))
+                return self.responder(leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": [],
+                                                                "excluir_adultos": False}))
             if u.path == "/api/drives":
                 return self.responder(discos_externos())
             if u.path == "/api/config":
@@ -2318,6 +2323,7 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/reglas":
                 reglas = {k: b.get(k) or [] for k in ("incluir", "excluir", "siempre")}
                 fa.Reglas(reglas, permitir_archivos=False)  # valida
+                reglas["excluir_adultos"] = bool(b.get("excluir_adultos"))
                 guardar_json("reglas.json", reglas)
                 return self.responder(reglas)
             if u.path == "/api/background":  # {"autostart": true/false} | {"action": "hide" | "quit"}
@@ -2405,6 +2411,23 @@ class Local(BaseHTTPRequestHandler):
                 abrir_archivo(str(b.get("ruta") or ""), bool(b.get("carpeta")))
                 return self.responder({"ok": True})
             if u.path == "/api/piezas/quitar":
+                if b.get("todo"):
+                    m = motor()
+                    cs = leer_json("carpetas.json", [])
+                    conocidas = {os.path.normpath(x) for x in cs}
+                    quitados = 0
+                    for h in list(m.trabajos):
+                        carpeta = m.quitar(str(h).lower())
+                        quitados += 1
+                        if carpeta and os.path.isdir(carpeta):  # los libros se quedan: que sigan en «Mis libros»
+                            p = os.path.normpath(carpeta)
+                            if p not in conocidas:
+                                cs.append(p)
+                                conocidas.add(p)
+                    if cs:
+                        guardar_json("carpetas.json", cs)
+                    _MIS_PIEZAS["t"] = 0
+                    return self.responder({"ok": True, "quitados": quitados})
                 carpeta = motor().quitar(str(b.get("btih") or "").lower())
                 _MIS_PIEZAS["t"] = 0
                 if carpeta and os.path.isdir(carpeta):  # los libros se quedan: que sigan en «Mis libros»

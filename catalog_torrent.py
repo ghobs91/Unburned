@@ -21,6 +21,7 @@ import struct
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1947,6 +1948,34 @@ def _donation_row_cols(row):
     return vals
 
 
+_ADULT_COLLECTION_RE = re.compile(
+    r"(?:"
+    r"\beroti|\bporn|\bxxx\b|\bnsfw\b"
+    r"|\bexplicit|\bexplicito|\bexplicite|\bexplizit|\besplicito"
+    r"|\bhentai\b|\bsmut\b|\bsmutty\b|\bbdsm\b|\bbondage\b"
+    r"|\bfetish|\bfetiche|\bfetisch|\bkink\b|\bkinky\b"
+    r"|\bfemdom\b|\bfutanari\b|\bcuckold\b|\bhotwife\b|\bbimbofication\b"
+    r"|\blewd\b|\bsoftcore\b|\bhardcore\s+(?:porn|sex|erotica)\b"
+    r"|\br-?18\b|\bx-rated\b|(?:^|[^\d])18\s*\+|\+\s*18\b"
+    r"|\badults?\s+only\b|\bonly\s+for\s+adults\b"
+    r"|\bsolo\s+(?:para\s+)?adultos\b|\bpara\s+adultos\b|\bsolo\s+adulti\b"
+    r"|\bnur\s+fur\s+erwachsene\b|\bpour\s+adultes\b"
+    r"|\badult\s+content\b|\bcontenido\s+adulto\b|\bconteudo\s+adulto\b"
+    r"|\bmature\s+(?:content|readers|audience)\b"
+    r"|\bsex\s+(?:stories|story|scenes?|club|shop|comic)\b|\bsexo\s+explicito\b"
+    r"|эротик|порно|для взрослых"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _es_coleccion_adulta(texto):
+    """True if any collection/series name is clearly adult, explicit or NSFW."""
+    t = unicodedata.normalize("NFKD", str(texto or ""))
+    t = "".join(c for c in t if not unicodedata.combining(c)).lower()
+    return bool(_ADULT_COLLECTION_RE.search(t))
+
+
 def _fts_or(vals):
     """Build a permissive FTS5 MATCH expression (AND of prefix words, OR across values)."""
     import unburned_nucleo as fa
@@ -2154,7 +2183,12 @@ def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, sn
     if snap is None:
         raise RuntimeError("sin catálogo local activo")
     reglas = reglas or {}
-    rules = None if auto else (fa.Reglas(reglas, base=datos, permitir_archivos=False) if any(reglas.get(k) for k in ("incluir", "excluir", "siempre")) else None)
+    auto_adult = bool(reglas.get("excluir_adultos"))
+    if auto:
+        exc = reglas.get("excluir") or []
+        rules = fa.Reglas({"incluir": [], "excluir": exc, "siempre": []}, base=datos, permitir_archivos=False) if exc else None
+    else:
+        rules = fa.Reglas(reglas, base=datos, permitir_archivos=False) if any(reglas.get(k) for k in ("incluir", "excluir", "siempre")) else None
     ya = set()
     for x in tengo or []:
         s = str(x).lower()
@@ -2196,8 +2230,12 @@ def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, sn
             for row, raw, token in it:
                 if len(cand) >= max_candidates or time.time() > deadline:
                     break
-                if rules is not None and not rules.quiere(_donation_row_cols(row)):
-                    continue
+                if auto_adult or rules is not None:
+                    cols = _donation_row_cols(row)
+                    if auto_adult and _es_coleccion_adulta(cols[COLS.index("colecciones")]):
+                        continue
+                    if rules is not None and not rules.quiere(cols):
+                        continue
                 try:
                     raw_obj = json.loads(raw) if isinstance(raw, str) else raw
                 except (TypeError, ValueError):
