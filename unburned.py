@@ -36,6 +36,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import unburned_nucleo as fa  # noqa: E402
 import nostr_discovery as nd  # noqa: E402
+import comunidad_nostr as cn  # noqa: E402
 
 # Empaquetado como .exe (PyInstaller): los datos van junto al ejecutable, no en la carpeta temporal.
 CASA = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else AQUI
@@ -82,6 +83,10 @@ CONFIG_DEF = {
     # Pistas opcionales para torrents del catálogo (no cambian el infohash).
     "catalogo_trackers": [],
     "catalogo_dht_nodes": [],
+    # Comunidad descentralizada (Nostr): "auto" usa local si no hay servidor configurado.
+    "comunidad_fuente": "auto",
+    "comunidad_relays": list(nd.DEFAULT_RELAYS),
+    "comunidad_sync_min": 15,
 }
 VERSION = "1.4.5"
 
@@ -102,7 +107,9 @@ CLAVES = {
                     "catalogo_nostr_timeout": "catalog_nostr_timeout", "catalogo_torrent_timeout": "catalog_torrent_timeout",
                     "catalogo_http_timeout": "catalog_http_timeout",
                     "catalogo_bootstrap": "catalog_bootstrap", "catalogo_nip65": "catalog_nip65",
-                    "catalogo_trackers": "catalog_trackers", "catalogo_dht_nodes": "catalog_dht_nodes"},
+                    "catalogo_trackers": "catalog_trackers", "catalogo_dht_nodes": "catalog_dht_nodes",
+                    "comunidad_fuente": "community_source", "comunidad_relays": "community_relays",
+                    "comunidad_sync_min": "community_sync_minutes"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
     "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always"},
 }
@@ -161,7 +168,10 @@ ENTORNO = {"servidor": ("UNBURNED_SERVER", "UNBURNED_SERVIDOR"),
            "catalogo_bootstrap": ("UNBURNED_CATALOG_BOOTSTRAP",),
            "catalogo_nip65": ("UNBURNED_CATALOG_NIP65",),
            "catalogo_trackers": ("UNBURNED_CATALOG_TRACKERS",),
-           "catalogo_dht_nodes": ("UNBURNED_CATALOG_DHT_NODES",)}
+           "catalogo_dht_nodes": ("UNBURNED_CATALOG_DHT_NODES",),
+           "comunidad_fuente": ("UNBURNED_COMMUNITY_SOURCE",),
+           "comunidad_relays": ("UNBURNED_COMMUNITY_RELAYS",),
+           "comunidad_sync_min": ("UNBURNED_COMMUNITY_SYNC_MIN",)}
 
 
 def config():
@@ -394,18 +404,31 @@ def _token_comunidad():
     return (leer_json("comunidad.json", {}) or {}).get("token") or ""
 
 
-def comunidad(camino, cuerpo=None):
-    t = _token_comunidad()
+def comunidad_local():
+    """True when the local Nostr community backend should answer /api/c requests."""
+    c = config()
+    fuente = str(c.get("comunidad_fuente") or "auto").strip().lower()
+    if fuente in ("http", "servidor", "remote"):
+        return False
+    if fuente in ("local", "nostr", "descentralizada"):
+        return True
+    return not (c.get("servidor") or "").strip()
+
+
+def comunidad(camino, cuerpo=None, token=None):
+    t = token if token is not None else _token_comunidad()
+    if comunidad_local():
+        return cn.handle(camino, cuerpo, datos=DATOS, cfg=config(), token=t or None)
     return remoto(camino, cuerpo, timeout=30, cabeceras={"X-Community-Token": t} if t else None)
 
 
 def comunidad_registrar(apodo):
     import hashlib
-    r = remoto("/api/c/challenge", timeout=30)
+    r = comunidad("/api/c/challenge")
     reto, bits, n = r["reto"], int(r["dificultad"]), 0
-    while int.from_bytes(hashlib.sha256(f"{reto}:{n}".encode()).digest()[:4], "big") >> (32 - bits):
+    while bits and int.from_bytes(hashlib.sha256(f"{reto}:{n}".encode()).digest()[:4], "big") >> (32 - bits):
         n += 1
-    yo = remoto("/api/c/join", {"apodo": apodo, "reto": reto, "nonce": n}, timeout=30)
+    yo = comunidad("/api/c/join", {"apodo": apodo, "reto": reto, "nonce": n})
     guardar_json("comunidad.json", {"token": yo["token"]})
     return comunidad("/api/c/me")
 
@@ -414,7 +437,7 @@ def comunidad_usar_token(token):
     token = (token or "").strip()
     if not token.startswith("tls_"):
         raise ValueError("that is not a community token")
-    yo = remoto("/api/c/me", timeout=30, cabeceras={"X-Community-Token": token})
+    yo = comunidad("/api/c/me", token=token)
     guardar_json("comunidad.json", {"token": token})
     return yo
 
@@ -2085,6 +2108,8 @@ class Local(BaseHTTPRequestHandler):
                 info["local"] = True
                 info["portadas"] = True  # local app serves own covers and proxies the optional server
                 info["servidor_remoto"] = bool((config().get("servidor") or "").strip())
+                info["comunidad"] = comunidad_local() or bool(info.get("servidor_ok") and info.get("servidor_remoto"))
+                info["comunidad_local"] = comunidad_local()
                 info["sitio"] = (config().get("sitio") or "").rstrip("/")
                 info["turnstile_key"] = (config().get("turnstile_key") or "").strip()
                 return self.responder(info)
@@ -2677,6 +2702,11 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
         threading.Thread(target=catalogo_manager().loop, daemon=True).start()
     except Exception as e:  # noqa: BLE001
         print(f"Catálogo: {e}")
+    try:
+        if comunidad_local() and cn._relays(config()):
+            threading.Thread(target=cn.sync_loop, args=(DATOS, config), daemon=True).start()
+    except Exception as e:  # noqa: BLE001
+        print(f"Comunidad: {e}")
     threading.Thread(target=_remove_old_exe, daemon=True).start()
     print(f"Abierto en {url}  (cierra esta ventana para salir)")
     if abrir:
@@ -2726,7 +2756,7 @@ def _mandar_verificados(inst):
     """Anónimo (id de instalación, no tu apodo): «estos archivos están íntegros». Solo los nuevos."""
     nuevos = sorted(set(_MIS.get("verificados") or ()) - set(leer_json("verificados_enviados.json", [])))
     for i in range(0, len(nuevos), 2000):
-        remoto("/api/c/verify", {"instalacion": inst, "md5s": nuevos[i:i + 2000]}, timeout=30)
+        comunidad("/api/c/verify", {"instalacion": inst, "md5s": nuevos[i:i + 2000]})
         guardar_json("verificados_enviados.json", sorted(set(leer_json("verificados_enviados.json", [])) | set(nuevos[i:i + 2000])))
 
 

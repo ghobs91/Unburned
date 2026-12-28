@@ -214,11 +214,37 @@ No publisher or HTTP domain is hardcoded; built-in default relays are public Nos
   `publish_catalog.py` / importer flags) add trackers and optional DHT bootstrap nodes. They are
   hints only and do not change the v1 infohash. The engine still uses DHT/PEX and seeds
   immediately after verification.
-- **Tier 4 — local covers and community degradation:** the local app serves covers extracted
+- **Tier 4 — local covers and decentralized community:** the local app serves covers extracted
   from the user’s own EPUB/CBZ/FB2/MOBI files first (`/api/cover/<md5>` and
   `/api/my-cover/<md5>`), then the optional server cache, then the remote URL; UI cards fall back
-  to a generated colored cover when no image exists. Community/map endpoints that require a
-  server show a clear local-mode message instead of erroring when no server is configured.
+  to a generated colored cover when no image exists. Community comments, reports, verification,
+  guardian/map summaries and forum data are signed Nostr events (kind `30079`, tag
+  `t=unburned/community/1`) stored locally in `community_events.json` and relayed through
+  `comunidad_relays`; no community server is required. `comunidad_fuente` accepts `auto` (local
+  unless an explicit HTTP server is configured), `local`, or `http`.
+
+
+## Decentralized community
+
+`comunidad_nostr.py` replaces the central community API with signed Nostr events. People still
+join with a nickname and receive a local token (the private key encoded as `tls_<hex>`), without
+email or password. Every profile, forum thread/comment, book comment/report/verification, vote,
+guardian/map summary and moderation flag is a BIP-340 signed event:
+
+- kind `30079` (addressable), tag `t=unburned/community/1`, tag `d=unburned/community/1/<type>/<id>`;
+- the event body is JSON; signatures, author pubkeys and hashes are verified before events are
+  accepted, and replaceable events keep the highest `created_at`;
+- local events are cached in `community_events.json` under `DATOS`; relays are queried with
+  `{kinds:[30079], "#t":["unburned/community/1"]}` and configured through `comunidad_relays` /
+  `UNBURNED_COMMUNITY_RELAYS` (defaults to the same public relays as catalog discovery; an empty
+  value also falls back to those defaults). To disable local community and use an HTTP server
+  instead, set `comunidad_fuente=http` and configure `servidor`. `comunidad_sync_min` sets the
+  background sync interval in minutes (default 15).
+- `/api/c/challenge`, `/api/c/join`, `/api/c/me`, threads, comments, reports, votes, verification,
+  summaries, blocks/pieces, guardians and map routes are served locally by `comunidad_nostr.handle`.
+- Moderation is decentralized: reports and flags are events, `pending`/`blocked`/`moderate` are
+  not decided by a central authority. Relay operators see client IPs and pubkeys as with any
+  public relay, and the local cache is not a global spam filter.
 
 ### Importing an Anna’s Archive dump
 
@@ -311,7 +337,10 @@ Local-first smoke test (no relay or server required):
 2. Start `UNBURNED_DATA=/tmp/profile python unburned.py --no-browser --port 8790` with `src/catalogo_fuente=nostr` and no publishers.
 3. Call `GET /api/catalog/status`: `active.source` should be `bootstrap`, the publisher should be in `trusted`, and the snapshot should be active; after `bootstrap()` the bundle is seeded by the engine.
 4. Search with the HTTP server unset/killed: `/api/search` and `/api/book/<md5>` should answer from the local snapshot; `/api/cover/<md5>` should serve a local file cover if the matching book is present.
-5. With no community server configured, open a book: the community section shows the local-mode message rather than a network error.
+5. With no community server configured, open a book and post a comment or report: it is stored
+   locally as a signed kind `30079` event and served by `/api/c/book/<md5>` with no HTTP server.
+   With relays configured it syncs across profiles; `comunidad_fuente=http` restores the old
+   server-only behavior.
 
 1. Generate a test key with `publish_catalog.py --gen-key --key-file /tmp/pub.key` and note the
    printed npub.

@@ -63,8 +63,10 @@ mapa de torrents en el sitio que configures, si tienes uno (sales como «anonymo
 
 ### 💬 Comunidad, sin cuentas
 Comenta cualquier libro y avisa de archivos malos (no abre, no es el libro, datos mal, malware…).
-Eliges un apodo y te llevas un token: **sin correo ni contraseña.** El foro está en la sección de
-comunidad del sitio que configures, si tienes uno.
+Eliges un apodo y te llevas un token: **sin correo ni contraseña.** Los comentarios, reportes y
+verificaciones son eventos Nostr firmados que se guardan en local y se comparten por relays públicos,
+así que la comunidad funciona sin servidor central. Los enlaces al foro/mapa apuntan al sitio que
+configures, si tienes uno.
 
 </td>
 <td valign="top">
@@ -166,7 +168,7 @@ certutil -hashfile Unburned.exe SHA256
 
 El programa no pide permisos de administrador, no instala servicios, y solo habla con el servidor y
 los espejos del catálogo que configures, los relays de Nostr que configures (los operadores del relay
-ven tu IP, como en cualquier relay público), el enjambre del torrent del catálogo, el repositorio que
+ven tu IP, como en cualquier relay público), la red de relays de la comunidad, el enjambre del torrent del catálogo, el repositorio que
 configures para las actualizaciones, la red de torrents y los proveedores de terceros que actives
 explícitamente (tu proveedor de Turnstile, si lo configuras). Se quita borrando su carpeta.
 

@@ -62,8 +62,9 @@ torrent map on the website you configure, if you set one (you show up as “anon
 
 ### 💬 A community, no accounts
 Comment on any book and flag bad files (won't open, wrong book, wrong details, malware…).
-Pick a nickname and get a token: **no email, no password.** The forum lives in the community section
-of the website you configure, if you set one.
+Pick a nickname and get a token: **no email, no password.** Comments, reports and verifications are
+signed Nostr events stored locally and shared through public relays, so the community works without a
+central server. The forum/map links point to the website you configure, if you set one.
 
 </td>
 <td valign="top">
@@ -168,7 +169,7 @@ certutil -hashfile Unburned.exe SHA256
 ```
 
 The app needs no admin rights, installs no services, and only talks to the catalog server and mirrors you
-configure, the built-in public Nostr relays or the relays you configure (relay operators can see your IP, as with any public relay), the
+configure, the built-in public Nostr relays or the relays you configure (relay operators can see your IP, as with any public relay), the community relay network, the
 catalog torrent swarm, the repository you configure for update checks, the torrent network, and third-party
 providers you explicitly opt into (your Turnstile provider, if configured). You remove it by deleting its folder.
 
