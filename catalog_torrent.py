@@ -690,6 +690,7 @@ class SnapshotCatalog:
         self._by_md5 = None
         self._torrents = None
         self._fts_cache = {}
+        self._book_count = None
         shards = ((self.manifest.get("catalog") or {}).get("shards") or [])
         self._shards = cp.shard_selection(self.manifest, wanted_shards) if shards else []
         self._shard_paths = []
@@ -964,8 +965,11 @@ class SnapshotCatalog:
         return rows, torrents
 
     def _count_sharded_books(self):
+        if self._book_count is not None:
+            return self._book_count
         if not self._shards:
-            return len(self.rows)
+            self._book_count = len(self.rows)
+            return self._book_count
         total = 0
         for _shard, path in self._shard_paths:
             con = _open_shard(path)
@@ -973,12 +977,28 @@ class SnapshotCatalog:
                 total += con.execute("SELECT COUNT(*) FROM books").fetchone()[0]
             finally:
                 con.close()
+        self._book_count = total
         return total
 
     def info(self):
         m = self.manifest
         cat = m.get("catalog") or {}
-        n = self._count_sharded_books()
+        if self._shards:
+            # Report the selected shards, not the whole bundle's total.
+            n = 0
+            for shard in self._shards:
+                try:
+                    n += int(shard.get("books") or 0)
+                except (TypeError, ValueError):
+                    n = 0
+                    break
+            if not n:
+                n = self._count_sharded_books()
+        else:
+            try:
+                n = int(cat.get("books"))
+            except (TypeError, ValueError):
+                n = len(self.rows)
         return {
             "nombre": "The Unburned", "local": True, "servidor_ok": True,
             "registros": n, "libros": n, "torrents": cat.get("torrents", 0),
