@@ -209,6 +209,73 @@ def discover(relays, authors, timeout=6.0, d_tag=ANNOUNCE_D_TAG, details=None):
     return results, errors
 
 
+def discover_publishers(relays, timeout=6.0, d_tag=ANNOUNCE_D_TAG, details=None):
+    """Find published catalog announcements from any publisher on the relays.
+
+    Unlike discover(), no author is trusted or required up front. Every event is
+    still signature-checked by parse_announcement_event; the result only proposes
+    publishers and never changes trust. The highest (created_at, event id) event
+    wins per publisher, with the relays that served it attached as `relays`.
+    """
+    relays = [normalize_relay(r) for r in (relays or [])]
+    relays = list(dict.fromkeys(r for r in relays if r))
+    results, errors, events = {}, [], []
+    checked_at = int(time.time())
+    filter_obj = {"kinds": [ANNOUNCE_KIND], "#d": [d_tag]}
+    for relay in relays:
+        if details is not None:
+            details.setdefault(relay, {
+                "relay": relay, "ok": None, "error": None, "eose": False,
+                "checked_at": checked_at,
+            })
+    try:
+        import concurrent.futures as cf
+        with cf.ThreadPoolExecutor(max_workers=min(8, max(1, len(relays)))) as ex:
+            futs = {
+                ex.submit(fetch_events, r, [], d_tag, timeout, None, filter_obj): r
+                for r in relays
+            }
+            for fut in cf.as_completed(futs):
+                relay = futs[fut]
+                info = details.get(relay) if details is not None else None
+                try:
+                    raw = fut.result()
+                    if info is not None:
+                        if isinstance(raw, RelayEvents):
+                            info.update(ok=raw.ok, error=raw.error, eose=raw.eose)
+                        else:
+                            info.update(ok=True, error=None)
+                    events.extend((relay, ev) for ev in raw)
+                except Exception as exc:  # noqa: BLE001
+                    message = str(exc) or exc.__class__.__name__
+                    if info is not None:
+                        info.update(ok=False, error=message, eose=False)
+                    errors.append(f"{relay}: {message}")
+    except Exception as exc:  # noqa: BLE001
+        message = str(exc) or exc.__class__.__name__
+        for relay in relays:
+            info = details.get(relay) if details is not None else None
+            if info is not None and info.get("ok") is None:
+                info.update(ok=False, error=message, eose=False)
+        errors.append(message)
+    event_relays = {}
+    for relay, ev in events:
+        try:
+            parsed = parse_announcement_event(ev)
+        except (ProtocolError, ValueError):
+            continue
+        key = (parsed["pubkey"], parsed["event_id"])
+        event_relays.setdefault(key, set()).add(relay)
+        old = results.get(parsed["pubkey"])
+        if old is None or (parsed["created_at"], parsed["event_id"]) > (old["created_at"], old["event_id"]):
+            results[parsed["pubkey"]] = parsed
+    for pk, parsed in list(results.items()):
+        item = dict(parsed)
+        item["relays"] = sorted(event_relays.get((pk, parsed["event_id"]), []))
+        results[pk] = item
+    return results, errors
+
+
 def parse_relay_list_event(event):
     """Validate a NIP-65 kind 10002 event and return its write relays."""
     verify_event(event)

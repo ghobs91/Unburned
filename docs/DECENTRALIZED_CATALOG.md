@@ -147,11 +147,23 @@ outbound websockets (plus `certifi` for TLS trust); no listening ports or servic
   Use `catalog_source=http` to skip Nostr discovery. Trusted publishers are empty by default and
   can come from `catalog_publishers` in config, `UNBURNED_TRUSTED_PUBLISHERS`, or
   `data/trusted_publishers.json`. No publisher is hardcoded; the UI can add/remove an npub.
+- Publisher discovery and explicit trust: `CatalogManager.discover_publishers()` queries the
+  configured relays for kind `30078` events on `d=unburned/catalog/1` with no author filter,
+  signature-checks every event, keeps the highest `(created_at, event_id)` per publisher, and
+  returns candidate announcements separately from the trusted list. Discovery never trusts or
+  activates anything: the UI shows untrusted candidates under Settings → Catalog → Discovered
+  publishers, and only clicking Trust (`POST /api/catalog/trust`) persists the key in
+  `data/trusted_publishers.json` and starts a verified refresh. Removing a publisher
+  (`POST /api/catalog/untrust`) deletes it from the trust file and any config list; discovery also
+  runs once at startup and on demand via `GET /api/catalog/discover`.
 - With trusted publishers configured, the app tries Nostr discovery → torrent first, and falls back
   to the HTTP mirror URL from the announcement on failure or stall; if none are configured it
   behaves exactly like the old HTTP-only app.
-- v1 uses the first publisher in the ordered trust list that has a valid snapshot. Cross-publisher
-  merging is out of scope for v1 (future work).
+- Multi-publisher merging: the client keeps an independent verified snapshot per trusted publisher
+  and merges their catalog rows deterministically. A row with the same `md5` is flagged `dup` when
+  publishers disagree on its content; ordering follows the trusted publisher list, then sequence.
+  The highest valid sequence per publisher wins independently, so one stale or missing publisher
+  does not hide newer snapshots from another.
 - Per publisher the client stores the highest accepted `sequence` and manifest hash. It rejects an
   announcement with a lower `sequence`, or the same `sequence` with a different manifest hash, as
   well as one whose event signature or author does not
@@ -165,8 +177,8 @@ outbound websockets (plus `certifi` for TLS trust); no listening ports or servic
 ### Threat notes
 
 - **Compromised publisher:** the user removes that npub from Settings → Catalog, which immediately
-  switches to the next trusted publisher or back to HTTP. Signatures cannot be forged or revoked
-  without removing trust.
+  drops that publisher’s merged rows and switches to remaining trusted publishers or back to HTTP.
+  Signatures cannot be forged or revoked without removing trust.
 - **Relay censorship / outage:** multiple relays and multiple mirrors are configured; an
   announcement only needs one relay and the snapshot bytes only need one seeder or mirror. An
   announcement can also be carried out-of-band and added via `publish_catalog.py`.
@@ -308,10 +320,12 @@ Local-first smoke test (no relay or server required):
 3. Publish with `publish_catalog.py --mirror-url http://127.0.0.1:8898/<bundle>/` (uses the built-in
    live relays, answering NIP-42 AUTH when a relay requests it) or pass explicit `--relay` values.
 4. Start a second profile: `UNBURNED_DATA=/tmp/profile python unburned.py --no-browser --port 8790`
-   with `catalog_source=nostr`, `catalog_publishers` containing that npub, and `catalog_relays`
-   containing the relay. The app should discover the event, try the torrent, fall back to the HTTP
-   mirror if the swarm has no peers, verify and activate the snapshot, and show it as seeding in
-   `GET /api/catalog/status`.
+   with `catalog_source=nostr` and `catalog_relays` containing the relay. Open **Settings → Catalog
+   → Discover publishers** (`GET /api/catalog/discover`): the published announcement should appear
+   as an untrusted candidate, with no active snapshot yet. Press Trust (`POST /api/catalog/trust`)
+   or add the npub manually. The app should then discover the event, try the torrent, fall back to
+   the HTTP mirror if the swarm has no peers, verify and activate the snapshot, and show it as
+   seeding in `GET /api/catalog/status`.
 5. Query `GET http://127.0.0.1:8790/api/search?q=...` and `/api/book/<md5>` with the HTTP catalog
    server killed (or pointed at a closed port): results still come from the active snapshot.
 6. Kill the mirror too; the activated snapshot continues to answer and seed. Removing the npub

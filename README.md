@@ -182,7 +182,7 @@ torrents; HTTP mirrors of the same bundle are optional web seeds. Clients can di
 announcement through Nostr relays (kind 30078, NIP-78) from an ordered list of trusted publisher
 npubs, verify the manifest signature, sequence chain and every selected file hash, then seed the
 active and previous snapshots. **Settings → Catalog** lets you choose Nostr + torrent or HTTP only,
-select catalog shards/languages (empty downloads all), manage trusted publishers and relays (built-in live
+select catalog shards/languages (empty downloads all), discover public publisher announcements (they stay untrusted until you press **Trust**), manage trusted publishers and relays (built-in live
 public relays are the default; edit the list or choose HTTP only), and see the active snapshot and whether it is seeding. No publisher is preconfigured: set your own catalog server
 (**Settings → Catalog server**) or configure trusted publishers and relays (**Settings → Catalog**);
 with none of those set, there is no catalog to search until you configure one. The existing HTTP

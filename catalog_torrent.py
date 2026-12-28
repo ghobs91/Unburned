@@ -27,7 +27,7 @@ import urllib.request
 
 import catalog_protocol as cp
 from catalog_protocol import ProtocolError
-from nostr_discovery import DEFAULT_RELAYS, discover, discover_relay_lists, normalize_relay
+from nostr_discovery import DEFAULT_RELAYS, discover, discover_publishers as discover_catalog_publishers, discover_relay_lists, normalize_relay
 
 CATALOG_DATA_FILE = "catalog.tsv.gz"
 CATALOG_TORRENTS_FILE = "torrents.json.gz"
@@ -138,15 +138,47 @@ def trust_publisher_file(datos, pub):
     found = False
     for item in current:
         try:
-            if normalize_publisher(item)["pubkey_hex"] == normalized["pubkey_hex"]:
-                found = True
-                break
+            existing = normalize_publisher(item)
         except ProtocolError:
             continue
+        if existing["pubkey_hex"] == normalized["pubkey_hex"]:
+            found = True
+            # Preserve a user-provided label; fill it in when it was previously empty.
+            if normalized["label"] and not existing.get("label"):
+                item["label"] = normalized["label"]
+            break
     if not found:
         current.append({"pubkey_hex": normalized["pubkey_hex"], "label": normalized["label"]})
+    else:
         _write_json_atomic(fp, current)
+        return True
+    _write_json_atomic(fp, current)
     return True
+
+
+def untrust_publisher_file(datos, pub):
+    """Remove a publisher from the local trusted_publishers.json file."""
+    fp = os.path.join(datos or _datos_root(), "trusted_publishers.json")
+    if not os.path.isfile(fp):
+        return False
+    try:
+        pk = normalize_publisher(pub)["pubkey_hex"]
+    except ProtocolError:
+        return False
+    current = _as_list(_load_json(fp, []))
+    kept = []
+    removed = False
+    for item in current:
+        try:
+            if normalize_publisher(item)["pubkey_hex"] == pk:
+                removed = True
+                continue
+        except ProtocolError:
+            continue
+        kept.append(item)
+    if removed:
+        _write_json_atomic(fp, kept)
+    return removed
 
 
 def configured_relays(cfg):
@@ -1209,6 +1241,278 @@ class SnapshotCatalog:
         return out
 
 
+class FederatedSnapshot:
+    """Union view over multiple active publishers' snapshots.
+
+    The trust-list order is the metadata priority: the first snapshot that has a
+    book supplies its row, while torrent references from every matching snapshot
+    are merged so a book covered by more than one publisher has more download
+    sources. Search results are de-duplicated by md5.
+    """
+
+    def __init__(self, catalogs):
+        self.catalogs = [c for c in catalogs if c is not None]
+        if not self.catalogs:
+            raise ValueError("FederatedSnapshot needs at least one catalog")
+        self.bundle_dir = None
+        self.manifest = self.catalogs[0].manifest
+        self._rows = None
+        self._by_md5 = None
+        self._torrents = None
+        paths, seen = [], set()
+        for cat in self.catalogs:
+            for shard, path in getattr(cat, "_shard_paths", []) or []:
+                key = os.path.abspath(path)
+                if key in seen:
+                    continue
+                seen.add(key)
+                paths.append((shard, path))
+        self._shard_paths = paths
+        self._shards = [s for s, _ in paths]
+
+    # ---------------------------------------------------------------- memory view
+    @property
+    def rows(self):
+        self._ensure_memory()
+        return self._rows
+
+    @property
+    def by_md5(self):
+        self._ensure_memory()
+        return self._by_md5
+
+    @property
+    def torrents(self):
+        self._ensure_memory()
+        return self._torrents
+
+    def _ensure_memory(self):
+        if self._rows is not None:
+            return
+        rows, by_md5, torrents = [], {}, {}
+        for cat in self.catalogs:
+            for row in cat.rows or []:
+                md5 = (row.get("md5") or "").lower()
+                if not md5 or md5 in by_md5:
+                    continue
+                by_md5[md5] = row
+                rows.append(row)
+            for md5, refs in (cat.torrents or {}).items():
+                key = (md5 or "").lower()
+                bucket = torrents.setdefault(key, [])
+                seen = {json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(",", ":")) for x in bucket}
+                for entry in refs or []:
+                    marker = json.dumps(entry, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                    if marker not in seen:
+                        seen.add(marker)
+                        bucket.append(entry)
+        self._rows, self._by_md5, self._torrents = rows, by_md5, torrents
+
+    @staticmethod
+    def _query_string(p, page, per_page):
+        keys = ("q", "autor", "titulo", "editorial", "isbn", "tipo", "idioma", "formato", "orden")
+        data = {k: p.get(k, "") for k in keys}
+        data["pagina"] = int(page)
+        data["por_pagina"] = int(per_page)
+        return urllib.parse.urlencode(data)
+
+    def _search_one(self, cat, p, limit):
+        """Return (total, items, facets) fetching at most limit items."""
+        per = max(1, min(200, int(limit or 25)))
+        first = cat.search(self._query_string(p, 1, per))
+        total = int(first.get("total") or 0)
+        items = list(first.get("resultados") or [])
+        want = min(total, max(0, int(limit)))
+        page = 1
+        while len(items) < want:
+            page += 1
+            left = want - len(items)
+            chunk = cat.search(self._query_string(p, page, min(200, max(1, left))))
+            got = chunk.get("resultados") or []
+            if not got:
+                break
+            items.extend(got)
+            if len(got) < per and len(items) >= total:
+                break
+        return total, items, first.get("facetas") or {}
+
+    def search(self, query_string):
+        p = self.catalogs[0]._parse_search(query_string)
+        per = p["por_pagina"]
+        start = (p["pagina"] - 1) * per
+        need = start + per
+        # First pass gets totals (and all results for small merged catalogs).
+        raw = []
+        totals = []
+        facet_sum = {"tipo": {}, "formato": {}, "idioma": {}}
+        total_all = 0
+        for cat in self.catalogs:
+            total, items, facets = self._search_one(cat, p, min(200, max(need, per)))
+            totals.append((total, items))
+            total_all += total
+            for field, counts in (facets or {}).items():
+                bucket = facet_sum.setdefault(field, {})
+                for key, val in counts or []:
+                    bucket[str(key)] = bucket.get(str(key), 0) + int(val)
+        exact = total_all <= 5000
+        for idx, cat in enumerate(self.catalogs):
+            total, items = totals[idx]
+            limit = total if exact else min(total, max(need * 2, 200))
+            if limit > len(items):
+                # Fetch the remaining items needed (small catalogs are fully fetched).
+                first_total, more, _facets = self._search_one(cat, p, limit)
+                if len(more) > len(items):
+                    items = more
+            raw.append(items)
+        merged, seen = [], set()
+        for items in raw:
+            for item in items:
+                md5 = str(item.get("md5") or "").lower()
+                if not md5 or md5 in seen:
+                    continue
+                seen.add(md5)
+                merged.append(item)
+        orden = p["orden"]
+        if orden:
+            col = orden.lstrip("-")
+            if col in SHARD_COLUMNS:
+                merged.sort(key=lambda r: str(r.get(col) or ""), reverse=orden.startswith("-"))
+            else:
+                merged.sort(key=lambda r: str(r.get("md5") or ""))
+        else:
+            merged.sort(key=lambda r: str(r.get("md5") or ""))
+        if exact:
+            total_merged = len(merged)
+            facets = {"tipo": {}, "formato": {}, "idioma": {}}
+            for item in merged:
+                for field, col in (("tipo", "tipo"), ("formato", "extension"), ("idioma", "idiomas")):
+                    if field == "formato":
+                        vals = [str(item.get(col) or "").strip()]
+                    elif field == "idioma":
+                        vals = [v.strip() for v in str(item.get(col) or "").split(",")]
+                    else:
+                        vals = [str(item.get(col) or "").strip()]
+                    for v in vals:
+                        if v:
+                            facets[field][v] = facets[field].get(v, 0) + 1
+        else:
+            total_merged = total_all
+            facets = facet_sum
+        page_items = merged[start:start + per]
+        return {
+            "total": total_merged, "coincidencias": total_merged, "tope": 10000,
+            "ms": 0, "pagina": p["pagina"], "por_pagina": per,
+            "resultados": page_items,
+            "facetas": {field: [[k, v] for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+                        for field, counts in facets.items()},
+            "merged": True, "publishers": len(self.catalogs),
+            "total_exact": bool(exact),
+        }
+
+    def _find_row(self, md5):
+        md5 = (md5 or "").lower()
+        if not md5:
+            return None
+        for cat in self.catalogs:
+            row = cat._find_row(md5)
+            if row:
+                return row
+        return None
+
+    def _torrents_all(self, md5):
+        md5 = (md5 or "").lower()
+        out, seen = [], set()
+        for cat in self.catalogs:
+            refs = cat._torrents_for(md5) or []
+            for entry in refs:
+                marker = json.dumps(entry, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                if marker not in seen:
+                    seen.add(marker)
+                    out.append(entry)
+        return out
+
+    def book(self, md5):
+        item = None
+        for cat in self.catalogs:
+            got = cat.book(md5)
+            if isinstance(got, dict) and not got.get("error"):
+                item = got
+                break
+        if item is None:
+            return {"error": "no encontrado"}
+        refs = self._torrents_all(md5)
+        if refs:
+            item["torrents"] = refs
+        item["merged"] = True
+        item["publishers"] = len(self.catalogs)
+        return item
+
+    def identify(self, claves):
+        out = {}
+        for key in claves or []:
+            for cat in self.catalogs:
+                got = cat.identify([key])
+                if key in got:
+                    out[key] = got[key]
+                    break
+        return out
+
+    def rows_for_md5s(self, md5s):
+        wanted, seen_md5 = [], set()
+        for md5 in md5s or []:
+            key = str(md5 or "").strip().lower()
+            if key and key not in seen_md5:
+                seen_md5.add(key)
+                wanted.append(key)
+        if not wanted:
+            return [], {}
+        found = {}
+        torrents = {}
+        for key in wanted:
+            for cat in self.catalogs:
+                rows, refs = cat.rows_for_md5s([key])
+                if rows:
+                    found[key] = rows[0]
+                for ref in (refs or {}).get(key, []) or []:
+                    bucket = torrents.setdefault(key, [])
+                    marker = json.dumps(ref, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                    if all(json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(",", ":")) != marker for x in bucket):
+                        bucket.append(ref)
+        rows = [found[k] for k in wanted if k in found]
+        return rows, torrents
+
+    def iter_torrent_rows(self, where="", params=(), sample=None, sample_seed="", limit=None, shards=None, deadline=None):
+        seen = set()
+        for cat in self.catalogs:
+            for row, raw, token in cat.iter_torrent_rows(where=where, params=params, sample=sample,
+                                                         sample_seed=f"{sample_seed}:{len(seen)}", limit=limit,
+                                                         shards=shards, deadline=deadline):
+                key = (row.get("md5"), json.dumps(raw, sort_keys=True, ensure_ascii=False, separators=(",", ":")) if not isinstance(raw, str) else raw)
+                if key in seen:
+                    continue
+                seen.add(key)
+                yield row, raw, token
+
+    def info(self):
+        infos = []
+        total_books = 0
+        total_torrents = 0
+        shards = []
+        for cat in self.catalogs:
+            info = cat.info()
+            infos.append(info)
+            total_books = max(total_books, int(info.get("libros") or 0))
+            total_torrents = max(total_torrents, int(info.get("torrents") or 0))
+            shards.extend(info.get("shards") or [])
+        return {
+            "nombre": "The Unburned", "local": True, "servidor_ok": True,
+            "registros": total_books, "libros": total_books, "torrents": total_torrents,
+            "portadas": 0, "merged": len(self.catalogs) > 1, "publishers": infos,
+            "shards": shards or None,
+            "snapshot_date": self.catalogs[0].info().get("snapshot_date", ""),
+        }
+
+
 def _wanted_shard_tokens(cfg):
     raw = (cfg or {}).get("catalogo_shards")
     if raw is None:
@@ -1225,27 +1529,64 @@ def _wanted_shard_tokens(cfg):
 _SNAPSHOT = {"key": None, "catalog": None, "lock": threading.Lock()}
 
 
-def active_bundle_path(datos=None):
-    reg = _load_json(registry_path(datos), {})
+def active_pubkeys(reg):
+    """Ordered list of active publisher pubkeys in the registry.
+
+    Older state files only have `active`; newer builds also persist `actives`
+    so several trusted publishers can contribute to the merged catalog view.
+    """
+    reg = reg or {}
     pub = reg.get("active")
-    info = (reg.get("publishers") or {}).get(pub) if pub else None
-    if not info:
-        return None, None, reg
-    bundle = info.get("bundle") or ""
+    actives = [x for x in (reg.get("actives") or []) if isinstance(x, str) and x]
+    if not actives:
+        actives = [pub] if pub else []
+    elif pub and pub in actives:
+        # The primary publisher is always listed first for stable priority.
+        actives = [pub] + [x for x in actives if x != pub]
+    return actives
+
+
+def active_bundle_paths(datos=None, trusted=None):
+    """Return [(path, info)] for every trusted active publisher in priority order."""
+    reg = _load_json(registry_path(datos), {})
+    pubs = reg.get("publishers") or {}
     root = catalogs_root(datos)
-    path = bundle if os.path.isabs(bundle) else os.path.join(root, bundle)
-    return path if os.path.isdir(path) else None, info, reg
+    out = []
+    seen = set()
+    for pub in active_pubkeys(reg):
+        if pub in seen:
+            continue
+        seen.add(pub)
+        info = pubs.get(pub)
+        if not info:
+            continue
+        if trusted is not None and pub not in trusted:
+            continue
+        bundle = info.get("bundle") or ""
+        path = bundle if os.path.isabs(bundle) else os.path.join(root, bundle)
+        if os.path.isdir(path) and os.path.isfile(os.path.join(path, "manifest.json")):
+            out.append((path, info))
+    return out, reg
+
+
+def active_bundle_path(datos=None):
+    paths, reg = active_bundle_paths(datos)
+    if not paths:
+        return None, None, reg
+    return paths[0][0], paths[0][1], reg
 
 
 def get_snapshot(datos=None, cfg=None):
-    path, info, _reg = active_bundle_path(datos)
-    if not path:
+    trusted = {p["pubkey_hex"] for p in load_trusted_publishers(cfg, datos)}
+    paths, _reg = active_bundle_paths(datos, trusted=trusted)
+    if not paths:
         return None
     wanted = tuple(_wanted_shard_tokens(cfg))
-    key = (path, os.path.getmtime(os.path.join(path, "manifest.json")) if os.path.exists(os.path.join(path, "manifest.json")) else 0, wanted)
+    key = tuple((path, os.path.getmtime(os.path.join(path, "manifest.json")), wanted) for path, _info in paths)
     with _SNAPSHOT["lock"]:
         if _SNAPSHOT["key"] != key or _SNAPSHOT["catalog"] is None:
-            _SNAPSHOT["catalog"] = SnapshotCatalog(path, wanted_shards=wanted)
+            catalogs = [SnapshotCatalog(path, wanted_shards=wanted) for path, _info in paths]
+            _SNAPSHOT["catalog"] = catalogs[0] if len(catalogs) == 1 else FederatedSnapshot(catalogs)
             _SNAPSHOT["key"] = key
         return _SNAPSHOT["catalog"]
 
@@ -1968,8 +2309,9 @@ def local_response(camino, cuerpo=None, datos=None, cfg=None):
     pubs = load_trusted_publishers(cfg, datos)
     if not pubs:
         return NO_LOCAL
-    path_active, info, _reg = active_bundle_path(datos)
-    if not path_active or (info or {}).get("publisher") not in {p["pubkey_hex"] for p in pubs}:
+    trusted = {p["pubkey_hex"] for p in pubs}
+    paths, _reg = active_bundle_paths(datos, trusted=trusted)
+    if not paths:
         return NO_LOCAL
     snap = get_snapshot(datos, cfg)
     if snap is None:
@@ -2013,6 +2355,9 @@ class CatalogManager:
         self.last_check = 0
         self.relay_status = []
         self.nip65_status = []
+        self.discovered_publishers = []
+        self.discovery_checked_at = 0
+        self.discovery_errors = []
         self.stop_event = event or threading.Event()
 
     def _cfg(self):
@@ -2028,8 +2373,9 @@ class CatalogManager:
         cfg = self._cfg()
         pubs = load_trusted_publishers(cfg, self.datos)
         reg = self.registry()
-        active_pub = reg.get("active")
-        active = (reg.get("publishers") or {}).get(active_pub) if active_pub else None
+        pub_state = reg.get("publishers") or {}
+        active_keys = [pk for pk in active_pubkeys(reg) if pub_state.get(pk)]
+        active = pub_state.get(active_keys[0]) if active_keys else None
         pub_status = []
         for p in pubs:
             st = (reg.get("publishers") or {}).get(p["pubkey_hex"]) or {}
@@ -2039,17 +2385,51 @@ class CatalogManager:
                 "created_at": st.get("created_at"), "source": st.get("source"),
                 "last_seen_at": st.get("last_seen_at"),
             })
-        seeding = False
-        if active:
-            try:
-                m = self.motor_fn(False)
-                seeding = bool(m and active.get("infohash") and active["infohash"] in getattr(m, "handles", {}))
-            except Exception:  # noqa: BLE001
-                seeding = False
+        motor = None
+        try:
+            motor = self.motor_fn(False)
+        except Exception:  # noqa: BLE001
+            motor = None
+        handles = getattr(motor, "handles", {}) if motor else {}
+        def _seeding(info):
+            return bool(info and info.get("infohash") and info["infohash"].lower() in {str(k).lower() for k in handles})
+        seeding = _seeding(active)
+        active_publishers = []
+        for pk in active_keys:
+            info = pub_state.get(pk) or {}
+            active_publishers.append({
+                "publisher": info.get("publisher") or pk,
+                "publisher_label": info.get("publisher_label") or "",
+                "npub": info.get("npub"), "sequence": info.get("sequence"),
+                "manifest_sha256": info.get("manifest_sha256"),
+                "created_at": info.get("created_at"), "source": info.get("source"),
+                "infohash": info.get("infohash"), "magnet": info.get("magnet"),
+                "bundle": info.get("bundle"), "seeding": _seeding(info),
+                "activated_at": info.get("activated_at"),
+            })
         relays = self._effective_relays(cfg, pubs, self.registry())
         with self.lock:
+            cached_discovered = list(self.discovered_publishers)
+            discovery_checked_at = self.discovery_checked_at
+            discovery_errors = list(self.discovery_errors)
             saved_relays = {row.get("relay"): dict(row) for row in self.relay_status if row.get("relay")}
             nip65_status = list(self.nip65_status)
+        trusted_by_pk = {p["pubkey_hex"]: p for p in pubs}
+        active_by_pk = {a["publisher"]: a for a in active_publishers}
+        discovered = []
+        for row in cached_discovered:
+            item = dict(row)
+            pk = item.get("pubkey_hex")
+            pub = trusted_by_pk.get(pk)
+            item["trusted"] = pk in trusted_by_pk
+            if pub and not item.get("label"):
+                item["label"] = pub.get("label") or ""
+            st = pub_state.get(pk) or {}
+            item["accepted_sequence"] = st.get("sequence")
+            act = active_by_pk.get(pk)
+            item["active"] = bool(act and act.get("sequence") == item.get("sequence") and
+                                  act.get("manifest_sha256") == item.get("manifest_sha256"))
+            discovered.append(item)
         relay_status = []
         for relay in relays:
             row = saved_relays.get(relay)
@@ -2077,18 +2457,91 @@ class CatalogManager:
                 "magnet": active.get("magnet"), "bundle": active.get("bundle"),
                 "seeding": seeding, "activated_at": active.get("activated_at"),
             },
+            "active_publishers": active_publishers,
+            "merged": len(active_publishers) > 1,
+            "discovered": discovered,
+            "discovery_checked_at": discovery_checked_at,
+            "discovery_errors": discovery_errors,
         }
 
-    def ensure_seeding(self):
-        """Restart seeding for the active and previous snapshot (same session as books)."""
+    def discover_publishers(self, timeout=None):
+        """Refresh the untrusted publisher proposal list from current announcements.
+
+        Discovery never modifies trust: UI/API users must explicitly trust a key,
+        after which refresh() verifies and activates its signed snapshot.
+        """
+        cfg = self._cfg()
+        if (cfg.get("catalogo_fuente") or "nostr") == "http":
+            return {"ok": False, "error": "fuente configurada: solo HTTP",
+                    "discovered": list(self.discovered_publishers)}
+        pubs = load_trusted_publishers(cfg, self.datos)
+        relays = self._effective_relays(cfg, pubs, self.registry())
+        relays = [normalize_relay(r) for r in relays if r]
+        if not relays:
+            relays = [normalize_relay(r) for r in DEFAULT_RELAYS]
+        details = {}
+        errors = []
+        t = _float_cfg(cfg.get("catalogo_nostr_timeout"), 6) if timeout is None else _float_cfg(timeout, 6)
+        try:
+            announced, derr = discover_catalog_publishers(relays, timeout=t, details=details)
+            errors.extend(derr or [])
+        except Exception as exc:  # noqa: BLE001 - discovery is optional
+            announced, msg = {}, str(exc) or exc.__class__.__name__
+            errors.append(msg)
+        self._record_relay_status(relays, details)
+        trusted = {p["pubkey_hex"]: p for p in pubs}
         reg = self.registry()
-        active_pub = reg.get("active")
+        pub_state = reg.get("publishers") or {}
+        rows = []
+        for pk, ann in announced.items():
+            st = pub_state.get(pk) or {}
+            pub = trusted.get(pk) or {}
+            seq = ann.get("sequence")
+            matches_active = bool(
+                st.get("sequence") is not None and int(st["sequence"]) == int(seq or 0) and
+                st.get("manifest_sha256") == ann.get("manifest_sha256")
+            )
+            rows.append({
+                "pubkey_hex": pk,
+                "npub": ann.get("npub") or cp.npub_encode(pk),
+                "label": pub.get("label") or "",
+                "sequence": seq,
+                "manifest_sha256": ann.get("manifest_sha256"),
+                "infohash": ann.get("infohash"),
+                "magnet": ann.get("magnet"),
+                "size": ann.get("size"),
+                "files_count": len(ann.get("files") or []),
+                "trackers": ann.get("trackers") or [],
+                "mirrors": ann.get("mirrors") or [],
+                "created_at": ann.get("created_at"),
+                "event_id": ann.get("event_id"),
+                "notes": ann.get("notes") or "",
+                "relays": ann.get("relays") or [],
+                "trusted": pk in trusted,
+                "active": matches_active,
+                "accepted_sequence": st.get("sequence"),
+            })
+        rows.sort(key=lambda r: (not r["trusted"], not r["active"], -(r.get("created_at") or 0), r["npub"]))
+        now = int(time.time())
+        with self.lock:
+            self.discovered_publishers = rows
+            self.discovery_checked_at = now
+            self.discovery_errors = errors
+        return {"ok": True, "discovered": rows, "relays": relays, "errors": errors, "checked_at": now}
+
+    def ensure_seeding(self):
+        """Restart seeding for all active snapshots and their previous fallbacks."""
+        reg = self.registry()
+        pubs_state = reg.get("publishers") or {}
         jobs = []
-        for pub, info in (reg.get("publishers") or {}).items():
-            if not info.get("infohash") or not info.get("magnet") or not info.get("bundle"):
-                continue
-            if pub == active_pub or info.get("previous") or pub.endswith(":previous"):
-                jobs.append((pub, info))
+        for base in active_pubkeys(reg):
+            for key in (base, f"{base}:previous"):
+                info = pubs_state.get(key)
+                if not info:
+                    continue
+                if not info.get("infohash") or not info.get("magnet") or not info.get("bundle"):
+                    continue
+                jobs.append((key, info))
         if not jobs:
             return
         try:
@@ -2233,22 +2686,39 @@ class CatalogManager:
                     shutil.rmtree(os.path.join(pdir, str(seq)), ignore_errors=True)
 
     def reconcile_trust(self):
-        """If the active publisher was removed from the trust list, stop using it (HTTP fallback takes over)."""
+        """Drop actors that are no longer trusted from the active set and stop seeding them."""
         cfg = self._cfg()
         pubs = load_trusted_publishers(cfg, self.datos)
         trusted = {p["pubkey_hex"] for p in pubs}
         reg = self.registry()
-        active_pub = reg.get("active")
-        if active_pub and active_pub not in trusted:
-            reg["active"] = None
-            self._save_registry(reg)
-            try:
-                m = self.motor_fn(False)
-                info = (reg.get("publishers") or {}).get(active_pub) or {}
-                if m and info.get("infohash"):
-                    m.quitar(info["infohash"].lower())
-            except Exception:  # noqa: BLE001
-                pass
+        current = active_pubkeys(reg)
+        removed = [pk for pk in current if pk not in trusted]
+        kept = [pk for pk in current if pk in trusted]
+        # Also catch a legacy registry whose active pointer was not listed in actives.
+        legacy_active = reg.get("active")
+        if legacy_active and legacy_active not in trusted and legacy_active not in removed:
+            removed.append(legacy_active)
+        if not removed and reg.get("actives") == kept and (reg.get("active") in kept or (not kept and not reg.get("active"))):
+            return
+        reg["actives"] = kept
+        reg["active"] = kept[0] if kept else None
+        self._save_registry(reg)
+        if not removed:
+            return
+        try:
+            m = self.motor_fn(False)
+            pubs_state = reg.get("publishers") or {}
+            if m:
+                for pk in removed:
+                    for key in (pk, f"{pk}:previous"):
+                        info = pubs_state.get(key) or {}
+                        if info.get("infohash"):
+                            try:
+                                m.quitar(info["infohash"].lower())
+                            except Exception:  # noqa: BLE001
+                                pass
+        except Exception:  # noqa: BLE001
+            pass
 
     def _effective_relays(self, cfg, pubs, reg):
         """Seed/configured relays plus cached NIP-65 write relays (deduped)."""
@@ -2393,6 +2863,18 @@ class CatalogManager:
             reg.setdefault("publishers", {})
             activated = []
             root = catalogs_root(self.datos)
+            def _boot_rank(item):
+                manifest = item[0]
+                try:
+                    created = float(manifest.get("created_at") or 0)
+                except (TypeError, ValueError):
+                    created = 0.0
+                try:
+                    seq = int(manifest.get("sequence") or 0)
+                except (TypeError, ValueError):
+                    seq = 0
+                return (created, seq)
+            winner_pk = max(best.items(), key=lambda kv: _boot_rank(kv[1]))[0]
             for pk, (manifest, raw, digest, bdir, pub) in best.items():
                 trust_publisher_file(self.datos, pub)
                 # Copy external bootstrap dirs into our catalog root so GC and
@@ -2419,9 +2901,6 @@ class CatalogManager:
                         path = state.get("bundle") or bdir
                         full = path if os.path.isabs(path) else os.path.join(catalogs_root(self.datos), path)
                         if os.path.isdir(full) and os.path.isfile(os.path.join(full, "manifest.json")):
-                            if reg.get("active") != pk:
-                                reg["active"] = pk
-                                self._save_registry(reg)
                             self.ensure_seeding()
                             activated.append({"publisher": pk, "label": pub["label"],
                                               "sequence": seq, "manifest_sha256": digest,
@@ -2453,6 +2932,20 @@ class CatalogManager:
             if not activated:
                 return {"ok": False, "error": errors[0] if errors else "snapshot ya aceptado",
                         "errors": errors}
+            reg = self.registry()
+            pubs_state = reg.get("publishers") or {}
+            ordered = [winner_pk] if winner_pk in pubs_state else []
+            for item in load_trusted_publishers(cfg, self.datos):
+                pk = item["pubkey_hex"]
+                if pk not in ordered and (pubs_state.get(pk) or {}).get("bundle"):
+                    ordered.append(pk)
+            for pk in active_pubkeys(reg):
+                if pk not in ordered and (pubs_state.get(pk) or {}).get("bundle"):
+                    ordered.append(pk)
+            reg["actives"] = ordered
+            reg["active"] = ordered[0] if ordered else None
+            self._save_registry(reg)
+            self.ensure_seeding()
             return {"ok": True, "activated": activated, "errors": errors}
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": str(exc)}
@@ -2508,7 +3001,12 @@ class CatalogManager:
             old["last_seen_at"] = int(time.time())
             reg["publishers"][f"{pk}:previous"] = old
         reg["publishers"][pk] = new_state
-        reg["active"] = pk
+        actives = [x for x in (reg.get("actives") or ([reg.get("active")] if reg.get("active") else [])) if x]
+        if pk not in actives:
+            actives.append(pk)
+        reg["actives"] = actives
+        if not reg.get("active") or reg.get("active") not in reg["publishers"]:
+            reg["active"] = pk
         reg["updated_at"] = int(time.time())
         self._save_registry(reg)
         return new_state
@@ -2536,6 +3034,10 @@ class CatalogManager:
         if not pubs:
             self.reconcile_trust()
             return {"ok": False, "error": "sin editores de confianza"}
+        # Drop actors that were removed from trust before merging fresh results.
+        self.reconcile_trust()
+        reg = self.registry()
+        pub_state = reg.get("publishers") or {}
         relays, nip_errors, _nip_details = self._resolve_relays(cfg, pubs)
         self.log(f"Catálogo: consultando {len(relays)} relay(s) Nostr…")
         relay_details = {}
@@ -2560,6 +3062,8 @@ class CatalogManager:
         last_error = None
         outdated_only = False
         wanted = _wanted_shard_tokens(cfg) or None
+        valid_pks = []
+        updated_pks = []
         for pub in pubs:
             pk = pub["pubkey_hex"]
             state = reg["publishers"].get(pk) or {}
@@ -2576,25 +3080,19 @@ class CatalogManager:
             if existing is not None and (ann is None or (
                     int(ann["sequence"]) == int(state.get("sequence")) and
                     ann.get("manifest_sha256") == state.get("manifest_sha256"))):
-                manifest, raw, digest, path = existing
-                if reg.get("active") != pk:
-                    self._activate(reg, pub, {
-                        "sequence": manifest["sequence"], "manifest_sha256": digest,
-                        "infohash": state.get("infohash"), "magnet": state.get("magnet"),
-                    }, manifest, path, state.get("source") or "torrent", state)
-                else:
-                    self._save_registry(reg)
-                self.ensure_seeding()
-                return {"ok": True, "unchanged": True, "publisher": pk,
-                        "sequence": manifest["sequence"], "manifest_sha256": digest,
-                        "infohash": state.get("infohash"), "bundle": state.get("bundle"),
-                        "relay_errors": errors}
+                # This publisher is already at the announced verified snapshot.
+                valid_pks.append(pk)
+                continue
             if not ann:
                 if existing is None:
                     last_error = last_error or "sin anuncio en los relays"
+                else:
+                    valid_pks.append(pk)
                 continue
             if ann["pubkey"] != pk:
                 last_error = "el anuncio no es del editor de confianza"
+                if existing is not None:
+                    valid_pks.append(pk)
                 continue
             dest_root = _resolve_dirs(ann["sequence"], pk, self.datos)
             bundle_name = cp.bundle_name(pk, ann["sequence"])
@@ -2650,19 +3148,14 @@ class CatalogManager:
                     last_error = str(exc)
                     shutil.rmtree(bundle_dir, ignore_errors=True)
             if verified is None:
-                # A refresh failure never deletes the working catalog; if this publisher
-                # already had a valid snapshot, keep it active and stop trying others.
+                # A refresh failure never deletes the working catalog for this publisher.
                 if existing is not None:
-                    self.ensure_seeding()
-                    return {"ok": True, "unchanged": True, "publisher": pk,
-                            "sequence": existing[0]["sequence"], "manifest_sha256": existing[2],
-                            "infohash": state.get("infohash"), "bundle": state.get("bundle"),
-                            "error": last_error, "relay_errors": errors}
+                    valid_pks.append(pk)
                 continue
             manifest, raw, digest = verified
             new_state = self._activate(reg, pub, ann, manifest, bundle_dir, source, state)
             self._gc(int(_float_cfg(cfg.get("catalogo_conservar"), 2)))
-            # Seed the newly active snapshot in the same session as books.
+            # Seed the newly activated snapshot in the same session as books.
             try:
                 m = self.motor_fn(True)
                 info = dict(new_state)
@@ -2682,9 +3175,33 @@ class CatalogManager:
             except Exception as exc:  # noqa: BLE001
                 self.log(f"Catálogo: no pude sembrarlo: {exc}")
             self.log(f"Catálogo activo: {pub['label']} secuencia {ann['sequence']} ({source})")
-            return {"ok": True, "publisher": pk, "sequence": ann["sequence"], "source": source,
-                    "manifest_sha256": ann["manifest_sha256"], "infohash": ann["infohash"],
-                    "bundle": new_state["bundle"], "relay_errors": errors}
+            valid_pks.append(pk)
+            updated_pks.append(pk)
+        # Preserve trust-list priority, regardless of which publisher updated today.
+        trusted_order = [pub["pubkey_hex"] for pub in pubs]
+        ordered = []
+        for pk in trusted_order:
+            if pk in valid_pks and pk not in ordered:
+                ordered.append(pk)
+        reg = self.registry()
+        reg["actives"] = ordered
+        reg["active"] = ordered[0] if ordered else None
+        self._save_registry(reg)
+        if ordered:
+            primary = ordered[0]
+            st = (reg.get("publishers") or {}).get(primary) or {}
+            result = {
+                "ok": True, "publisher": primary, "sequence": st.get("sequence"),
+                "source": st.get("source"), "manifest_sha256": st.get("manifest_sha256"),
+                "infohash": st.get("infohash"), "bundle": st.get("bundle"),
+                "relay_errors": errors, "active_publishers": ordered,
+            }
+            if updated_pks:
+                result["updated"] = updated_pks
+            else:
+                result["unchanged"] = True
+            self.ensure_seeding()
+            return result
         self.reconcile_trust()
         if outdated_only:
             return {"ok": False, "error": "anuncio antiguo (rollback rechazado)", "relay_errors": errors}
@@ -2700,6 +3217,10 @@ class CatalogManager:
                     self.log(f"Catálogo de arranque activo: {row.get('label')} secuencia {row.get('sequence')}")
         except Exception as exc:  # noqa: BLE001 - local bootstrap is optional
             self.log(f"Catálogo de arranque: {exc}")
+        try:
+            self.discover_publishers()
+        except Exception as exc:  # noqa: BLE001 - discovery is optional
+            self.log(f"Catálogo: descubrimiento: {exc}")
         self.ensure_seeding()
         while not self.stop_event.is_set():
             try:

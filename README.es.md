@@ -182,7 +182,7 @@ npubs editores de confianza, verificar la firma del manifiesto, la cadena de sec
 cada archivo seleccionado, y compartir la instantánea activa y la anterior. En **Ajustes → Catálogo**
 eliges Nostr + torrent o solo HTTP, seleccionas los shards/idiomas del catálogo (vacío = todos),
 gestionas editores y relays de confianza (por defecto usa varios relays públicos vivos; puedes editarlos
-o elegir solo HTTP), y ves la instantánea activa y si se está compartiendo. No hay nada preconfigurado: pon tu
+o elegir solo HTTP), descubres anuncios públicos de editores (siguen sin confianza hasta que pulses **Confiar**) y ves la instantánea activa y si se está compartiendo. No hay nada preconfigurado: pon tu
 propio servidor de catálogo (**Ajustes → Servidor del catálogo**) o configura editores y relays de
 confianza (**Ajustes → Catálogo**); sin nada de eso no hay catálogo que buscar hasta que configures uno. La
 lista de espejos HTTP (**Ajustes → Servidor del catálogo**) sigue como respaldo y cuando no hay ningún

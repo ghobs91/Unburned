@@ -676,6 +676,10 @@ table.t-motor th:nth-child(6){width:11%}
       <h4 data-t="cat.pubs"></h4>
       <p class="gris peq" style="margin-top:0" data-t="cat.pubs.ayuda"></p>
       <div id="cat-pubs"></div>
+      <h4 data-t="cat.disc"></h4>
+      <p class="gris peq" style="margin-top:0" data-t="cat.disc.ayuda"></p>
+      <div class="botonera" style="margin-bottom:8px"><button class="btn" id="cat-discover" type="button" data-t="cat.disc.btn"></button> <span id="cat-disc-msg" class="peq gris" role="status"></span></div>
+      <div id="cat-discovered"></div>
       <div class="cols2">
         <label class="campo"><span data-t="cat.pub.npub"></span><input type="text" id="cat-npub" placeholder="npub1…" spellcheck="false"></label>
         <label class="campo"><span data-t="cat.pub.label"></span><input type="text" id="cat-label"></label>
@@ -1327,6 +1331,17 @@ Object.assign(TXT.es, {
   "cat.pub.sin_nombre":"Editor",
   "cat.pub.detalle":"secuencia {seq} · {fecha} · origen: {fuente}",
   "cat.pub.sin":"sin snapshot aceptado",
+  "cat.pub.quitado":"Editor eliminado de confianza.",
+  "cat.pub.sigue":"El editor sigue en la lista de confianza (revisa la configuración o el entorno).",
+  "cat.disc":"Editores descubiertos",
+  "cat.disc.ayuda":"Anuncios públicos encontrados en los relays. No se confía en ellos hasta que pulses Confiar.",
+  "cat.disc.btn":"Buscar editores",
+  "cat.disc.buscando":"Buscando anuncios en los relays…",
+  "cat.disc.vacio":"No se ha encontrado ningún anuncio de catálogo.",
+  "cat.disc.resumen":"{n} editores encontrados",
+  "cat.disc.confiar":"Confiar",
+  "cat.disc.confiado":"Editor añadido a confianza.",
+  "cat.disc.detalle":"secuencia {seq} · {fecha} · {files} archivos · {size}",
   "cat.check":"Comprobar ahora",
   "cat.comprobando":"Comprobando relays y catálogo…",
   "cat.activo":"Catálogo activo: {label} · secuencia {seq} · {fecha} · origen: {fuente} · sembrando: {seed}",
@@ -1366,6 +1381,17 @@ Object.assign(TXT.en, {
   "cat.pub.sin_nombre":"Publisher",
   "cat.pub.detalle":"sequence {seq} · {fecha} · source: {fuente}",
   "cat.pub.sin":"no accepted snapshot",
+  "cat.pub.quitado":"Publisher removed from trust.",
+  "cat.pub.sigue":"The publisher is still trusted (check config or environment).",
+  "cat.disc":"Discovered publishers",
+  "cat.disc.ayuda":"Public announcements found on relays. They are not trusted until you click Trust.",
+  "cat.disc.btn":"Discover publishers",
+  "cat.disc.buscando":"Searching relay announcements…",
+  "cat.disc.vacio":"No catalog announcements found.",
+  "cat.disc.resumen":"{n} publishers found",
+  "cat.disc.confiar":"Trust",
+  "cat.disc.confiado":"Publisher added to trust.",
+  "cat.disc.detalle":"sequence {seq} · {fecha} · {files} files · {size}",
   "cat.check":"Check now",
   "cat.comprobando":"Checking relays and catalog…",
   "cat.activo":"Active catalog: {label} · sequence {seq} · {fecha} · source: {fuente} · seeding: {seed}",
@@ -1405,6 +1431,17 @@ Object.assign(TXT.pt, {
   "cat.pub.sin_nombre":"Editor",
   "cat.pub.detalle":"sequência {seq} · {fecha} · origem: {fuente}",
   "cat.pub.sin":"sem snapshot aceito",
+  "cat.pub.quitado":"Editor removido da confiança.",
+  "cat.pub.sigue":"O editor continua na lista de confiança (confira a configuração ou o ambiente).",
+  "cat.disc":"Editores descobertos",
+  "cat.disc.ayuda":"Anúncios públicos encontrados nos relays. Não são confiáveis até você clicar em Confiar.",
+  "cat.disc.btn":"Procurar editores",
+  "cat.disc.buscando":"Procurando anúncios nos relays…",
+  "cat.disc.vacio":"Nenhum anúncio de catálogo encontrado.",
+  "cat.disc.resumen":"{n} editores encontrados",
+  "cat.disc.confiar":"Confiar",
+  "cat.disc.confiado":"Editor adicionado à confiança.",
+  "cat.disc.detalle":"sequência {seq} · {fecha} · {files} arquivos · {size}",
   "cat.check":"Verificar agora",
   "cat.comprobando":"Verificando relays e catálogo…",
   "cat.activo":"Catálogo ativo: {label} · sequência {seq} · {fecha} · origem: {fuente} · semeando: {seed}",
@@ -2815,7 +2852,7 @@ document.addEventListener("keydown", e => {
 /* ================================================================ ajustes */
 const CAMPOS = ["servidor","sitio","servidor_clave","carpeta","carpeta_piezas"];
 const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
-let CATALOGO = null, CAT_PUBS = [];
+let CATALOGO = null, CAT_PUBS = [], CAT_DISC = [];
 async function cargarAjustes() {
   const c = await api("/api/config");
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
@@ -2858,6 +2895,48 @@ function catEstadoPub(p) {
   const list = (CATALOGO && CATALOGO.trusted) || [];
   return list.find(x => (p.pubkey_hex && x.pubkey_hex === p.pubkey_hex) || (p.npub && x.npub === p.npub)) || null;
 }
+function catTodosPubs(s) {
+  const server = Array.isArray(s && s.trusted) ? s.trusted : [];
+  const out = [], seen = new Set();
+  const add = p => {
+    if (!p) return;
+    const key = String(p.pubkey_hex || p.npub || "").toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key); out.push(p);
+  };
+  server.forEach(add);
+  CAT_PUBS.forEach(add);
+  return out;
+}
+function pintarDescubiertos(s) {
+  const box = $("#cat-discovered"); if (!box) return;
+  CAT_DISC = ((s && s.discovered) || []).filter(x => x && !x.trusted);
+  if (!CAT_DISC.length) {
+    box.innerHTML = `<p class="gris peq">${esc(t("cat.disc.vacio"))}</p>`;
+    return;
+  }
+  box.innerHTML = CAT_DISC.map(row => {
+    const npub = row.npub || (row.pubkey_hex ? row.pubkey_hex.slice(0, 16) + "…" : "");
+    const label = row.label || t("cat.pub.sin_nombre");
+    const det = t("cat.disc.detalle", {seq: row.sequence != null ? row.sequence : "—", fecha: row.created_at ? fechaCorta(row.created_at) : "—", files: row.files_count || 0, size: humano(row.size)});
+    const inf = row.infohash ? `<div class="peq gris" style="overflow-wrap:anywhere">infohash: ${esc(row.infohash)}</div>` : "";
+    return `<div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border-top:1px solid var(--linea);padding:8px 0">
+      <div style="min-width:0"><b>${esc(label)}</b><div class="peq gris" style="overflow-wrap:anywhere">${esc(npub)}</div><div class="peq gris">${esc(det)}</div>${inf}</div>
+      <button class="btn chico" type="button" data-confiar="${esc(row.pubkey_hex || "")}">${esc(t("cat.disc.confiar"))}</button></div>`;
+  }).join("");
+  box.querySelectorAll("[data-confiar]").forEach(btn => btn.onclick = async () => {
+    const row = CAT_DISC.find(x => x.pubkey_hex === btn.dataset.confiar);
+    if (!row) return;
+    btn.disabled = true;
+    try {
+      await api("/api/catalog/trust", {pubkey_hex: row.pubkey_hex, npub: row.npub || "", label: row.label || ""});
+      $("#cat-disc-msg").textContent = t("cat.disc.confiado");
+      await refrescarEstadoCatalogo();
+    } catch (e) {
+      $("#cat-disc-msg").textContent = t("cat.error", {e: e.message});
+    } finally { btn.disabled = false; }
+  });
+}
 function pintarRelaysCatalogo(s) {
   const box = $("#cat-relay-status"); if (!box) return;
   const st = s || {};
@@ -2899,26 +2978,41 @@ function pintarCatalogo() {
   const s = CATALOGO || {};
   pintarRelaysCatalogo(s);
   const box = $("#cat-pubs"); if (!box) return;
-  if (!CAT_PUBS.length) {
+  const pubs = catTodosPubs(s);
+  if (!pubs.length) {
     box.innerHTML = `<p class="gris peq">${esc(t("cat.pubs.vacio"))}</p>`;
   } else {
-    box.innerHTML = CAT_PUBS.map((p, i) => {
+    box.innerHTML = pubs.map(p => {
       const x = catEstadoPub(p);
       const nombre = (x && x.label) || p.label || t("cat.pub.sin_nombre");
       const npub = (x && x.npub) || p.npub || (p.pubkey_hex ? p.pubkey_hex.slice(0, 16) + "…" : "");
-      const det = x && x.sequence != null
-        ? t("cat.pub.detalle", {seq: x.sequence, fecha: x.created_at ? fechaCorta(x.created_at) : "—", fuente: x.source === "http" ? t("cat.fuente.http") : t("cat.fuente.torrent")})
+      const active = ((s.active_publishers || []).find(a => a.publisher === p.pubkey_hex) ||
+                     (s.active && s.active.publisher === p.pubkey_hex ? s.active : null));
+      const seq = x && x.sequence != null ? x.sequence : (active ? active.sequence : null);
+      const fecha = (x && x.created_at) || (active && active.created_at) || 0;
+      const fuente = (x && x.source) || (active && active.source) || "";
+      const det = seq != null
+        ? t("cat.pub.detalle", {seq, fecha: fecha ? fechaCorta(fecha) : "—", fuente: fuente === "http" ? t("cat.fuente.http") : t("cat.fuente.torrent")})
         : t("cat.pub.sin");
+      const key = String(p.pubkey_hex || p.npub || "");
       return `<div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border-top:1px solid var(--linea);padding:8px 0">
         <div style="min-width:0"><b>${esc(nombre)}</b><div class="peq gris" style="overflow-wrap:anywhere">${esc(npub)}</div><div class="peq gris">${esc(det)}</div></div>
-        <button class="btn chico" type="button" data-quitar="${i}">${esc(t("cat.quitar"))}</button></div>`;
+        <button class="btn chico" type="button" data-quitar="${esc(key)}">${esc(t("cat.quitar"))}</button></div>`;
     }).join("");
     box.querySelectorAll("[data-quitar]").forEach(b => b.onclick = async () => {
-      CAT_PUBS.splice(+b.dataset.quitar, 1);
-      try { await guardarAjustes(); await refrescarEstadoCatalogo(); $("#cat-msg").textContent = t("aj.guardado"); }
-      catch (e) { $("#cat-msg").textContent = t("aj.no_guardado", {e: e.message}); }
+      const p = pubs.find(x => String(x.pubkey_hex || x.npub || "") === b.dataset.quitar);
+      if (!p) return;
+      b.disabled = true;
+      try {
+        const r = await api("/api/catalog/untrust", {pubkey_hex: p.pubkey_hex || "", npub: p.npub || ""});
+        CAT_PUBS = CAT_PUBS.filter(x => String(x.pubkey_hex || x.npub || "") !== b.dataset.quitar);
+        $("#cat-msg").textContent = r && r.still_trusted ? t("cat.pub.sigue") : t("cat.pub.quitado");
+        await refrescarEstadoCatalogo();
+      } catch (e) { $("#cat-msg").textContent = t("aj.no_guardado", {e: e.message}); }
+      finally { b.disabled = false; }
     });
   }
+  pintarDescubiertos(s);
   const st = $("#cat-status");
   if (st) {
     const a = s.active;
@@ -2947,28 +3041,26 @@ $("#cat-add").onclick = async () => {
   const raw = $("#cat-npub").value.trim();
   const label = $("#cat-label").value.trim();
   if (!raw) { $("#cat-msg").textContent = t("cat.pub.falta"); return; }
-  let item;
-  if (/^npub1[0-9a-z]+$/.test(raw.toLowerCase())) item = {npub: raw.toLowerCase(), label};
-  else if (/^[0-9a-fA-F]{64}$/.test(raw)) item = {pubkey_hex: raw.toLowerCase(), label};
+  let payload;
+  if (/^npub1[0-9a-z]+$/.test(raw.toLowerCase())) payload = {npub: raw.toLowerCase(), label};
+  else if (/^[0-9a-fA-F]{64}$/.test(raw)) payload = {pubkey_hex: raw.toLowerCase(), label};
   else { $("#cat-msg").textContent = t("cat.pub.malo"); return; }
-  if (CAT_PUBS.some(p => (item.pubkey_hex && p.pubkey_hex === item.pubkey_hex) || (item.npub && p.npub === item.npub))) {
-    $("#cat-msg").textContent = t("cat.pub.dup"); return;
-  }
-  CAT_PUBS.push(item);
   try {
-    await guardarAjustes();
-    await refrescarEstadoCatalogo();
-    if (!catEstadoPub(item)) {
-      CAT_PUBS = CAT_PUBS.filter(p => p !== item);
-      await guardarAjustes(); await refrescarEstadoCatalogo();
-      $("#cat-msg").textContent = t("cat.pub.no"); return;
-    }
+    await api("/api/catalog/trust", payload);
     $("#cat-npub").value = ""; $("#cat-label").value = "";
     $("#cat-msg").textContent = t("aj.guardado");
-  } catch (e) {
-    CAT_PUBS = CAT_PUBS.filter(p => p !== item);
-    $("#cat-msg").textContent = t("aj.no_guardado", {e: e.message});
-  }
+    await refrescarEstadoCatalogo();
+  } catch (e) { $("#cat-msg").textContent = t("aj.no_guardado", {e: e.message}); }
+};
+$("#cat-discover").onclick = async () => {
+  $("#cat-disc-msg").textContent = t("cat.disc.buscando");
+  try {
+    const r = await api("/api/catalog/discover");
+    if (r && r.ok === false && r.error) throw new Error(r.error);
+    await refrescarEstadoCatalogo();
+    const errs = (CATALOGO && CATALOGO.discovery_errors) || [];
+    $("#cat-disc-msg").textContent = t("cat.disc.resumen", {n: (CAT_DISC || []).length}) + (errs.length ? " · " + errs[0] : "");
+  } catch (e) { $("#cat-disc-msg").textContent = t("cat.error", {e: e.message}); }
 };
 $("#cat-check").onclick = async () => {
   $("#cat-msg").textContent = t("cat.comprobando");
@@ -3172,7 +3264,7 @@ function pintarEstado() {
   $("#estado").title = $("#estado").textContent; $("#estado").classList.toggle("mal", !ok);
 }
 async function iniciar() {
-  try { INFO = await api("/api/info"); } catch (e) { INFO = {local:false, servidor_ok:false, servidor_error:e.message}; }
+  try { INFO = await api("/api/info"); } catch (e) { INFO = {local:false, servidor_ok:false, comunidad:false, servidor_error:e.message}; }
   aplicarEnlacesSitio();
   pintarApoyo();
   document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));

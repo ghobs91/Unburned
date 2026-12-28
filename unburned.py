@@ -240,6 +240,9 @@ RUTAS_EN = [
     ("/api/catalog/status", "/api/catalogo/estado"),
     ("/api/catalog/check", "/api/catalogo/comprobar"),
     ("/api/catalog/refresh", "/api/catalogo/comprobar"),
+    ("/api/catalog/discover", "/api/catalogo/descubrir"),
+    ("/api/catalog/trust", "/api/catalogo/confiar"),
+    ("/api/catalog/untrust", "/api/catalogo/desconfiar"),
     ("/api/community/me", "/api/comunidad/yo"),
     ("/api/cover-proxy", "/api/portada"),
     ("/api/c/challenge", "/api/c/reto"),
@@ -2141,6 +2144,8 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(TAREA.estado())
             if u.path == "/api/catalogo/estado":
                 return self.responder(catalogo_manager().status())
+            if u.path == "/api/catalogo/descubrir":
+                return self.responder(catalogo_manager().discover_publishers())
             if u.path == "/api/catalogo/comprobar":
                 m = catalogo_manager()
                 if m.busy:
@@ -2346,7 +2351,9 @@ class Local(BaseHTTPRequestHandler):
                     mgr.reconcile_trust()
                     if (c.get("catalogo_fuente") or "nostr") == "nostr":
                         threading.Thread(target=_sin_error, args=(mgr.bootstrap,), daemon=True).start()
-                    if (c.get("catalogo_fuente") or "nostr") != "http" and c.get("catalogo_pubs"):
+                    import catalog_torrent as ct
+                    pubs_ahora = ct.load_trusted_publishers(c, DATOS)
+                    if (c.get("catalogo_fuente") or "nostr") != "http" and pubs_ahora:
                         threading.Thread(target=_sin_error, args=(mgr.refresh, True), daemon=True).start()
                 except Exception:  # noqa: BLE001
                     pass
@@ -2389,6 +2396,50 @@ class Local(BaseHTTPRequestHandler):
                     return self.responder({"ok": False, "checking": True, "error": "ya comprobando"})
                 threading.Thread(target=_sin_error, args=(m.refresh, True), daemon=True).start()
                 return self.responder({"ok": True, "checking": True})
+            if u.path == "/api/catalogo/confiar":
+                import catalog_torrent as ct
+                try:
+                    pub = ct.normalize_publisher({
+                        "pubkey_hex": b.get("pubkey_hex"), "npub": b.get("npub"),
+                        "label": str(b.get("label") or "").strip()[:80],
+                    })
+                except Exception as exc:  # noqa: BLE001
+                    raise ValueError("npub or 64-hex public key required") from exc
+                if not ct.trust_publisher_file(DATOS, pub):
+                    raise ValueError("could not save publisher trust")
+                m = catalogo_manager()
+                m.reconcile_trust()
+                if (config().get("catalogo_fuente") or "nostr") != "http":
+                    threading.Thread(target=_sin_error, args=(m.refresh, True), daemon=True).start()
+                return self.responder({"ok": True, "publisher": pub})
+            if u.path == "/api/catalogo/desconfiar":
+                import catalog_torrent as ct
+                try:
+                    pub = ct.normalize_publisher({
+                        "pubkey_hex": b.get("pubkey_hex"), "npub": b.get("npub"),
+                    })
+                except Exception as exc:  # noqa: BLE001
+                    raise ValueError("npub or 64-hex public key required") from exc
+                removed = ct.untrust_publisher_file(DATOS, pub)
+                raw_cfg = leer_json("config.json", {})
+                if isinstance(raw_cfg, dict) and isinstance(raw_cfg.get("catalogo_pubs"), list):
+                    kept = []
+                    for item in raw_cfg["catalogo_pubs"]:
+                        try:
+                            if ct.normalize_publisher(item)["pubkey_hex"] == pub["pubkey_hex"]:
+                                removed = True
+                                continue
+                        except Exception:  # noqa: BLE001
+                            pass
+                        kept.append(item)
+                    if len(kept) != len(raw_cfg["catalogo_pubs"]):
+                        raw_cfg["catalogo_pubs"] = kept
+                        guardar_json("config.json", raw_cfg)
+                m = catalogo_manager()
+                m.reconcile_trust()
+                still = any(p["pubkey_hex"] == pub["pubkey_hex"]
+                            for p in ct.load_trusted_publishers(config(), DATOS))
+                return self.responder({"ok": True, "removed": removed, "still_trusted": still})
             if u.path == "/api/plan":
                 TAREA.empezar("Calcular plan", lambda t: tarea_plan(t, bool(b.get("contenedores"))))
                 return self.responder({"ok": True})
