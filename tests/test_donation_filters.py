@@ -55,3 +55,35 @@ def test_local_donate_auto_and_custom_exclude_adult_collections(monkeypatch):
     assert [x["md5"] for x in r["torrents"]] == ["a" * 32]
     r = ct.local_donate(dict(rules, excluir_adultos=True), budget, datos=".", cfg={}, snap=snap, auto=False)
     assert r["torrents"] == []
+
+
+def test_local_donate_replacement_respects_seeders_and_avoids(monkeypatch):
+    md5s = ["a" * 32, "b" * 32, "c" * 32, "d" * 32]
+    btihs = ["11" * 20, "22" * 20, "33" * 20, "44" * 20]
+    counts = {btihs[0]: 1, btihs[1]: 2, btihs[2]: 5, btihs[3]: 9}
+    monkeypatch.setattr(ct, "_scrape_seeders", lambda hashes, **k: {h: counts[h] for h in hashes if h in counts})
+    snap = _FakeSnap([
+        (md5s[0], "Book 1", "Classics", btihs[0]),
+        (md5s[1], "Book 2", "Classics", btihs[1]),
+        (md5s[2], "Book 3", "Classics", btihs[2]),
+        (md5s[3], "Book 4", "Classics", btihs[3]),
+    ])
+    budget = 128 * 1024 * 1024
+    # Default auto still picks the torrent with fewest live seeders.
+    r = ct.local_donate({}, budget, datos=".", cfg={}, snap=snap, auto=True)
+    assert [x["md5"] for x in r["torrents"]] == [md5s[0]]
+    # Replacement: still under-seeded, and strictly more seeders than the stalled one.
+    r = ct.local_donate({}, budget, datos=".", cfg={}, snap=snap, auto=True,
+                        min_seeders=2, max_seeders=4, evitar=[btihs[0]])
+    assert [x["md5"] for x in r["torrents"]] == [md5s[1]]
+    r = ct.local_donate({}, budget, datos=".", cfg={}, snap=snap, auto=True,
+                        min_seeders=3, max_seeders=10, evitar=[btihs[0]])
+    assert [x["md5"] for x in r["torrents"]] == [md5s[2]]
+    # Previously stalled hashes are never offered again.
+    r = ct.local_donate({}, budget, datos=".", cfg={}, snap=snap, auto=True,
+                        min_seeders=2, max_seeders=10, evitar=[btihs[0], btihs[1]])
+    assert [x["md5"] for x in r["torrents"]] == [md5s[2]]
+    # No candidate inside the under-seeded range.
+    r = ct.local_donate({}, budget, datos=".", cfg={}, snap=snap, auto=True,
+                        min_seeders=3, max_seeders=4, evitar=[btihs[0]])
+    assert r["torrents"] == []

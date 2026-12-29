@@ -96,6 +96,7 @@ ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.js
             "instalacion.json": "install.json", "verificados_enviados.json": "verified_sent.json",
             "portadas_enviadas.json": "covers_sent.json", "donaciones_pendientes.json": "donation_pending.json",
             "bloques_donados.json": "donated_blocks.json",
+            "donacion_auto.json": "donation_auto.json",
             "inventario.csv": "inventory.csv", "piezas": "pieces", "portadas": "covers"}
 CLAVES = {
     "config.json": {"servidor": "server", "sitio": "site", "servidor_clave": "server_key",
@@ -917,16 +918,50 @@ def _guardados():
     return {k: v for k, v in g.items() if isinstance(v, dict) and v.get("via") == "motor"}
 
 
+# Donación automática adaptativa: si un torrent elegido por «Elegir por mí» no avanza durante un
+# rato, lo cambiamos por otro que siga teniendo pocos seeders pero más que el estancado.
+_DONACION_LOCK = threading.RLock()
+DONACION_REVISION_S = 60          # cada cuánto se mira si algo se estancó
+DONACION_ESPERA_S = 20 * 60       # sin avanzar este tiempo = estancado
+DONACION_REINTENTO_S = 10 * 60    # espera antes de volver a buscar reemplazo si no había
+DONACION_MAX_SEEDERS = 10         # «pocos seeders»: por encima de 10 ya no es un torrent necesitado
+
+
+def _estado_auto():
+    e = leer_json("donacion_auto.json", {})
+    if not isinstance(e, dict):
+        e = {}
+    e.setdefault("descartados", [])
+    e.setdefault("avance", {})
+    return e
+
+
+def _aplicar_donacion(m, x, guardados, donde, auto=False):
+    """Añade al motor un torrent elegido y lo anota en los bloques guardados. Devuelve su clave."""
+    h = x["btih"].lower()
+    k = f"{h}:{x.get('bloque', 0)}"
+    if x.get("de", 1) > 1:  # un bloque: un tramo de bytes del torrent
+        m.donar_rango(x["ruta"], h, x["magnet"], x["bloque"], x["inicio"], x.get("fin"))
+    else:
+        m.agregar_completo(x["ruta"], h, x["magnet"], donde, donado=True)
+    guardados[k] = {"de": x.get("de", 1), "via": "motor", "bytes": x["bytes"],
+                    "auto": bool(auto), "seeders": x.get("seeders")}
+    return k
+
+
 def tarea_donar(t, gb, auto=False):
     """Dona espacio: reparte torrents raros entre donantes. Si un torrent cabe entero, va COMPLETO;
     si no, te toca un bloque de ~1 GB. Con auto=True elige los que menos seeders tienen."""
-    guardados = _guardados()
     m = motor()
-    guardados = {k: v for k, v in guardados.items() if k.split(":")[0] in m.trabajos}  # lo que ya quitaste no cuenta
-    for k, v in guardados.items():  # los que añadiste con «Compartir completo» no traían tamaño
-        if not v.get("bytes"):
-            v["bytes"] = m.tamano(k.split(":")[0])
-    ya = sum(v.get("bytes") or 0 for v in guardados.values())
+    with _DONACION_LOCK:
+        guardados = _guardados()
+        guardados = {k: v for k, v in guardados.items() if k.split(":")[0] in m.trabajos}  # lo que ya quitaste no cuenta
+        for k, v in guardados.items():  # los que añadiste con «Compartir completo» no traían tamaño
+            if not v.get("bytes"):
+                v["bytes"] = m.tamano(k.split(":")[0])
+        ya = sum(v.get("bytes") or 0 for v in guardados.values())
+        estado_auto = _estado_auto() if auto else None
+        descartados = [str(x).lower() for x in (estado_auto or {}).get("descartados") or []]
     presupuesto = int(float(gb) * 1024 ** 3) - ya
     if presupuesto <= 0:
         t.escribir(f"Ya donas {fa.humano(ya)}: no cabe nada más en {gb} GB.")
@@ -945,33 +980,188 @@ def tarea_donar(t, gb, auto=False):
             import catalog_torrent as ct
             inst = (leer_json("instalacion.json", {}) or {}).get("id") or ""
             r = ct.local_donate(reglas, presupuesto, tengo=list(m.trabajos),
-                                datos=DATOS, cfg=config(), inst=inst, auto=bool(auto))
+                                datos=DATOS, cfg=config(), inst=inst, auto=bool(auto),
+                                evitar=descartados if auto else None)
         except Exception as exc:  # noqa: BLE001 - si falla el snapshot, se intenta el servidor
             t.escribir(f"Catálogo local: {exc}")
     if r is None:
         extra = "&excluir_adultos=1" if reglas.get("excluir_adultos") else ""
-        r = remoto(f"/api/donate?bytes={presupuesto}&tengo={','.join(m.trabajos)}&auto={'1' if auto else '0'}{extra}", timeout=60)
+        tengo = list(m.trabajos) + (descartados if auto else [])
+        r = remoto(f"/api/donate?bytes={presupuesto}&tengo={','.join(tengo)}&auto={'1' if auto else '0'}{extra}", timeout=60)
     if not r["torrents"]:
         t.escribir("No encontré torrents que quepan en ese espacio.")
         return
     t.escribir(f"Te tocan {len(r['torrents'])} pedazo(s), {fa.humano(r['bytes'])} en total:")
-    for x in r["torrents"]:
-        if t.parar.is_set():
-            break
-        nombre = x["ruta"].rsplit("/", 1)[-1]
-        k = f"{x['btih'].lower()}:{x.get('bloque', 0)}"
-        seeders = f" · {x['seeders']} seeders" if x.get("seeders") is not None else ""
-        if x.get("de", 1) > 1:  # un bloque: un tramo de bytes del torrent
-            m.donar_rango(x["ruta"], x["btih"], x["magnet"], x["bloque"], x["inicio"], x.get("fin"))
-            t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x['de']} · {fa.humano(x['bytes'])}{seeders}")
-        else:
-            m.agregar_completo(x["ruta"], x["btih"], x["magnet"], donde, donado=True)
-            t.escribir(f"  {nombre} · completo · {fa.humano(x['bytes'])}{seeders}")
-        guardados[k] = {"de": x.get("de", 1), "via": "motor", "bytes": x["bytes"]}
-    guardar_json("bloques_donados.json", guardados)
+    with _DONACION_LOCK:
+        guardados = _guardados()  # releer: la vigilancia pudo cambiar algo mientras buscábamos
+        guardados = {k: v for k, v in guardados.items() if k.split(":")[0] in m.trabajos}
+        for k, v in guardados.items():
+            if not v.get("bytes"):
+                v["bytes"] = m.tamano(k.split(":")[0])
+        for x in r["torrents"]:
+            if t.parar.is_set():
+                break
+            nombre = x["ruta"].rsplit("/", 1)[-1]
+            k = _aplicar_donacion(m, x, guardados, donde, auto=auto)
+            seeders = f" · {x['seeders']} seeders" if x.get("seeders") is not None else ""
+            if x.get("de", 1) > 1:  # un bloque: un tramo de bytes del torrent
+                t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x.get('de')} · {fa.humano(x['bytes'])}{seeders}")
+            else:
+                t.escribir(f"  {nombre} · completo · {fa.humano(x['bytes'])}{seeders}")
+        guardar_json("bloques_donados.json", guardados)
+        if auto:
+            est = _estado_auto()
+            est["gb"] = float(gb)
+            est["desde"] = est.get("desde") or time.time()
+            est["descartados"] = sorted(set(descartados) | {str(x).lower() for x in est.get("descartados") or []})
+            activos = {k.split(":")[0] for k, v in guardados.items() if v.get("auto")}
+            av = est.get("avance") if isinstance(est.get("avance"), dict) else {}
+            est["avance"] = {h: v for h, v in av.items() if h in activos}
+            guardar_json("donacion_auto.json", est)
     t.datos = r
     t.escribir(f"Listo. Los baja y comparte el motor de Unburned (los completos, en {donde}) mientras lo tengas "
                "abierto. ¡Gracias!")
+
+
+def _elegir_reemplazo(reglas, bytes_libre, m, evitar, min_seeders):
+    """Busca otro torrent con más seeders que el estancado, pero todavía con pocos (<= DONACION_MAX_SEEDERS)."""
+    cfg = config()
+    if not (cfg.get("servidor") or "").strip():
+        import catalog_torrent as ct
+        inst = (leer_json("instalacion.json", {}) or {}).get("id") or ""
+        return ct.local_donate(reglas, bytes_libre, tengo=list(m.trabajos), datos=DATOS, cfg=cfg,
+                               inst=inst, auto=True, min_seeders=min_seeders,
+                               max_seeders=DONACION_MAX_SEEDERS, evitar=evitar)
+    extra = "&excluir_adultos=1" if reglas.get("excluir_adultos") else ""
+    tengo = list(m.trabajos) + [h for h in evitar if h not in m.trabajos]
+    r = remoto(f"/api/donate?bytes={bytes_libre}&tengo={','.join(tengo)}&auto=1{extra}", timeout=60)
+    torrents = []
+    for x in r.get("torrents") or []:
+        n = x.get("seeders")
+        if n is None or not (min_seeders <= int(n) <= DONACION_MAX_SEEDERS):
+            continue
+        torrents.append(x)
+    return {"torrents": torrents, "bytes": sum(int(x.get("bytes") or 0) for x in torrents), "auto": True}
+
+
+def _revisar_donacion_estancada(ahora=None, m=None):
+    """Cambia los torrents automáticos que llevan DONACION_ESPERA_S sin bajar nada por otros con más seeders."""
+    m = m or _MOTOR.get("m")
+    if m is None:
+        return []
+    ahora = time.time() if ahora is None else float(ahora)
+    cambios = []
+    with _DONACION_LOCK:
+        guardados = _guardados()
+        estado = _estado_auto()
+        descartados = [str(x).lower() for x in estado.get("descartados") or []]
+        avance = estado.get("avance") if isinstance(estado.get("avance"), dict) else {}
+        cambio_auto = False
+        # Quitar entradas de torrents que ya no están en el motor (el usuario los quitó a mano).
+        for k in [k for k in guardados if k.split(":")[0].lower() not in m.trabajos]:
+            h = k.split(":")[0].lower()
+            guardados.pop(k, None)
+            if avance.pop(h, None) is not None:
+                cambio_auto = True
+            guardar_json("bloques_donados.json", guardados)
+        activos = {k.split(":")[0].lower() for k, v in guardados.items() if v.get("auto")}
+        for h in list(avance):
+            if h not in activos:
+                avance.pop(h, None)
+                cambio_auto = True
+        if not activos:
+            if cambio_auto:
+                estado["descartados"], estado["avance"] = descartados, avance
+                guardar_json("donacion_auto.json", estado)
+            return cambios
+        try:
+            por_h = {str(x.get("btih") or "").lower(): x for x in m.estado().get("torrents") or []}
+        except Exception:  # noqa: BLE001
+            return cambios
+        for k, v in list(guardados.items()):
+            if not v.get("auto"):
+                continue
+            h = k.split(":")[0].lower()
+            item = por_h.get(h)
+            if not item or item.get("fallo"):
+                continue
+            if (item.get("libros") or 0) > 0:
+                continue  # también contiene libros tuyos: no se toca
+            if not (item.get("donado") or item.get("bloques_donados")):
+                continue
+            cur = int(item.get("tengo_bytes") or 0)
+            quiero = int(item.get("quiero_bytes") or 0)
+            if quiero > 0 and cur >= quiero:
+                if avance.pop(h, None) is not None:
+                    cambio_auto = True
+                continue
+            prev = avance.get(h) if isinstance(avance.get(h), dict) else None
+            if not prev or int(prev.get("bytes", -1)) != cur:
+                avance[h] = {"bytes": cur, "t": ahora}
+                cambio_auto = True
+                continue
+            t_prev = prev.get("t")
+            if ahora - float(ahora if t_prev is None else t_prev) < DONACION_ESPERA_S:
+                continue
+            seed_reg = v.get("seeders")
+            stalled_seeders = max(int(seed_reg) if seed_reg is not None else 0, int(item.get("seeds") or 0))
+            if stalled_seeders >= DONACION_MAX_SEEDERS:
+                continue
+            intento = prev.get("intento_t")
+            if intento is not None and ahora - float(intento) < DONACION_REINTENTO_S:
+                continue
+            viejas = {kk: vv for kk, vv in guardados.items() if kk.split(":")[0].lower() == h}
+            bytes_libre = sum(int(vv.get("bytes") or 0) for vv in viejas.values())
+            if bytes_libre < 64 * 1024 ** 2:
+                avance[h]["intento_t"] = ahora
+                cambio_auto = True
+                continue
+            reglas = leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
+            evitar = list(dict.fromkeys(descartados + [h]))
+            try:
+                r = _elegir_reemplazo(reglas, bytes_libre, m, evitar, stalled_seeders + 1)
+            except Exception as exc:  # noqa: BLE001
+                _log_motor(f"Donación: no pude buscar reemplazo para {h[:12]}: {exc}")
+                avance[h]["intento_t"] = ahora
+                cambio_auto = True
+                continue
+            nuevos = [x for x in (r or {}).get("torrents") or []]
+            if not nuevos:
+                avance[h]["intento_t"] = ahora
+                cambio_auto = True
+                continue
+            try:
+                m.quitar(h)
+            except Exception as exc:  # noqa: BLE001
+                _log_motor(f"Donación: no pude quitar el torrent estancado {h[:12]}: {exc}")
+                continue
+            for kk in viejas:
+                guardados.pop(kk, None)
+            if h not in descartados:
+                descartados.append(h)
+            avance.pop(h, None)
+            donde = os.path.join(carpeta_motor(), "donated")
+            for x in nuevos:
+                _aplicar_donacion(m, x, guardados, donde, auto=True)
+                cambios.append((h, str(x.get("btih") or "").lower()))
+                _log_motor(f"Donación: {h[:12]} estancado con {stalled_seeders} seeders; "
+                           f"cambio a {str(x.get('btih') or '')[:12]} ({x.get('seeders')} seeders)")
+            guardar_json("bloques_donados.json", guardados)
+            cambio_auto = True
+        if cambio_auto:
+            estado["descartados"], estado["avance"] = descartados, avance
+            guardar_json("donacion_auto.json", estado)
+    return cambios
+
+
+def _vigilar_donacion():
+    time.sleep(15)
+    while True:
+        try:
+            _revisar_donacion_estancada()
+        except Exception:  # noqa: BLE001 - en segundo plano: que nunca tumbe nada
+            traceback.print_exc()
+        time.sleep(DONACION_REVISION_S)
 
 
 def sembrar_completo(magnet, btih):
@@ -2760,6 +2950,7 @@ def main():
     migrar_datos()
     threading.Thread(target=_latidos, daemon=True).start()
     threading.Thread(target=_follow_plan, daemon=True).start()
+    threading.Thread(target=_vigilar_donacion, daemon=True).start()
     threading.Timer(4, lambda: _sin_error(lista_libros)).start()  # «Mis libros» lista antes de que entres
     iniciar(a.puerto, not (a.no_abrir or a.fondo), a.host, a.detached, a.updated)
 

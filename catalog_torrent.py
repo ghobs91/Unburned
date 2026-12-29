@@ -2169,11 +2169,15 @@ def _scrape_seeders(hashes, trackers=None, workers=12, timeout=0.85):
     return out
 
 
-def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, snap=None, inst="", auto=False):
+def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, snap=None, inst="", auto=False,
+                 min_seeders=None, max_seeders=None, evitar=None):
     """Pick cover blocks to volunteer from the local snapshot, honoring the user's content rules.
 
     With auto=True, sample torrents across the snapshot, ask UDP trackers for their seeder
     counts and prefer the ones that need seeders most. Otherwise filter books with the rules.
+    min_seeders/max_seeders restrict auto picks to a known seeder range (used to replace a
+    stalled torrent with one that is still under-seeded but has more seeders); evitar excludes
+    hashes that already failed. Both are optional and leave the default picker unchanged.
     """
     import unburned as app
     import unburned_nucleo as fa
@@ -2194,6 +2198,8 @@ def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, sn
         s = str(x).lower()
         ya.add(s)
         ya.add(s.split(":", 1)[0])
+    for x in evitar or []:
+        ya.add(str(x).lower().split(":", 1)[0])
     presupuesto = int(bytes_presupuesto)
     if auto:
         max_candidates = max(300, min(2500, int(presupuesto / (64 * 1024 ** 2)) * 3 + 200))
@@ -2297,6 +2303,11 @@ def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, sn
         if known_live:
             for h in list(cand):
                 if cand[h]["seeders"] == 0 and h in pick:
+                    cand.pop(h, None)
+        if min_seeders is not None or max_seeders is not None:
+            for h in list(cand):
+                n = cand[h].get("seeders")
+                if n is None or (min_seeders is not None and n < min_seeders) or (max_seeders is not None and n > max_seeders):
                     cand.pop(h, None)
 
     def _orden(x):
