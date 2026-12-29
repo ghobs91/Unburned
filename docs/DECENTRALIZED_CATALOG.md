@@ -99,7 +99,9 @@ the client.
 
 `create_torrent` uses **v1-only** mode so the infohash is a standard 40-hex `btih` understood by
 standard BitTorrent clients and existing magnet handling. The private flag is off and no trackers are required:
-DHT and PEX provide discovery. Each optional HTTP mirror of the bundle is added as a BEP 19 web seed
+DHT is the primary discovery path and PEX supplements it. The importer and publisher include the
+default public DHT bootstrap nodes in the `.torrent` (with `--dht-node` overriding them), while
+trackers remain optional hints. Each optional HTTP mirror of the bundle is added as a BEP 19 web seed
 (`add_url_seed`), so mirrors and seeders are interchangeable; every byte is still verified against
 the manifest hashes before activation.
 
@@ -170,9 +172,10 @@ outbound websockets (plus `certifi` for TLS trust); no listening ports or servic
   match a trusted publisher, whose `manifest_sha256` does not match the downloaded manifest, whose
   manifest signature is invalid, whose `prev_manifest_sha256` does not match the previously accepted
   manifest (except the first accepted snapshot), or whose selected file size/hash does not match.
-- A failed refresh never deletes a working catalog. The previous snapshot is kept as fallback and
-  both active and previous snapshots keep seeding while the app runs; snapshots older than
-  `catalog_keep` (default 2) are garbage-collected.
+- A failed refresh never deletes a working catalog. `ensure_seeding()` seeds every active trusted
+  publisher and each publisher's `:previous` fallback snapshot at bootstrap, after refresh/rotation
+  and after trust changes, so multiple publishers and a sequence transition stay seeded together;
+  snapshots older than `catalog_keep` (default 2) are garbage-collected only when not active/previous.
 
 ### Threat notes
 
@@ -210,18 +213,28 @@ No publisher or HTTP domain is hardcoded; built-in default relays are public Nos
   (`make_relay_list_event` in `nostr_discovery.py`). Discovered write relays are cached per
   publisher in `state.json` and used before falling back to the last known-good relays; a valid
   list with no write relays clears stale cached relays. Discovery failure never blocks startup.
-- **Tier 3 — torrent hints:** `catalog_trackers` and `catalog_dht_nodes` (and the corresponding
-  `publish_catalog.py` / importer flags) add trackers and optional DHT bootstrap nodes. They are
-  hints only and do not change the v1 infohash. The engine still uses DHT/PEX and seeds
-  immediately after verification.
+- **Tier 2b — client NIP-65 outbox for the community:** when `comunidad_nip65` is enabled
+  (default), the community client discovers and caches each known participant’s kind `10002`
+  relay list (`data/community_relays.json`), uses their **write** (outbox) relays for reading
+  community events alongside the configured relays, and publishes its own events and relay list
+  to its write relays. On join it advertises a kind `10002` list; cached entries expire after a
+  day and discovery failures fall back to the configured relays. Disable with
+  `UNBURNED_COMMUNITY_NIP65=false` or `comunidad_nip65: false`.
+- **Tier 3 — DHT-first torrent publishing:** `catalog_dht_nodes`, `publish_catalog.py` and the
+  importer default to the public DHT bootstrap nodes, so snapshots are discoverable over DHT/PEX
+  without relying on trackers. `catalog_trackers` and `--tracker` remain optional hints and do
+  not change the v1 infohash. Mirrors are optional web seeds; the engine seeds every active
+  publisher immediately after verification.
 - **Tier 4 — local covers and decentralized community:** the local app serves covers extracted
   from the user’s own EPUB/CBZ/FB2/MOBI files first (`/api/cover/<md5>` and
-  `/api/my-cover/<md5>`), then the optional server cache, then the remote URL; UI cards fall back
-  to a generated colored cover when no image exists. Community comments, reports, verification,
+  `/api/my-cover/<md5>`). Only when a book has no embedded cover does it fall back to Open
+  Library by ISBN, and then to the optional configured server cache; UI cards show a generated
+  colored cover when all sources miss. Community comments, reports, verification,
   guardian/map summaries and forum data are signed Nostr events (kind `30079`, tag
   `t=unburned/community/1`) stored locally in `community_events.json` and relayed through
-  `comunidad_relays`; no community server is required. `comunidad_fuente` accepts `auto` (local
-  unless an explicit HTTP server is configured), `local`, or `http`.
+  `comunidad_relays` (plus NIP-65 outbox relays); no community server is required.
+  `comunidad_fuente` accepts `auto` (local unless an explicit HTTP server is configured),
+  `local`, or `http`.
 
 
 ## Decentralized community
@@ -308,9 +321,10 @@ python tools/publish_catalog.py --catalog /path/to/export \
 
 `--catalog` accepts a directory containing v1 `catalog.tsv[.gz]` and `torrents.json[.gz]`, or a TSV /
 JSON / SQLite file. The publisher builds v2 sharded bundles automatically (sharded by primary
-language; rows without a language go to `lang-other`). By default the sequence is the previous local
-snapshot's sequence + 1; `--created-at`, `--notes`, and repeated `--mirror-url` / `--relay` are
-optional. The command prints publisher hex, npub, sequence, snapshot directory, `.torrent`, manifest
+language; rows without a language go to `lang-other`). Publishing is DHT-first: public DHT
+bootstrap nodes are embedded by default and `--tracker` is optional (`--dht-node` overrides the
+defaults). By default the sequence is the previous local snapshot's sequence + 1; `--created-at`,
+`--notes`, and repeated `--mirror-url` / `--relay` are optional. The command prints publisher hex, npub, sequence, snapshot directory, `.torrent`, manifest
 hash, infohash, magnet and event id. A mirror is just an HTTP server serving the snapshot directory
 (for example `python -m http.server`) at the mirror URL.
 

@@ -36,7 +36,7 @@ The website (`sitio/`) and the forum (`sitio/community/`) have their own small d
   - `.forgejo/workflows/build.yml`: the public build of the Windows exe, the command-line package and the Docker image.
 - Before sending changes: `python -m pyflakes *.py` with no errors, the JS in `ui.html` passes `node --check`, and you
   tried it with the built-in engine on a real download.
-- No trackers, analytics or third-party services in the interface. Covers go through the local proxy. Turnstile is loaded only when the operator explicitly configures a site key.
+- No trackers, analytics or third-party services in the interface. Covers come from embedded book files first, then Open Library by ISBN, then the optional server cache; Turnstile is loaded only when the operator explicitly configures a site key.
 - Security: nothing inside a book may ever run code (the reader uses `sandbox` iframes and CSP). If you find a security
   bug, report it privately to the maintainer of the forge hosting this repository, not in a public issue.
 
