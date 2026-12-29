@@ -137,3 +137,28 @@ def test_publish_existing_bundle(tmp_path):
     bad = _run("--bundle", bundle, "--key-file", key, "--dry-run",
                "--tracker", "udp://other.example:6969/announce")
     assert bad.returncode == 2 and "does not match" in bad.stderr
+
+
+def test_default_publish_is_dht_first_without_trackers(tmp_path):
+    key = tmp_path / "k"
+    r = _run("--gen-key", "--key-file", key)
+    assert r.returncode == 0, r.stderr
+    export = _make_export(tmp_path)
+    out_dir = tmp_path / "out"
+    r2 = _run("--catalog", export, "--key-file", key, "--sequence", "0",
+              "--output-dir", out_dir, "--dry-run", "--print-event")
+    assert r2.returncode == 0, r2.stderr
+    info = dict(line.split(": ", 1) for line in r2.stdout.splitlines()
+                if ": " in line and not line.startswith("{"))
+    assert "dht-first" in info["catalog_transport"]
+    event = json.loads(next(line for line in r2.stdout.splitlines()
+                            if line.startswith("{") and '"kind"' in line))
+    parsed = cp.parse_announcement_event(event)
+    assert parsed["trackers"] == []
+    import libtorrent as lt
+    torrents = list(out_dir.glob("*.torrent"))
+    assert len(torrents) == 1
+    ti = lt.torrent_info(str(torrents[0]))
+    nodes = [(str(h), int(p)) for h, p in ti.nodes()]
+    for host, port in ct.DEFAULT_DHT_NODES:
+        assert (host, port) in nodes

@@ -577,9 +577,11 @@ def _split_token_values(value):
 
 def build_catalog(metadata_source, torrents_source=None, out_dir=DEFAULT_OUT, sequence=1,
                   private_key=None, prev_manifest_sha256=None, shard_by="language",
-                  snapshot_date=None, mirrors=(), trackers=(), dht_nodes=(), limit=0,
+                  snapshot_date=None, mirrors=(), trackers=(), dht_nodes=None, limit=0,
                   created_at=None, files_metadata=None, keep_unmatched=False):
     """Import dumps and write a signed v2 sharded snapshot. Returns a result dict."""
+    if dht_nodes is None:
+        dht_nodes = list(ct.DEFAULT_DHT_NODES)
     key = private_key or os.environ.get("UNBURNED_PUBLISHER_KEY") or str(Path(DEFAULT_KEY_FILE).expanduser())
     if not os.path.isfile(str(Path(str(key)).expanduser())) and not cp.HEX64_RE.match(str(key).strip()):
         try:
@@ -835,7 +837,7 @@ def _write_torrent_sidecar(db, source):
 
 def build_catalog_streaming(metadata_source, torrents_source=None, out_dir=DEFAULT_OUT, sequence=1,
                             private_key=None, prev_manifest_sha256=None, shard_by="language",
-                            snapshot_date=None, mirrors=(), trackers=(), dht_nodes=(), limit=0,
+                            snapshot_date=None, mirrors=(), trackers=(), dht_nodes=None, limit=0,
                             created_at=None, files_metadata=None, keep_unmatched=False):
     """Streaming compact importer for full Anna's Archive dumps.
 
@@ -845,6 +847,8 @@ def build_catalog_streaming(metadata_source, torrents_source=None, out_dir=DEFAU
     Only records present in files_metadata (when supplied) and having a torrent
     match are kept unless keep_unmatched is set.
     """
+    if dht_nodes is None:
+        dht_nodes = list(ct.DEFAULT_DHT_NODES)
     from datetime import datetime, timezone
 
     private_hex, pub_hex = _stream_private_key(private_key)

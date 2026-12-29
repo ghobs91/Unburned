@@ -323,8 +323,8 @@ def build_parser():
     ap.add_argument("--sequence", type=int, default=None, help="snapshot sequence (default: previous local +1)")
     ap.add_argument("--created-at", type=int, default=None, help="unix timestamp for manifest and event")
     ap.add_argument("--mirror-url", action="append", default=[], help="HTTP mirror URL of the snapshot directory (repeatable)")
-    ap.add_argument("--tracker", action="append", default=[], help="BitTorrent tracker URL hint for the snapshot torrent (repeatable)")
-    ap.add_argument("--dht-node", action="append", default=[], help="DHT bootstrap node host:port hint (repeatable)")
+    ap.add_argument("--tracker", action="append", default=[], help="optional BitTorrent tracker URL hint (repeatable; DHT is used first by default)")
+    ap.add_argument("--dht-node", action="append", default=[], help="DHT bootstrap node host:port (repeatable; defaults to public DHT routers)")
     ap.add_argument("--relay", action="append", default=[], help="Nostr relay URL (repeatable; default: client defaults)")
     ap.add_argument("--nip65-relay", action="append", default=[], help="write relay URL to advertise in publisher NIP-65 kind 10002 (repeatable; default: --relay values)")
     ap.add_argument("--no-relay-list", action="store_true", help="do not publish a NIP-65 relay list event")
@@ -346,6 +346,7 @@ def _finish_publish(a, key, pub, npub, sequence, bundle_dir, torrent_path, manif
     print(f"publisher_hex: {pub}")
     print(f"npub: {npub}")
     print(f"sequence: {sequence}")
+    print("catalog_transport: dht-first" + (" (tracker hints: " + ", ".join(trackers) + ")" if trackers else " (trackers: none)"))
     print(f"snapshot_dir: {bundle_dir}")
     print(f"torrent_file: {torrent_path}")
     print(f"manifest_sha256: {manifest_sha}")
@@ -400,6 +401,8 @@ def _publish_existing_bundle(a, key, pub, npub):
         if not sep or not host or not port.isdigit():
             _die(f"invalid --dht-node {raw_node!r}; expected host:port")
         dht_nodes.append((host.strip("[]"), int(port)))
+    if not dht_nodes:
+        dht_nodes = list(ct.DEFAULT_DHT_NODES)
     raw_torrent, infohash, magnet = ct.build_catalog_torrent(
         str(bundle_dir), mirrors, trackers=trackers, dht_nodes=dht_nodes)
     out_dir = bundle_dir.parent
@@ -476,6 +479,8 @@ def main(argv=None):
             if not sep or not host or not port.isdigit():
                 _die(f"invalid --dht-node {raw_node!r}; expected host:port")
             dht_nodes.append((host.strip("[]"), int(port)))
+        if not dht_nodes:
+            dht_nodes = list(ct.DEFAULT_DHT_NODES)
         rows = _read_tsv_rows(Path(data_files[ct.CATALOG_DATA_FILE])) if ct.CATALOG_DATA_FILE in data_files else []
         torrents_raw = []
         if ct.CATALOG_TORRENTS_FILE in data_files:

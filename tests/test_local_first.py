@@ -163,6 +163,57 @@ def test_bootstrap_activates_trusted_snapshot_and_seeds_without_network(tmp_path
     assert len(motor.added) == 1
 
 
+def test_multi_publisher_bootstrap_seeds_all_and_previous(tmp_path):
+    priv_a, priv_b = PRIV, "22" * 32
+    pub_a = cp.pubkey_from_private(priv_a)
+    pub_b = cp.pubkey_from_private(priv_b)
+    mod = _load_importer()
+    outs = []
+    for name, key, seq in (("a", priv_a, 1), ("b", priv_b, 1)):
+        case = tmp_path / name
+        case.mkdir()
+        meta, torrents = _fixture(case)
+        out = tmp_path / ("boot_" + name)
+        res = mod.build_catalog(str(meta), str(torrents), out_dir=str(out), sequence=seq,
+                                private_key=key, created_at=1000)
+        assert res["ok"] is True
+        outs.append((out, res))
+    # Second sequence for publisher A, activated later to exercise :previous seeding.
+    case2 = tmp_path / "a2"
+    case2.mkdir()
+    meta2, torrents2 = _fixture(case2)
+    out2 = tmp_path / "boot_a2"
+    res2 = mod.build_catalog(str(meta2), str(torrents2), out_dir=str(out2), sequence=2,
+                             private_key=priv_a, created_at=2000)
+    assert res2["ok"] is True
+
+    motor = FakeMotor()
+    cfg = {"catalogo_fuente": "nostr", "catalogo_bootstrap": [str(outs[0][0]), str(outs[1][0])]}
+    mgr = ct.CatalogManager(lambda: cfg, lambda *_a: motor, datos=str(tmp_path / "data"))
+    result = mgr.bootstrap()
+    assert result["ok"] is True, result
+    assert set(ct.active_pubkeys(mgr.registry())) == {pub_a, pub_b}
+    st = mgr.status()
+    assert len(st["active_publishers"]) == 2
+    assert all(p["seeding"] for p in st["active_publishers"])
+    assert {m[0] for m in motor.added} == {outs[0][1]["infohash"], outs[1][1]["infohash"]}
+
+    # Rotate publisher A to sequence 2; both the new active and previous A stay seeded.
+    st_a = mgr.registry()["publishers"][pub_a]
+    manifest, raw, digest = cp.verify_bundle(str(res2["bundle_dir"]), trusted_publisher=pub_a)
+    ann = {"pubkey": pub_a, "sequence": 2, "manifest_sha256": digest,
+           "infohash": res2["infohash"], "magnet": res2["magnet"], "mirrors": []}
+    mgr._activate(mgr.registry(), {"pubkey_hex": pub_a, "npub": cp.npub_encode(pub_a), "label": "A"},
+                  ann, manifest, res2["bundle_dir"], "bootstrap", st_a)
+    mgr.ensure_seeding()
+    reg = mgr.registry()
+    prev = reg["publishers"][f"{pub_a}:previous"]
+    assert prev["sequence"] == 1
+    seeded = {m[0] for m in motor.added}
+    assert {outs[0][1]["infohash"], outs[1][1]["infohash"], res2["infohash"]} <= seeded
+    assert all(p["seeding"] for p in mgr.status()["active_publishers"])
+
+
 def test_bootstrap_rejects_tampered_bundle(tmp_path):
     res, _out = _build_bundle(tmp_path)
     bundle = Path(res["bundle_dir"])

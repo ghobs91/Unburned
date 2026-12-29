@@ -193,6 +193,16 @@ def configured_relays(cfg):
     return [normalize_relay(x) for x in (raw or []) if x]
 
 
+# Public DHT bootstrap routers used when publishing/seeding a catalog torrent.
+# Trackers stay empty by default: discovery is DHT-first, trackers are optional hints.
+DEFAULT_DHT_NODES = (
+    ("router.bittorrent.com", 6881),
+    ("router.utorrent.com", 6881),
+    ("dht.transmissionbt.com", 6881),
+    ("dht.libtorrent.org", 25401),
+)
+
+
 def configured_trackers(cfg):
     raw = (cfg or {}).get("catalogo_trackers") or (cfg or {}).get("catalog_trackers") or []
     if isinstance(raw, str):
@@ -226,7 +236,7 @@ def configured_dht_nodes(cfg):
                     node = None
         if node and node[1] > 0 and node not in out:
             out.append(node)
-    return out
+    return out or list(DEFAULT_DHT_NODES)
 
 
 def bootstrap_sources(cfg, datos=None):
@@ -316,6 +326,8 @@ def build_catalog_torrent(bundle_dir, mirrors=(), trackers=None, dht_nodes=None)
             ct.add_tracker(t)
         except Exception:  # noqa: BLE001 - ignore malformed/unsupported tracker hints
             pass
+    if dht_nodes is None:
+        dht_nodes = DEFAULT_DHT_NODES
     for node in dht_nodes or ():
         try:
             if isinstance(node, (list, tuple)) and len(node) >= 2:
@@ -2623,12 +2635,23 @@ class CatalogManager:
             archivos = None
         try:
             cfg = self._cfg()
-            raw, ih, _magnet = build_catalog_torrent(
-                src_bundle, (), trackers=configured_trackers(cfg),
-                dht_nodes=configured_dht_nodes(cfg),
-            )
-            if info.get("infohash") and ih.lower() == info["infohash"].lower():
-                torrent_bytes = raw
+            torrent_bytes = None
+            torrent_path = os.path.normpath(path) + ".torrent"
+            if os.path.isfile(torrent_path) and info.get("infohash"):
+                try:
+                    import libtorrent as lt
+                    candidate = open(torrent_path, "rb").read()
+                    if str(lt.torrent_info(candidate).info_hash()).lower() == info["infohash"].lower():
+                        torrent_bytes = candidate
+                except Exception:
+                    torrent_bytes = None
+            if torrent_bytes is None:
+                raw, ih, _magnet = build_catalog_torrent(
+                    src_bundle, (), trackers=configured_trackers(cfg),
+                    dht_nodes=configured_dht_nodes(cfg),
+                )
+                if info.get("infohash") and ih.lower() == info["infohash"].lower():
+                    torrent_bytes = raw
         except Exception as exc:  # noqa: BLE001
             self.log(f"Catálogo: no pude reconstruir el torrent para sembrar: {exc}")
         try:
@@ -2874,19 +2897,45 @@ class CatalogManager:
                     dirs[:] = []
         best = {}
         errors = []
+        reg_pubs = self.registry().get("publishers") or {}
         for bdir in manifest_dirs:
             try:
-                manifest, raw, digest = cp.verify_bundle(bdir)
+                # Fast path: a manifest already accepted in state was fully
+                # verified on activation. Re-hashing a multi-GB bundle on every
+                # restart would block the app; verify the manifest signature and
+                # file sizes, and fall back to full hashing when anything is new.
+                with open(os.path.join(bdir, "manifest.json"), "rb") as fh:
+                    raw = fh.read()
+                digest = hashlib.sha256(raw).hexdigest()
+                manifest = json.loads(raw.decode("utf-8"))
+                cp.validate_manifest_fields(manifest)
+                cp.verify_manifest(manifest)
+                pub = normalize_publisher(manifest["publisher"])
+                st = reg_pubs.get(pub["pubkey_hex"]) or {}
+                migrated = False
+                if (st.get("manifest_sha256") == digest and
+                        st.get("sequence") is not None and
+                        int(st["sequence"]) == int(manifest["sequence"])):
+                    try:
+                        for entry in manifest["files"]:
+                            full = _safe_rel(entry["path"], bdir)
+                            if not os.path.isfile(full) or os.path.getsize(full) != entry["size"]:
+                                raise ProtocolError(f"missing bundle file: {entry['path']}")
+                        migrated = True
+                    except Exception:
+                        migrated = False
+                if not migrated:
+                    manifest, raw, digest = cp.verify_bundle(bdir)
+                    pub = normalize_publisher(manifest["publisher"])
+                best_key = pub["pubkey_hex"]
+                seq = int(manifest["sequence"])
+                old = best.get(best_key)
+                if old is None or seq > old[0]["sequence"] or (
+                        seq == old[0]["sequence"] and digest == old[2] and
+                        str(manifest.get("created_at") or "") > str(old[0].get("created_at") or "")):
+                    best[best_key] = (manifest, raw, digest, os.path.normpath(bdir), pub)
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{bdir}: {exc}")
-                continue
-            pub = normalize_publisher(manifest["publisher"])
-            seq = int(manifest["sequence"])
-            old = best.get(pub["pubkey_hex"])
-            if old is None or seq > old[0]["sequence"] or (
-                    seq == old[0]["sequence"] and digest == old[2] and
-                    str(manifest.get("created_at") or "") > str(old[0].get("created_at") or "")):
-                best[pub["pubkey_hex"]] = (manifest, raw, digest, os.path.normpath(bdir), pub)
         return best, errors
 
     def bootstrap(self):
@@ -3035,7 +3084,14 @@ class CatalogManager:
         pk = pub["pubkey_hex"]
         old = dict(old_state or {})
         prev_seq = old.get("sequence")
-        rel_bundle = os.path.relpath(bundle_dir, catalogs_root(self.datos)).replace(os.sep, "/")
+        root = os.path.abspath(catalogs_root(self.datos))
+        target = os.path.abspath(bundle_dir)
+        try:
+            inside = os.path.commonpath([target, root]) == root
+        except ValueError:
+            inside = False
+        rel_bundle = (os.path.relpath(target, root).replace(os.sep, "/")
+                      if inside else target)
         new_state = {
             "publisher": pk, "publisher_label": pub["label"], "npub": pub["npub"],
             "sequence": ann["sequence"], "manifest_sha256": ann["manifest_sha256"],
