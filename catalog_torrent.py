@@ -992,6 +992,48 @@ class SnapshotCatalog:
             t = [x for x in raw if isinstance(x, dict) and x.get("md5") == md5]
         return t or []
 
+    def torrent_btihs_for_md5s(self, md5s):
+        """Return {md5: [btih, ...]} for the requested books, reading only torrent_refs."""
+        wanted = []
+        seen_md5 = set()
+        for md5 in md5s or []:
+            key = str(md5 or "").strip().lower()
+            if key and key not in seen_md5:
+                seen_md5.add(key)
+                wanted.append(key)
+        if not wanted:
+            return {}
+        out = {}
+        if not self._shards:
+            for md5 in wanted:
+                raw = self.torrents
+                refs = raw.get(md5) or raw.get("/torrents/" + md5) if isinstance(raw, dict) else []
+                if isinstance(refs, dict):
+                    refs = [refs]
+                for entry in refs or []:
+                    h = _btih_from_entry(entry)
+                    if h and h not in out.setdefault(md5, []):
+                        out[md5].append(h)
+            return {k: v for k, v in out.items() if v}
+        marks = ",".join("?" for _ in wanted)
+        for _shard, path in self._shard_paths:
+            con = _open_shard(path)
+            try:
+                for r in con.execute(f"SELECT md5, entry FROM torrent_refs WHERE md5 IN ({marks})", tuple(wanted)):
+                    try:
+                        entry = json.loads(r["entry"])
+                    except (TypeError, ValueError):
+                        continue
+                    h = _btih_from_entry(entry)
+                    if not h:
+                        continue
+                    md5 = str(r["md5"]).lower()
+                    if h not in out.setdefault(md5, []):
+                        out[md5].append(h)
+            finally:
+                con.close()
+        return {k: v for k, v in out.items() if v}
+
     def rows_for_md5s(self, md5s):
         """Fetch only the requested md5 rows and torrent refs without materializing the snapshot."""
         wanted = []
@@ -1501,6 +1543,16 @@ class FederatedSnapshot:
                     break
         return out
 
+    def torrent_btihs_for_md5s(self, md5s):
+        out = {}
+        for cat in self.catalogs:
+            for md5, hashes in (cat.torrent_btihs_for_md5s(md5s) or {}).items():
+                bucket = out.setdefault(md5, [])
+                for h in hashes:
+                    if h not in bucket:
+                        bucket.append(h)
+        return out
+
     def rows_for_md5s(self, md5s):
         wanted, seen_md5 = [], set()
         for md5 in md5s or []:
@@ -1658,6 +1710,17 @@ def _flatten_torrent_entries(value):
     if isinstance(value, str):
         return [{"magnet": value}]
     return []
+
+
+def _btih_from_entry(entry):
+    if not isinstance(entry, dict):
+        return ""
+    for field in ("btih", "infohash", "info_hash", "hash"):
+        v = str(entry.get(field) or "").strip().lower()
+        if re.fullmatch(r"[0-9a-f]{40}", v):
+            return v
+    m = re.search(r"urn:btih:([0-9a-fA-F]{40})", str(entry.get("magnet") or ""))
+    return m.group(1).lower() if m else ""
 
 
 def _entry_keys(entry, key=None):
@@ -2212,6 +2275,121 @@ def _scrape_seeders(hashes, trackers=None, workers=12, timeout=0.85):
     return out
 
 
+_SEEDER_CACHE = {}
+_SEEDER_MD5_CACHE = {}
+_SEEDER_LOCK = threading.RLock()
+_SEEDER_TTL = 600
+_SEEDER_UNKNOWN_TTL = 120
+_SEEDER_MD5_TTL = 3600
+_SEEDER_CACHE_MAX = 4096
+
+
+def _seeders_trackers(cfg=None, app=None):
+    raw = None
+    if app is not None and isinstance(cfg, dict):
+        raw = app.config_get(cfg, "catalog_trackers")
+    elif isinstance(cfg, dict):
+        raw = cfg.get("catalog_trackers") or cfg.get("catalogo_trackers")
+    if isinstance(raw, str):
+        raw = [x.strip() for x in re.split(r"[,;\s]+", raw) if x.strip()]
+    return [str(x).strip() for x in (raw or []) if str(x).strip()]
+
+
+def seeders_for_btihs(hashes, cfg=None, trackers=None, timeout=1.0):
+    """Best-effort current seeder counts, cached briefly so repeated searches are cheap."""
+    wanted = list(dict.fromkeys(str(h or "").strip().lower() for h in (hashes or [])
+                                if re.fullmatch(r"[0-9a-f]{40}", str(h or "").strip().lower())))
+    if not wanted:
+        return {}
+    now = time.time()
+    out, missing = {}, []
+    with _SEEDER_LOCK:
+        for h in wanted:
+            ent = _SEEDER_CACHE.get(h)
+            if ent and ent[0] > now:
+                out[h] = ent[1]
+            else:
+                missing.append(h)
+    if missing:
+        if trackers is None:
+            app = None
+            if cfg is None:
+                try:
+                    import unburned as app
+                    cfg = app.config()
+                except Exception:  # noqa: BLE001
+                    app = None
+            raw = _seeders_trackers(cfg, app)
+        else:
+            raw = list(trackers)
+        got = _scrape_seeders(missing, trackers=raw, timeout=timeout)
+        now = time.time()
+        with _SEEDER_LOCK:
+            for h in missing:
+                val = got.get(h)
+                ttl = _SEEDER_TTL if val is not None else _SEEDER_UNKNOWN_TTL
+                _SEEDER_CACHE[h] = (now + ttl, val)
+                out[h] = val
+            if len(_SEEDER_CACHE) > _SEEDER_CACHE_MAX:
+                for h in list(_SEEDER_CACHE)[:len(_SEEDER_CACHE) - _SEEDER_CACHE_MAX]:
+                    _SEEDER_CACHE.pop(h, None)
+    return out
+
+
+def seeders_for_md5s(md5s, datos=None, cfg=None, snap=None):
+    """Map book md5 -> {"btih", "seeders"} for search-result badges. Unknown stays None."""
+    wanted = []
+    seen = set()
+    for md5 in md5s or []:
+        key = str(md5 or "").strip().lower()
+        if re.fullmatch(r"[0-9a-f]{32}", key) and key not in seen:
+            seen.add(key)
+            wanted.append(key)
+    if not wanted:
+        return {}
+    app = None
+    if cfg is None:
+        try:
+            import unburned as app
+            cfg = app.config()
+        except Exception:  # noqa: BLE001
+            app = None
+    now = time.time()
+    mapping, missing = {}, []
+    with _SEEDER_LOCK:
+        for md5 in wanted:
+            ent = _SEEDER_MD5_CACHE.get(md5)
+            if ent and ent[0] > now:
+                mapping[md5] = list(ent[1])
+            else:
+                missing.append(md5)
+    if missing:
+        if snap is None:
+            try:
+                snap = get_snapshot(datos, cfg)
+            except Exception:  # noqa: BLE001
+                snap = None
+        got = snap.torrent_btihs_for_md5s(missing) if snap is not None else {}
+        now = time.time()
+        with _SEEDER_LOCK:
+            for md5 in missing:
+                hashes = tuple(got.get(md5) or ())
+                ttl = _SEEDER_MD5_TTL if hashes else _SEEDER_UNKNOWN_TTL
+                _SEEDER_MD5_CACHE[md5] = (now + ttl, hashes)
+                mapping[md5] = list(hashes)
+    all_hashes = list(dict.fromkeys(h for hs in mapping.values() for h in hs))
+    counts = seeders_for_btihs(all_hashes, cfg=cfg)
+    result = {}
+    for md5, hashes in mapping.items():
+        if not hashes:
+            continue
+        cand = [(h, counts.get(h)) for h in hashes]
+        known = [x for x in cand if x[1] is not None]
+        btih, count = max(known, key=lambda x: x[1]) if known else cand[0]
+        result[md5] = {"btih": btih, "seeders": count}
+    return result
+
+
 def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, snap=None, inst="", auto=False,
                  min_seeders=None, max_seeders=None, evitar=None):
     """Pick cover blocks to volunteer from the local snapshot, honoring the user's content rules.
@@ -2416,11 +2594,25 @@ def local_response(camino, cuerpo=None, datos=None, cfg=None):
         return snap.search(q)
     if path.startswith("/api/book/") or path.startswith("/api/libro/"):
         md5 = path.rstrip("/").rsplit("/", 1)[-1]
-        return snap.book(md5)
+        item = snap.book(md5)
+        if isinstance(item, dict) and not item.get("error") and item.get("torrents"):
+            counts = seeders_for_btihs([_btih_from_entry(t) for t in item["torrents"]], cfg=cfg)
+            for t in item["torrents"]:
+                h = _btih_from_entry(t)
+                if h and counts.get(h) is not None and t.get("seeders") is None:
+                    t["seeders"] = counts[h]
+        return item
     if path == "/api/identify":
         return snap.identify((cuerpo or {}).get("claves") or [])
     if path == "/api/neighbors":
         return {"libros": []}
+    if path in ("/api/seeders", "/api/semillas"):
+        qs = urllib.parse.parse_qs(camino.split("?", 1)[1] if "?" in camino else "")
+        md5s = []
+        for key in ("md5", "md5s"):
+            for val in qs.get(key) or []:
+                md5s.extend(x.strip().lower() for x in str(val).split(",") if x.strip())
+        return seeders_for_md5s(md5s[:60], datos=datos, cfg=cfg, snap=snap)
     if path == "/api/plan" and cuerpo is not None:
         return build_local_plan(cuerpo.get("reglas") or {}, cuerpo.get("contenedores") or False,
                                 cuerpo.get("piezas") or False, cuerpo.get("skip") or [],

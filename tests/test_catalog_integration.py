@@ -220,3 +220,43 @@ def test_trust_order_and_chain_after_old_bundle_removed(tmp_path, monkeypatch):
     r4 = mgr.refresh(force=True)
     assert r4["ok"] and r4["publisher"] == pub_b
     assert mgr.status()["active"]["publisher"] == pub_b
+
+
+def test_seeders_for_md5s_and_book_detail_use_cache(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    monkeypatch.setattr(app, "DATOS", str(data))
+    priv = "05" * 32
+    md5 = "0123456789abcdef0123456789abcdef"
+    btih = "ab" * 20
+    info = _build_bundle(tmp_path / "out", priv, seq=0, md5=md5, btih=btih)
+    bundle = _place(data, info)
+    reg = {"active": info["pub"], "publishers": {info["pub"]: {
+        "publisher": info["pub"], "publisher_label": "Test", "npub": cp.npub_encode(info["pub"]),
+        "sequence": 0, "manifest_sha256": info["manifest_sha256"], "created_at": 1790000000,
+        "source": "torrent", "infohash": info["infohash"], "magnet": info["magnet"],
+        "bundle": os.path.relpath(bundle, ct.catalogs_root(str(data))).replace(os.sep, "/"),
+    }}}
+    ct._write_json_atomic(ct.registry_path(str(data)), reg)
+    cfg = _cfg(info["pub"], catalogo_trackers=["udp://tracker.example:80"])
+    ct._SEEDER_CACHE.clear()
+    ct._SEEDER_MD5_CACHE.clear()
+    calls = []
+
+    def fake_scrape(hashes, **kwargs):
+        calls.append((list(hashes), kwargs))
+        return {h: 9 for h in hashes if h == btih}
+
+    monkeypatch.setattr(ct, "_scrape_seeders", fake_scrape)
+    res = ct.local_response("/api/seeders?md5=" + md5, datos=str(data), cfg=cfg)
+    assert res == {md5: {"btih": btih, "seeders": 9}}
+    assert calls and calls[0][1].get("trackers") == ["udp://tracker.example:80"]
+    again = ct.local_response("/api/semillas?md5=" + md5, datos=str(data), cfg=cfg)
+    assert again == res and len(calls) == 1
+    book = ct.local_response("/api/book/" + md5, datos=str(data), cfg=cfg)
+    assert book["torrents"][0]["seeders"] == 9 and len(calls) == 1
+
+    ct._SEEDER_CACHE.clear()
+    ct._SEEDER_MD5_CACHE.clear()
+    monkeypatch.setattr(ct, "_scrape_seeders", lambda *a, **k: {})
+    unknown = ct.seeders_for_md5s([md5], datos=str(data), cfg=cfg)
+    assert unknown[md5] == {"btih": btih, "seeders": None}

@@ -299,6 +299,7 @@ RUTAS_EN = [
     ("/api/inventory", "/api/inventario"),
     ("/api/task/stop", "/api/tarea/parar"),
     ("/api/seed", "/api/sembrar"),
+    ("/api/seeders", "/api/semillas"),
     ("/api/c/comment", "/api/c/comentar"),
     ("/api/c/threads", "/api/c/hilos"),
     ("/api/c/notices", "/api/c/avisos"),
@@ -2535,6 +2536,18 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(comunidad(u.path + ("?" + u.query if u.query else "")))
             if u.path == "/api/buscar" or u.path.startswith("/api/libro/"):
                 return self.responder(remoto(u.path + ("?" + u.query if u.query else "")))
+            if u.path == "/api/semillas":
+                qs = urllib.parse.parse_qs(u.query)
+                md5s = []
+                for key in ("md5", "md5s"):
+                    for val in qs.get(key) or []:
+                        md5s.extend(x.strip().lower() for x in str(val).split(",") if x.strip())
+                md5s = list(dict.fromkeys(m for m in md5s if re.fullmatch(r"[0-9a-f]{32}", m)))[:60]
+                try:
+                    import catalog_torrent as _ct
+                    return self.responder(_ct.seeders_for_md5s(md5s, datos=DATOS, cfg=config()))
+                except Exception:  # noqa: BLE001
+                    return self.responder({})
             if u.path == "/api/listas":
                 return self.responder(leer_json("listas.json", {"quiero": {}, "no_quiero": {}}))
             if u.path == "/api/reglas":
