@@ -35,7 +35,7 @@ CATALOG_TORRENTS_FILE = "torrents.json.gz"
 TORRENT_PIECE_SIZE = 262144
 NO_LOCAL = object()
 COLS = ["md5", "tipo", "anio", "idiomas", "extension", "tamano", "titulo", "autor", "editorial",
-        "edicion", "isbn13", "colecciones", "torrents", "aacids"]
+        "edicion", "isbn13", "colecciones", "torrents", "aacids", "portada"]
 
 _CFG_ALIASES = {
     "servidor": "server", "carpeta": "folder", "piezas": "pieces",
@@ -374,7 +374,7 @@ def build_catalog_torrent(bundle_dir, mirrors=(), trackers=None, dht_nodes=None)
     return raw, ih, magnet
 
 
-SHARD_SCHEMA_VERSION = 1
+SHARD_SCHEMA_VERSION = 2
 SHARD_COLUMNS = list(COLS) + ["descripcion"]
 _LANG_ALIASES = {
     "español": "es", "espanol": "es", "spanish": "es", "es": "es",
@@ -462,6 +462,7 @@ class ShardWriter:
                 colecciones TEXT NOT NULL DEFAULT '',
                 torrents TEXT NOT NULL DEFAULT '',
                 aacids TEXT NOT NULL DEFAULT '',
+                portada TEXT NOT NULL DEFAULT '',
                 descripcion TEXT NOT NULL DEFAULT ''
             );
             CREATE TABLE torrent_refs (
@@ -482,7 +483,7 @@ class ShardWriter:
                             [("format", "unburned-shard/1"), ("fts5", "1" if self.fts else "0"),
                              ("schema_version", str(SHARD_SCHEMA_VERSION))])
         self._cols = ("md5", "tipo", "anio", "idiomas", "extension", "tamano", "titulo", "autor",
-                      "editorial", "edicion", "isbn13", "colecciones", "torrents", "aacids", "descripcion")
+                      "editorial", "edicion", "isbn13", "colecciones", "torrents", "aacids", "portada", "descripcion")
         self._insert = f"INSERT INTO books({','.join(self._cols)}) VALUES({','.join('?' for _ in self._cols)})"
         self.closed = False
 
@@ -742,6 +743,12 @@ def _like_pattern(value):
     return "%" + value + "%"
 
 
+def _shard_row(row):
+    """Convert a sqlite row to a dict, tolerating older shards missing newer columns."""
+    keys = set(row.keys()) if hasattr(row, "keys") else set()
+    return {c: (row[c] if c in keys else "") for c in SHARD_COLUMNS}
+
+
 class SnapshotCatalog:
     """Query shim over an activated snapshot.
 
@@ -890,7 +897,7 @@ class SnapshotCatalog:
                 for r in rows:
                     if deadline is not None and time.time() > deadline:
                         break
-                    d = {c: r[c] for c in SHARD_COLUMNS}
+                    d = _shard_row(r)
                     try:
                         d["tamano"] = int(d.get("tamano") or 0)
                     except (TypeError, ValueError):
@@ -907,7 +914,7 @@ class SnapshotCatalog:
             con = _open_shard(path)
             try:
                 for r in con.execute("SELECT * FROM books ORDER BY id"):
-                    d = {c: r[c] for c in SHARD_COLUMNS}
+                    d = _shard_row(r)
                     try:
                         d["tamano"] = int(d.get("tamano") or 0)
                     except (TypeError, ValueError):
@@ -948,7 +955,8 @@ class SnapshotCatalog:
             "autor": row.get("autor") or "", "editorial": row.get("editorial") or "",
             "edicion": row.get("edicion") or "", "isbn13": row.get("isbn13") or "",
             "colecciones": row.get("colecciones") or "", "torrents": row.get("torrents") or "",
-            "descripcion": "", "portada": "", "fuentes": [], "en_torrent": bool(row.get("torrents")),
+            "descripcion": "", "portada": row.get("portada") or "", "fuentes": [],
+            "en_torrent": bool(row.get("torrents")),
             "verificado": False,
         }
         if detail:
@@ -1012,7 +1020,7 @@ class SnapshotCatalog:
                     r = con.execute("SELECT * FROM books WHERE md5=?", (md5,)).fetchone()
                     if not r:
                         continue
-                    d = {c: r[c] for c in SHARD_COLUMNS}
+                    d = _shard_row(r)
                     try:
                         d["tamano"] = int(d.get("tamano") or 0)
                     except (TypeError, ValueError):
@@ -1218,7 +1226,7 @@ class SnapshotCatalog:
                     sql_order = "ORDER BY books.md5 ASC"
                 sql = f"SELECT books.* FROM books{join}{where_sql} {sql_order} LIMIT ?"
                 for r in con.execute(sql, args + [limit]):
-                    collected.append({c: r[c] for c in SHARD_COLUMNS})
+                    collected.append(_shard_row(r))
             finally:
                 con.close()
         if orden and order_col:
@@ -1244,7 +1252,7 @@ class SnapshotCatalog:
                 try:
                     r = con.execute("SELECT * FROM books WHERE md5=?", (md5,)).fetchone()
                     if r:
-                        return {c: r[c] for c in SHARD_COLUMNS}
+                        return _shard_row(r)
                 finally:
                     con.close()
             return None

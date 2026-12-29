@@ -1400,6 +1400,87 @@ def portada_isbn(isbn):
     return obtener_portada(url)
 
 
+def _title_author_from_md5(md5):
+    """Return (title, author) for an md5 from local metadata or the active catalog."""
+    md5 = str(md5 or "").lower()
+    meta = _MIS.get("meta") if isinstance(_MIS, dict) else None
+    rows = []
+    if isinstance(meta, dict) and md5 in meta:
+        rows.append(meta.get(md5))
+    else:
+        try:
+            rows.append(remoto("/api/book/" + md5, timeout=8))
+        except Exception:  # noqa: BLE001 - no catalog/no server; Open Library lookup simply skips
+            pass
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        title = str(row.get("titulo") or row.get("title") or "").strip()
+        author = row.get("autor") or row.get("author") or ""
+        if isinstance(author, (list, tuple)):
+            author = ", ".join(str(a).strip() for a in author if str(a).strip())
+        author = str(author).strip()
+        if title:
+            return title, author
+    return "", ""
+
+
+def portada_titulo_autor(title, author=""):
+    """Find an Open Library cover by title/author search (cached in data/covers)."""
+    title = re.sub(r"\s+", " ", str(title or "")).strip()[:250]
+    author = re.sub(r"\s+", " ", str(author or "")).strip()[:200]
+    if not title:
+        return None
+    import hashlib
+    import json
+    carpeta = ruta("portadas")
+    os.makedirs(carpeta, exist_ok=True)
+    clave = hashlib.sha1((title + "\0" + author).encode("utf-8")).hexdigest()
+    cache_path = os.path.join(carpeta, "olsearch_" + clave + ".json")
+    cover_id = None
+    cache_ok = False
+    if os.path.exists(cache_path):
+        try:
+            with open(cache_path, "r", encoding="utf-8") as fh:
+                cached = json.load(fh)
+            if isinstance(cached, dict):
+                cover_id = cached.get("cover_id")
+                if cover_id:
+                    cache_ok = True
+                elif time.time() - float(cached.get("ts") or 0) < 7 * 86400:
+                    return None  # known miss: avoid repeating the search for a week
+        except (OSError, ValueError, TypeError):
+            cover_id = None
+    if not cache_ok:
+        params = {"title": title, "limit": 1, "fields": "cover_i"}
+        if author:
+            params["author"] = author
+        url = "https://openlibrary.org/search.json?" + urllib.parse.urlencode(params)
+        agente = "Unburned/" + VERSION
+        sitio = (config().get("site") or "").strip().rstrip("/")
+        if sitio:
+            agente += " (+" + sitio + ")"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": agente, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=12) as r:
+                data = json.loads(r.read(1_000_000).decode("utf-8", "replace"))
+        except (urllib.error.URLError, OSError, ValueError):
+            return None  # temporary failure: don't cache the miss
+        docs = data.get("docs") if isinstance(data, dict) else None
+        for doc in docs or []:
+            if isinstance(doc, dict) and doc.get("cover_i"):
+                cover_id = doc.get("cover_i")
+                break
+        try:
+            with open(cache_path, "w", encoding="utf-8") as fh:
+                json.dump({"cover_id": cover_id, "ts": time.time()}, fh)
+        except OSError:
+            pass
+        if not cover_id:
+            return None
+    return obtener_portada("https://covers.openlibrary.org/b/id/{}-M.jpg?default=false".format(cover_id))
+
+
 def _primer_isbn(valor):
     texto = str(valor or "")
     # Accept hyphenated/space-separated ISBN-10 or ISBN-13 values.
@@ -1441,7 +1522,7 @@ def _isbn_de_md5(md5):
 
 
 def portada_md5(md5):
-    """Cover chain: embedded file cover, then Open Library by ISBN, then optional server."""
+    """Cover chain: embedded file cover, Open Library by ISBN, Open Library search, server."""
     md5 = str(md5 or "").lower()
     if not re.fullmatch(r"[0-9a-f]{32}", md5):
         return None
@@ -1453,6 +1534,11 @@ def portada_md5(md5):
     isbn = _isbn_de_md5(md5)
     if isbn:
         r = portada_isbn(isbn)
+        if r:
+            return r
+    title, author = _title_author_from_md5(md5)
+    if title:
+        r = portada_titulo_autor(title, author)
         if r:
             return r
     return portada_servidor(md5)

@@ -285,3 +285,41 @@ def test_motor_catalog_completion_needs_file_on_disk_despite_shared_piece(tmp_pa
     (dest / root / "shards" / "lang-es.sqlite").write_bytes(b"5678")
     st = motor.estado_catalogo(h)
     assert st["complete"] is True and st["progress"] == 1.0
+
+
+def test_catalog_carries_cover_url_and_reads_old_shards(tmp_path):
+    import sqlite3
+    import tools.import_annas_archive as ia
+    row = ia.normalize_metadata_row({
+        "md5": MD5_ES, "title": "El Quijote", "author": "Miguel de Cervantes",
+        "language": "Spanish", "extension": "epub", "size": 1234,
+        "cover_url": "https://covers.openlibrary.org/b/id/123-M.jpg",
+    })
+    assert row["portada"] == "https://covers.openlibrary.org/b/id/123-M.jpg"
+
+    rows = _rows()
+    rows[0]["portada"] = row["portada"]
+    bundle = tmp_path / cp.bundle_name(PUB, 0)
+    bundle.mkdir(parents=True)
+    ct.write_sharded_bundle(rows, _torrents(), str(bundle), PUB, 0, created_at=1790000000,
+                            private_key=PRIV, mirrors=(), snapshot_date="2026-12-22")
+    snap = ct.SnapshotCatalog(str(bundle), wanted_shards=["es"])
+    assert snap.search("q=caballero")["resultados"][0]["portada"] == row["portada"]
+    assert snap.book(MD5_ES)["portada"] == row["portada"]
+
+    # A schema-1 shard without the portada column still loads with an empty cover.
+    old = tmp_path / "old.sqlite"
+    con = sqlite3.connect(str(old))
+    con.execute("CREATE TABLE books (id INTEGER PRIMARY KEY, md5 TEXT, tipo TEXT, anio TEXT, idiomas TEXT, "
+                "extension TEXT, tamano INTEGER, titulo TEXT, autor TEXT, editorial TEXT, edicion TEXT, "
+                "isbn13 TEXT, colecciones TEXT, torrents TEXT, aacids TEXT, descripcion TEXT)")
+    con.execute("INSERT INTO books(md5, titulo) VALUES(?, ?)", (MD5_ES, "Viejo"))
+    con.commit()
+    con.close()
+    con = ct._open_shard(str(old))
+    try:
+        old_row = ct._shard_row(con.execute("SELECT * FROM books").fetchone())
+    finally:
+        con.close()
+    assert old_row["portada"] == ""
+    assert old_row["titulo"] == "Viejo"

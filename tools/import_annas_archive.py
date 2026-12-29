@@ -467,6 +467,40 @@ def _isbn13_from_row(lower):
     return ""
 
 
+def _cover_url_from_row(lower):
+    """Extract the first usable cover URL from common catalog metadata spellings."""
+    keys = ("portada", "cover", "cover_url", "cover_urls", "cover_image", "coverimage",
+            "image", "image_url", "image_urls", "thumbnail", "thumbnail_url", "thumb",
+            "picture", "picture_url", "cubierta", "tapa")
+    def walk(value):
+        if isinstance(value, str):
+            text = value.strip()
+            if re.match(r"^https?://\S+$", text, re.I):
+                return text
+        elif isinstance(value, dict):
+            for k in ("url", "src", "href", "image", "cover"):
+                if k in value:
+                    found = walk(value[k])
+                    if found:
+                        return found
+            for v in value.values():
+                found = walk(v)
+                if found:
+                    return found
+        elif isinstance(value, (list, tuple)):
+            for v in value:
+                found = walk(v)
+                if found:
+                    return found
+        return ""
+    for key in keys:
+        if key in lower:
+            found = walk(lower[key])
+            if found:
+                return found
+    return ""
+
+
 def normalize_metadata_row(row):
     """Map an Anna's Archive/export row to the Unburned catalog row schema."""
     if not isinstance(row, dict):
@@ -521,6 +555,7 @@ def normalize_metadata_row(row):
         "colecciones": collections,
         "torrents": _joined(lower, "torrents", "torrent", sep=", "),
         "aacids": aacids,
+        "portada": _cover_url_from_row(lower),
     }
 
 
