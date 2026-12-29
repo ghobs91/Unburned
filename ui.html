@@ -82,6 +82,10 @@ h1{font-size:26px;margin:0 0 8px;font-weight:750;letter-spacing:-.3px} h2{font-s
 .dl-t{grid-template-columns:1fr minmax(180px, 300px)}
 .dl-prog{display:grid;gap:5px}
 .dl-prog .barra-prog{min-width:0}
+.dl-grupo-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.dl-grupo-cab h2{margin:0 0 4px}.dl-grupo-cab p{margin:0}
+.dl-grupo .dl-sub{margin:18px 0 10px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--suave)}
+.dl-grupo .dl-sub:first-child{margin-top:8px}
 @media (max-width:760px){.gu-cifras{grid-template-columns:1fr 1fr}.gu-t{grid-template-columns:1fr}.gu-cab{flex-direction:column}.dl-t{grid-template-columns:1fr}}
 .caja{background:var(--papel);border:1px solid var(--linea);border-radius:var(--radio);padding:18px 20px;box-shadow:var(--sombra)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;background:var(--gris-btn);color:var(--tinta);padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;line-height:1.25;transition:background .15s,box-shadow .15s,transform .05s;text-align:center}
@@ -431,15 +435,16 @@ table.t-motor th:nth-child(6){width:11%}
   <a class="logo" href="#search"><i></i><span id="nombre">The Unburned</span></a>
   <nav id="nav">
     <a href="#search" data-p="buscar" data-t="nav.buscar">Buscar</a>
+    <a href="#library" data-p="library" class="local" data-t="p1.library">Mi biblioteca</a>
     <a href="#volunteer" data-p="guardo" class="local" data-t="nav.voluntario">Archivo voluntario</a>
     <a href="#downloads" data-p="descargas" class="local" data-t="nav.downloads">Descargas</a>
   </nav>
   <div class="derecha">
     <div class="estado" id="estado"><span class="punto"></span>…</div>
     <a class="pastilla local" id="estado-motor" href="#volunteer"><span class="punto"></span><span class="txt" data-t="motor.estado">Motor propio</span></a>
-    <a class="icono-btn local" href="#settings" data-p="ajustes" title="Ajustes" aria-label="Ajustes">⚙</a>
+    <a class="icono-btn local" href="#settings" data-p="ajustes" data-tt="nav.ajustes" data-tip="nav.ajustes">⚙</a>
     <button class="icono-btn local" id="ayuda" type="button" data-tt="bv.ayuda">?</button>
-    <button class="icono-btn" id="tema" type="button" title="Tema"></button>
+    <button class="icono-btn" id="tema" type="button" data-tt="tema.etiqueta"></button>
     <select id="idioma" title="Idioma / Language"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select>
   </div>
 </div></header>
@@ -448,12 +453,6 @@ table.t-motor th:nth-child(6){width:11%}
 <main>
 <!-- SEARCH & DOWNLOAD -->
 <section id="p-buscar">
-  <div class="p1-cab">
-    <div class="seg" id="p1-tabs">
-      <button type="button" data-p1="search" class="activo" data-t="p1.search">Buscar</button>
-      <button type="button" data-p1="library" data-t="p1.library">Mi biblioteca</button>
-    </div>
-  </div>
   <div id="p1-search">
   <form class="busca" id="f-buscar">
     <input type="search" id="q" data-tp="buscar.ph" autocomplete="off">
@@ -598,13 +597,35 @@ table.t-motor th:nth-child(6){width:11%}
 <section id="p-descargas" class="oculto">
   <div class="gu-cab"><div><h1 data-t="nav.downloads">Descargas</h1><p class="gris intro" data-t="dl.intro"></p></div></div>
   <div id="dl-cifras" class="gu-cifras"></div>
-  <div class="caja seccion">
-    <h2 data-t="dl.bajando">Descargando</h2>
-    <div id="dl-bajando" class="gu-lista"></div>
+  <div id="dl-msg" class="aviso oculto"></div>
+  <div class="caja seccion dl-grupo" id="dl-mios">
+    <div class="dl-grupo-cab">
+      <div><h2 data-t="dl.g.mios">📚 Tus libros</h2><p class="gris peq" data-t="dl.g.mios.p"></p></div>
+    </div>
+    <p class="gris peq oculto" id="dl-mios-vacio" data-t="dl.g.mios.vacio"></p>
+    <div id="dl-mios-bajando-caja">
+      <h3 class="dl-sub" data-t="dl.bajando">Descargando</h3>
+      <div id="dl-mios-bajando" class="gu-lista"></div>
+    </div>
+    <div id="dl-mios-compartiendo-caja">
+      <h3 class="dl-sub" data-t="dl.compartiendo">Compartiendo</h3>
+      <div id="dl-mios-compartiendo" class="gu-lista"></div>
+    </div>
   </div>
-  <div class="caja seccion">
-    <h2 data-t="dl.compartiendo">Compartiendo</h2>
-    <div id="dl-compartiendo" class="gu-lista"></div>
+  <div class="caja seccion dl-grupo" id="dl-vol">
+    <div class="dl-grupo-cab">
+      <div><h2 data-t="dl.g.vol">💚 Archivo voluntario</h2><p class="gris peq" data-t="dl.g.vol.p"></p></div>
+      <a class="btn chico local" href="#volunteer" data-t="dl.g.vol.ir">Ir a Archivo voluntario</a>
+    </div>
+    <p class="gris peq oculto" id="dl-vol-vacio" data-t="dl.g.vol.vacio"></p>
+    <div id="dl-vol-bajando-caja">
+      <h3 class="dl-sub" data-t="dl.bajando">Descargando</h3>
+      <div id="dl-vol-bajando" class="gu-lista"></div>
+    </div>
+    <div id="dl-vol-compartiendo-caja">
+      <h3 class="dl-sub" data-t="dl.compartiendo">Compartiendo</h3>
+      <div id="dl-vol-compartiendo" class="gu-lista"></div>
+    </div>
   </div>
 </section>
 
@@ -662,7 +683,7 @@ table.t-motor th:nth-child(6){width:11%}
         <div class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
         <div><h2 data-t="set.server.t">Servidor del catálogo</h2><p class="gris peq" data-t="aj.servidor.ayuda"></p></div>
       </div>
-      <input type="text" id="c-servidor" aria-label="Servidor del catálogo">
+      <input type="text" id="c-servidor" data-tip="aj.servidor">
       <label class="campo" style="margin-top:8px"><span data-t="aj.l.servidor_clave">Clave del servidor</span><input type="password" id="c-servidor_clave" autocomplete="off"></label>
       <label class="campo" style="margin-top:8px"><span data-t="aj.l.sitio">Sitio web (opcional)</span><input type="text" id="c-sitio" placeholder="https://…" spellcheck="false"><small class="gris peq" data-t="aj.sitio.ayuda"></small></label>
     </div>
@@ -1619,9 +1640,17 @@ Object.assign(TXT.pt, {
   "motor.estado.tt":"Tudo pronto: seus livros ficam em {c}. O Unburned baixa e compartilha sozinho."
 });
 Object.assign(TXT.es, {
-  "dl.intro":"Aquí ves lo que Unburned está bajando ahora y los archivos que comparte mientras está abierto.",
+  "dl.intro":"Aquí ves lo que Unburned baja y comparte por ti, separado entre tus libros y lo que donas al archivo voluntario.",
   "dl.bajando":"Descargando",
   "dl.compartiendo":"Compartiendo",
+  "dl.g.mios":"📚 Tus libros",
+  "dl.g.mios.p":"Libros que estás bajando o guardando para ti.",
+  "dl.g.mios.vacio":"No tienes libros bajando ni compartiendo ahora mismo.",
+  "dl.g.vol":"💚 Archivo voluntario",
+  "dl.g.vol.p":"Espacio que donas: torrents del archivo que Unburned baja y comparte por ti.",
+  "dl.g.vol.vacio":"No estás sembrando nada del archivo voluntario ahora mismo.",
+  "dl.g.vol.ir":"Ir a Archivo voluntario",
+  "tema.etiqueta":"Tema",
   "dl.c.bajando":"descargas activas",
   "dl.c.compartiendo":"archivos compartidos",
   "dl.c.bajada":"velocidad de bajada",
@@ -1643,9 +1672,17 @@ Object.assign(TXT.es, {
   "dl.bloques":"{n} bloques"
 });
 Object.assign(TXT.en, {
-  "dl.intro":"Here you can see what Unburned is downloading right now and the files it is sharing while it's open.",
+  "dl.intro":"Here you can see what Unburned is downloading and sharing for you, split between your own books and what you donate to the archive volunteer.",
   "dl.bajando":"Downloading",
   "dl.compartiendo":"Sharing",
+  "dl.g.mios":"📚 Your books",
+  "dl.g.mios.p":"Books you're downloading or keeping for yourself.",
+  "dl.g.mios.vacio":"You have no books downloading or sharing right now.",
+  "dl.g.vol":"💚 Archive volunteer",
+  "dl.g.vol.p":"Space you donate: archive torrents Unburned downloads and shares for you.",
+  "dl.g.vol.vacio":"You aren't seeding anything from the archive volunteer right now.",
+  "dl.g.vol.ir":"Go to Archive volunteer",
+  "tema.etiqueta":"Theme",
   "dl.c.bajando":"active downloads",
   "dl.c.compartiendo":"files shared",
   "dl.c.bajada":"download speed",
@@ -1667,11 +1704,19 @@ Object.assign(TXT.en, {
   "dl.bloques":"{n} blocks"
 });
 Object.assign(TXT.pt, {
-  "dl.intro":"Aqui você vê o que o Unburned está baixando agora e os arquivos que compartilha enquanto está aberto.",
+  "dl.intro":"Aqui você vê o que o Unburned está baixando e compartilhando para você, separado entre seus livros e o que você doa ao arquivo voluntário.",
   "dl.bajando":"Baixando",
   "dl.compartiendo":"Compartilhando",
+  "dl.g.mios":"📚 Seus livros",
+  "dl.g.mios.p":"Livros que você está baixando ou guardando para si.",
+  "dl.g.mios.vacio":"Você não tem livros baixando nem compartilhando agora.",
+  "dl.g.vol":"💚 Arquivo voluntário",
+  "dl.g.vol.p":"Espaço que você doa: torrents do arquivo que o Unburned baixa e compartilha por você.",
+  "dl.g.vol.vacio":"Você não está semeando nada do arquivo voluntário agora.",
+  "dl.g.vol.ir":"Ir para Arquivo voluntário",
+  "tema.etiqueta":"Tema",
   "dl.c.bajando":"downloads ativos",
-  "dl.c.compartindo":"arquivos compartilhados",
+  "dl.c.compartiendo":"arquivos compartilhados",
   "dl.c.bajada":"velocidade de download",
   "dl.c.subido":"enviado no total",
   "dl.vacio.bajando":"Nenhum download ativo agora.",
@@ -1728,7 +1773,25 @@ let ultimaBusqueda = null, tSondeo = null, PESTANA = "todo";
 /* Mensajes que llegan del programa (siempre en español): se traducen aquí al idioma elegido. */
 const MSG = [
   ["^Calcular plan$", "Calculate plan", "Calcular plano"],
+  ["^Descargar libro$", "Download book", "Baixar livro"],
   ["^Descargar libros$", "Download books", "Baixar livros"],
+  ["^sin servidor configurado$", "no server configured", "servidor não configurado"],
+  ["^Hace falta usuario y contraseña\.$", "A username and password are required.", "É preciso usuário e senha."],
+  ["^petición de otra página$", "request from another page", "pedido de outra página"],
+  ["^ya comprobando$", "already checking", "já verificando"],
+  ["^md5 inválido$", "invalid md5", "md5 inválido"],
+  ["^magnet inválido$", "invalid magnet", "magnet inválido"],
+  ["^No encontré un torrent para este libro\.$", "I didn't find a torrent for this book.", "Não encontrei um torrent para este livro."],
+  ["^Solo en Windows y abierto en tu propia computadora\.$", "Only on Windows and open on your own computer.", "Só no Windows e aberto no seu próprio computador."],
+  ["^sin catálogo local activo$", "no active local catalog", "sem catálogo local ativo"],
+  ["^fuente configurada: solo HTTP$", "configured source: HTTP only", "fonte configurada: só HTTP"],
+  ["^sin fuentes de arranque$", "no bootstrap sources", "sem fontes de arranque"],
+  ["^sin snapshots válidos$", "no valid snapshots", "sem snapshots válidos"],
+  ["^snapshot ya aceptado$", "snapshot already accepted", "snapshot já aceito"],
+  ["^sin editores de confianza$", "no trusted publishers", "sem editores confiáveis"],
+  ["^sin anuncio en los relays$", "no announcement on the relays", "sem anúncio nos relays"],
+  ["^anuncio antiguo \(rollback rechazado\)$", "old announcement (rollback rejected)", "anúncio antigo (rollback rejeitado)"],
+  ["^ningún snapshot válido$", "no valid snapshot", "nenhum snapshot válido"],
   ["^El motor de Unburned bajará solo lo elegido a (.+)\\.$", "Unburned's engine will download only what you picked to $1.", "O motor do Unburned vai baixar só o escolhido para $1."],
   ["^Listos: ([\\d.,]+)\\. Sin lista de archivos todavía: ([\\d.,]+) \\(el motor los sigue buscando solo\\)\\.$", "Ready: $1. Still without a file list: $2 (the engine keeps looking for them by itself).", "Prontos: $1. Ainda sem lista de arquivos: $2 (o motor continua procurando sozinho)."],
   ["^Se baja en segundo plano y después se sigue compartiendo mientras Unburned esté abierto\\.$", "It downloads in the background and then keeps being shared while Unburned is open.", "Baixa em segundo plano e depois continua sendo compartilhado enquanto o Unburned estiver aberto."],
@@ -1868,10 +1931,8 @@ function seleccionarP1(cual) {
   const bib = cual === "library";
   $("#p1-search").classList.toggle("oculto", bib);
   $("#p1-library").classList.toggle("oculto", !bib);
-  document.querySelectorAll("#p1-tabs button").forEach(b => b.classList.toggle("activo", b.dataset.p1 === (bib ? "library" : "search")));
   if (bib) cargarMis(); else if (!ultimaBusqueda) pintarInicio();
 }
-$("#p1-tabs").onclick = e => { const b = e.target.closest("[data-p1]"); if (!b) return; location.hash = "#" + (b.dataset.p1 === "library" ? "library" : "search"); };
 function ir() {
   const h = location.hash.slice(1) || "search";
   const [pag, arg] = h.split("/");
@@ -1879,7 +1940,13 @@ function ir() {
   const p = RUTAS[nombre] || "buscar";
   document.querySelectorAll("main > section").forEach(s => s.classList.add("oculto"));
   ($("#p-" + p) || $("#p-buscar")).classList.remove("oculto");
-  document.querySelectorAll("#nav a, header a[data-p]").forEach(a => a.classList.toggle("activo", a.dataset.p === p || (p === "libro" && a.dataset.p === "buscar")));
+  document.querySelectorAll("#nav a, header a[data-p]").forEach(a => {
+    let act;
+    if (a.dataset.p === "library") act = p === "buscar" && nombre === "library";
+    else if (p === "buscar" && nombre === "library") act = false;
+    else act = a.dataset.p === p || (p === "libro" && a.dataset.p === "buscar");
+    a.classList.toggle("activo", act);
+  });
   clearInterval(tSondeo);
   if (p === "libro") verLibro(arg);
   if (p === "buscar") seleccionarP1(nombre === "library" ? "library" : "search");
@@ -2444,27 +2511,45 @@ function dlItem(x, bajando) {
       <div class="gris peq">${pie}</div></div>
   </div>`;
 }
+function esVoluntario(x) { return !!(x && (typeof x.voluntario === "boolean" ? x.voluntario : (x.donado || (x.bloques_donados || 0) > 0))); }
+function pintarGrupoDescargas(g, b, c) {
+  const cb = $("#dl-" + g + "-bajando"), cc = $("#dl-" + g + "-compartiendo");
+  const cajaB = $("#dl-" + g + "-bajando-caja"), cajaC = $("#dl-" + g + "-compartiendo-caja"), vacio = $("#dl-" + g + "-vacio");
+  if (!cb || !cc) return;
+  cb.innerHTML = b.map(x => dlItem(x, true)).join("");
+  cc.innerHTML = c.map(x => dlItem(x, false)).join("");
+  if (cajaB) cajaB.classList.toggle("oculto", !b.length);
+  if (cajaC) cajaC.classList.toggle("oculto", !c.length);
+  if (vacio) vacio.classList.toggle("oculto", !!(b.length || c.length));
+}
+function avisoDescargas(texto) {
+  const m = $("#dl-msg"); if (!m) return;
+  m.innerHTML = texto || ""; m.classList.toggle("oculto", !texto);
+}
+function vaciarDescargas() {
+  pintarGrupoDescargas("mios", [], []);
+  pintarGrupoDescargas("vol", [], []);
+}
 async function pintarDescargas() {
-  const cb = $("#dl-bajando"), cc = $("#dl-compartiendo"), cif = $("#dl-cifras");
-  if (!cb || !cc || !cif) return;
+  const cif = $("#dl-cifras");
+  if (!cif) return;
   const tick = ++DL_TICK;
   let d;
   try { d = await api("/api/downloads"); } catch (e) {
     if (tick !== DL_TICK) return;
-    cif.innerHTML = ""; cb.innerHTML = `<div class="aviso">${esc(trMsg(e.message))}</div>`; cc.innerHTML = ""; return;
+    cif.innerHTML = ""; vaciarDescargas(); avisoDescargas(esc(trMsg(e.message))); return;
   }
   if (tick !== DL_TICK) return;
   if (!d.disponible) {
-    cif.innerHTML = "";
-    cb.innerHTML = `<div class="aviso">${esc(t("motor.sin_lt"))}</div>`;
-    cc.innerHTML = ""; return;
+    cif.innerHTML = ""; vaciarDescargas(); avisoDescargas(esc(t("motor.sin_lt"))); return;
   }
+  avisoDescargas("");
   const b = d.bajando || [], c = d.compartiendo || [], tot = d.totales || {};
   cif.innerHTML = [[miles(b.length), t("dl.c.bajando")], [miles(c.length), t("dl.c.compartiendo")],
     [`${humano(tot.bajada || 0)}/s`, t("dl.c.bajada")], [humano(tot.subido_total || 0), t("dl.c.subido")]]
     .map(([v, k]) => `<div class="gu-cifra"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
-  cb.innerHTML = b.length ? b.map(x => dlItem(x, true)).join("") : `<p class="gris peq">${esc(t("dl.vacio.bajando"))}</p>`;
-  cc.innerHTML = c.length ? c.map(x => dlItem(x, false)).join("") : `<p class="gris peq">${esc(t("dl.vacio.compartiendo"))}</p>`;
+  pintarGrupoDescargas("mios", b.filter(x => !esVoluntario(x)), c.filter(x => !esVoluntario(x)));
+  pintarGrupoDescargas("vol", b.filter(esVoluntario), c.filter(esVoluntario));
 }
 async function pintarCuentaAjustes() {
   const caja = $("#aj-com"); if (!caja || !INFO.local) return;
@@ -3052,7 +3137,7 @@ function pintarCatalogo() {
   const last = $("#cat-last");
   if (last) {
     let txt = s.last_check ? t("cat.ultimo", {fecha: new Date(s.last_check * 1000).toLocaleString(LOCALES[LANG])}) : t("cat.ultimo.never");
-    if (s.last_result && s.last_result.ok === false && !s.last_result.unchanged) txt += " · " + t("cat.resultado", {e: s.last_result.error || "?"});
+    if (s.last_result && s.last_result.ok === false && !s.last_result.unchanged) txt += " · " + t("cat.resultado", {e: trMsg(s.last_result.error || "?")});
     if (s.busy) txt += " · " + t("cat.comprobando");
     last.textContent = txt;
   }
@@ -3084,7 +3169,7 @@ $("#cat-discover").onclick = async () => {
     if (r && r.ok === false && r.error) throw new Error(r.error);
     await refrescarEstadoCatalogo();
     const errs = (CATALOGO && CATALOGO.discovery_errors) || [];
-    $("#cat-disc-msg").textContent = t("cat.disc.resumen", {n: (CAT_DISC || []).length}) + (errs.length ? " · " + errs[0] : "");
+    $("#cat-disc-msg").textContent = t("cat.disc.resumen", {n: (CAT_DISC || []).length}) + (errs.length ? " · " + trMsg(errs[0]) : "");
   } catch (e) { $("#cat-disc-msg").textContent = t("cat.error", {e: e.message}); }
 };
 $("#cat-check").onclick = async () => {
@@ -3101,7 +3186,7 @@ $("#cat-check").onclick = async () => {
       if (!s.busy && s.last_check && s.last_check !== before) break;
     }
     const s = CATALOGO || {};
-    if (s.last_result && s.last_result.ok === false && !s.last_result.unchanged && s.last_result.error) $("#cat-msg").textContent = t("cat.error", {e: s.last_result.error});
+    if (s.last_result && s.last_result.ok === false && !s.last_result.unchanged && s.last_result.error) $("#cat-msg").textContent = t("cat.error", {e: trMsg(s.last_result.error)});
     else if (s.last_result && s.last_result.unchanged) $("#cat-msg").textContent = t("cat.al_dia");
     else $("#cat-msg").textContent = t("cat.listo");
   } catch (e) { $("#cat-msg").textContent = t("cat.error", {e: e.message}); }
@@ -3279,7 +3364,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#bienv
 /* ================================================================ inicio */
 $("#idioma").onchange = () => {
   LANG = $("#idioma").value; localStorage.setItem("idioma", LANG); NOMBRES_IDIOMA = null;
-  traducirPagina(); pintarEstado(); api("/api/pieces").then(pintarEstadoMotor).catch(() => pintarEstadoMotor(null));
+  traducirPagina(); aplicarTema(); pintarEstado(); api("/api/pieces").then(pintarEstadoMotor).catch(() => pintarEstadoMotor(null));
   if (ultimaBusqueda) { pintarFacetas(ultimaBusqueda); pintarResultados(); }
   ir();
 };
@@ -3297,7 +3382,7 @@ async function iniciar() {
   { const m = document.title.match(/^(.*?)\s*\((.+)\)$/);  // «Nombre (muestra)» -> nombre + etiqueta pequeña
     $("#nombre").innerHTML = m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(document.title); }
   pintarEstado();
-  if (INFO.servidor_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(INFO.servidor_error || "")}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
+  if (INFO.servidor_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(trMsg(INFO.servidor_error || ""))}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
   if (INFO.local) LISTAS = await api("/api/lists").catch(() => LISTAS);
   ir();
   if (INFO.local) {
@@ -3314,7 +3399,7 @@ function aplicarTema() {
   const oscuro = TEMA === "oscuro" || (TEMA === "auto" && mqOscuro.matches);
   document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
   $("#tema").textContent = TEMA === "auto" ? "◐" : oscuro ? "🌙" : "☀";
-  $("#tema").title = {auto: "Auto", oscuro: "🌙", claro: "☀"}[TEMA];
+  $("#tema").title = t("tema.etiqueta") + " · " + {auto: "Auto", oscuro: "🌙", claro: "☀"}[TEMA];
 }
 $("#tema").onclick = () => { TEMA = TEMAS[(TEMAS.indexOf(TEMA) + 1) % 3]; localStorage.setItem("tema", TEMA); aplicarTema(); };
 mqOscuro.addEventListener("change", aplicarTema);

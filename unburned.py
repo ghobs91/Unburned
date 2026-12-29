@@ -1705,7 +1705,9 @@ def _descargas_motor():
                 "ruta": a.get("ruta") or "", "tam": a.get("tam") or 0,
                 "progreso": prog, "subido": a.get("subido") or 0,
                 "extra": bool(a.get("extra")), "donado": bool(a.get("donado"))}
+        voluntario = bool(a.get("donado"))
         item.update(de_torrente(h, a.get("torrent") or ""))
+        item["voluntario"] = voluntario
         if prog >= 1:
             k = clave(item)
             if k not in vistos:
@@ -1721,6 +1723,7 @@ def _descargas_motor():
                 "progreso": max(0.0, min(1.0, float(lb.get("progreso") or 0))),
                 "subido": 0, "estado": lb.get("estado") or "downloading", "error": lb.get("error") or ""}
         item.update(de_torrente(h))
+        item["voluntario"] = bool(item.get("donado"))
         out["bajando"].append(item)
     for lb in m.libros_listos():
         h = str(lb.get("btih") or "").lower()
@@ -1730,14 +1733,18 @@ def _descargas_motor():
                 "progreso": 1.0, "subido": 0, "extra": bool(lb.get("regalo")),
                 "existe": bool(r and os.path.exists(r))}
         item.update(de_torrente(h))
+        item["voluntario"] = bool(item.get("donado"))
         k = clave(item)
         if k not in vistos:
             vistos.add(k)
             out["compartiendo"].append(item)
     # torrents sin archivos/book entries: bloques donados, paquetes todavía sin lista o con fallo
-    con_items = {x.get("btih") for x in out["bajando"] + out["compartiendo"]}
+    con_items = {}
+    for x in out["bajando"] + out["compartiendo"]:
+        con_items.setdefault(x.get("btih"), []).append(x)
     for h, t in torrentes.items():
-        if h in con_items:
+        existentes = con_items.get(h) or []
+        if existentes and (any(x.get("voluntario") for x in existentes) or not (t.get("bloques_donados") or 0)):
             continue
         nombre = os.path.basename((t.get("ruta") or "").rstrip("/\\")) or h[:12]
         quiero = float(t.get("quiero_bytes") or 0)
@@ -1749,6 +1756,7 @@ def _descargas_motor():
                 "progreso": max(0.0, min(1.0, prog)), "subido": t.get("subido_total") or 0,
                 "bloques_donados": t.get("bloques_donados") or 0, "donado": bool(t.get("donado"))}
         item.update(de_torrente(h, nombre))
+        item["voluntario"] = bool(item.get("donado") or (item.get("bloques_donados") or 0) > 0)
         terminado = (quiero > 0 and tengo >= quiero) or (libros > 0 and listos >= libros and not t.get("errores"))
         (out["compartiendo"] if terminado else out["bajando"]).append(item)
     out["totales"] = {"bajando": len(out["bajando"]), "compartiendo": len(out["compartiendo"]),
