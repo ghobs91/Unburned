@@ -348,12 +348,12 @@ trackers).
 Local-first smoke test (no relay or server required):
 
 1. Import a small fixture dump with `python tools/import_annas_archive.py --metadata ... --out data/catalogs/bootstrap --limit 2`.
-2. Start `UNBURNED_DATA=/tmp/profile python unburned.py --no-browser --port 8790` with `src/catalogo_fuente=nostr` and no publishers.
+2. Start `UNBURNED_DATA=/tmp/profile python unburned.py --no-browser --port 8790` with `catalog_source=nostr` and no publishers.
 3. Call `GET /api/catalog/status`: `active.source` should be `bootstrap`, the publisher should be in `trusted`, and the snapshot should be active; after `bootstrap()` the bundle is seeded by the engine.
 4. Search with the HTTP server unset/killed: `/api/search` and `/api/book/<md5>` should answer from the local snapshot; `/api/cover/<md5>` should serve a local file cover if the matching book is present.
 5. With no community server configured, open a book and post a comment or report: it is stored
    locally as a signed kind `30079` event and served by `/api/c/book/<md5>` with no HTTP server.
-   With relays configured it syncs across profiles; `comunidad_fuente=http` restores the old
+   With relays configured it syncs across profiles; `community_source=http` restores the old
    server-only behavior.
 
 1. Generate a test key with `publish_catalog.py --gen-key --key-file /tmp/pub.key` and note the
@@ -372,7 +372,7 @@ Local-first smoke test (no relay or server required):
 5. Query `GET http://127.0.0.1:8790/api/search?q=...` and `/api/book/<md5>` with the HTTP catalog
    server killed (or pointed at a closed port): results still come from the active snapshot.
 6. Kill the mirror too; the activated snapshot continues to answer and seed. Removing the npub
-   from Settings (or POSTing `{"catalogo_pubs": []}` to `/api/config`) makes the app fall back to
+   from Settings (or POSTing `{"catalog_publishers": []}` to `/api/config`) makes the app fall back to
    the old HTTP catalog path (`/api/search` then reaches the configured catalog server).
 7. Restore/restart with the same data directory: the active and previous snapshots are seeded
    again by the existing libtorrent session.

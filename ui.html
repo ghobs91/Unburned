@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- The Unburned · SPDX-License-Identifier: AGPL-3.0-or-later -->
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,7 +49,7 @@ nav a.activo{color:var(--azul);background:var(--azul-claro)}
 .pastilla.mal .punto{background:var(--rojo)}
 .icono-btn{border:1px solid var(--linea);background:var(--papel);border-radius:999px;min-width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;font-weight:700;color:var(--suave);padding:0 8px}
 .icono-btn:hover{background:var(--linea2);color:var(--tinta)}
-#idioma{width:auto;padding:5px 8px;font-size:13px;border-radius:999px}
+#language{width:auto;padding:5px 8px;font-size:13px;border-radius:999px}
 main{max-width:1100px;margin:0 auto;padding:22px 16px 80px}
 /* controles */
 h1{font-size:26px;margin:0 0 8px;font-weight:750;letter-spacing:-.3px} h2{font-size:18px;margin:0 0 10px} h3{font-size:16px;margin:20px 0 6px;font-weight:700}
@@ -445,7 +445,7 @@ table.t-motor th:nth-child(6){width:11%}
     <a class="icono-btn local" href="#settings" data-p="ajustes" data-tt="nav.ajustes" data-tip="nav.ajustes">⚙</a>
     <button class="icono-btn local" id="ayuda" type="button" data-tt="bv.ayuda">?</button>
     <button class="icono-btn" id="tema" type="button" data-tt="tema.etiqueta"></button>
-    <select id="idioma" title="Idioma / Language"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select>
+    <select id="language" title="Language / Idioma"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
   </div>
 </div></header>
 <div class="update-bar oculto" id="update-bar" role="status"><span id="update-text"></span> <button class="btn pri" id="update-go" type="button"></button> <a id="update-page" target="_blank" rel="noopener" data-t="up.page"></a> <button class="enlace" id="update-later" type="button" data-t="up.later"></button></div>
@@ -670,12 +670,12 @@ table.t-motor th:nth-child(6){width:11%}
         <div class="set-ico green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></div>
         <div><h2 data-t="set.files.t">Carpetas y archivos</h2><p class="gris peq" data-t="set.files.p"></p></div>
       </div>
-      <label class="campo" style="margin-top:0"><span data-t="aj.l.carpeta">Carpeta de descarga</span><input type="text" id="c-carpeta" data-tp="aj.carpeta"></label>
-      <label class="peq check"><input type="checkbox" id="c-nombres_legibles"> <span data-t="aj.nombres"></span></label>
-      <label class="peq check"><input type="checkbox" id="c-piezas"> <span><span data-t="aj.piezas"></span><span class="info" tabindex="0" data-tip="tip.motor">?</span></span></label>
+      <label class="campo" style="margin-top:0"><span data-t="aj.l.carpeta">Carpeta de descarga</span><input type="text" id="c-folder" data-tp="aj.carpeta"></label>
+      <label class="peq check"><input type="checkbox" id="c-readable_names"> <span data-t="aj.nombres"></span></label>
+      <label class="peq check"><input type="checkbox" id="c-pieces"> <span><span data-t="aj.piezas"></span><span class="info" tabindex="0" data-tip="tip.motor">?</span></span></label>
       <label class="peq check"><input type="checkbox" id="c-extras"> <span data-t="aj.extras"></span></label>
-      <label class="peq check"><input type="checkbox" id="c-estadisticas_anonimas"> <span><span data-t="aj.stats"></span><span class="info" tabindex="0" data-tip="tip.stats">?</span></span></label>
-      <label class="campo"><span data-t="aj.l.carpeta_piezas">Carpeta para los libros por piezas</span><input type="text" id="c-carpeta_piezas" data-tp="aj.carpeta_piezas"></label>
+      <label class="peq check"><input type="checkbox" id="c-share_stats"> <span><span data-t="aj.stats"></span><span class="info" tabindex="0" data-tip="tip.stats">?</span></span></label>
+      <label class="campo"><span data-t="aj.l.carpeta_piezas">Carpeta para los libros por piezas</span><input type="text" id="c-pieces_folder" data-tp="aj.carpeta_piezas"></label>
     </div>
 
     <div class="caja set-card" id="set-server">
@@ -683,9 +683,9 @@ table.t-motor th:nth-child(6){width:11%}
         <div class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
         <div><h2 data-t="set.server.t">Servidor del catálogo</h2><p class="gris peq" data-t="aj.servidor.ayuda"></p></div>
       </div>
-      <input type="text" id="c-servidor" data-tip="aj.servidor">
-      <label class="campo" style="margin-top:8px"><span data-t="aj.l.servidor_clave">Clave del servidor</span><input type="password" id="c-servidor_clave" autocomplete="off"></label>
-      <label class="campo" style="margin-top:8px"><span data-t="aj.l.sitio">Sitio web (opcional)</span><input type="text" id="c-sitio" placeholder="https://…" spellcheck="false"><small class="gris peq" data-t="aj.sitio.ayuda"></small></label>
+      <input type="text" id="c-server" data-tip="aj.servidor">
+      <label class="campo" style="margin-top:8px"><span data-t="aj.l.servidor_clave">Clave del servidor</span><input type="password" id="c-server_key" autocomplete="off"></label>
+      <label class="campo" style="margin-top:8px"><span data-t="aj.l.sitio">Sitio web (opcional)</span><input type="text" id="c-site" placeholder="https://…" spellcheck="false"><small class="gris peq" data-t="aj.sitio.ayuda"></small></label>
     </div>
 
     <div class="caja local set-card" id="set-catalog">
@@ -694,13 +694,13 @@ table.t-motor th:nth-child(6){width:11%}
         <div><h2 data-t="cat.t"></h2><p class="gris peq" data-t="cat.ayuda"></p></div>
       </div>
       <label class="campo" style="margin-top:0"><span data-t="cat.fuente"></span>
-        <select id="c-catalogo_fuente"><option value="nostr" data-t="cat.opcion.nostr"></option><option value="http" data-t="cat.opcion.http"></option></select></label>
-      <label class="campo"><span data-t="cat.shards"></span><textarea id="c-catalogo_shards" rows="2" spellcheck="false" data-tp="cat.shards.ayuda" placeholder="es, en"></textarea></label>
-      <label class="campo"><span data-t="cat.relays"></span><textarea id="c-catalogo_relays" rows="3" spellcheck="false" data-tp="cat.relays.ayuda"></textarea></label>
-      <label class="campo"><span data-t="cat.bootstrap"></span><textarea id="c-catalogo_bootstrap" rows="2" spellcheck="false" data-tp="cat.bootstrap.ayuda" placeholder="data/catalogs/bootstrap"></textarea></label>
-      <label class="peq check"><input type="checkbox" id="c-catalogo_nip65"> <span data-t="cat.nip65"></span></label>
-      <label class="campo"><span data-t="cat.trackers"></span><textarea id="c-catalogo_trackers" rows="2" spellcheck="false" data-tp="cat.trackers.ayuda" placeholder="udp://tracker.example:80"></textarea></label>
-      <label class="campo"><span data-t="cat.dht_nodes"></span><textarea id="c-catalogo_dht_nodes" rows="2" spellcheck="false" data-tp="cat.dht_nodes.ayuda" placeholder="router.example:6881"></textarea></label>
+        <select id="c-catalog_source"><option value="nostr" data-t="cat.opcion.nostr"></option><option value="http" data-t="cat.opcion.http"></option></select></label>
+      <label class="campo"><span data-t="cat.shards"></span><textarea id="c-catalog_shards" rows="2" spellcheck="false" data-tp="cat.shards.ayuda" placeholder="es, en"></textarea></label>
+      <label class="campo"><span data-t="cat.relays"></span><textarea id="c-catalog_relays" rows="3" spellcheck="false" data-tp="cat.relays.ayuda"></textarea></label>
+      <label class="campo"><span data-t="cat.bootstrap"></span><textarea id="c-catalog_bootstrap" rows="2" spellcheck="false" data-tp="cat.bootstrap.ayuda" placeholder="data/catalogs/bootstrap"></textarea></label>
+      <label class="peq check"><input type="checkbox" id="c-catalog_nip65"> <span data-t="cat.nip65"></span></label>
+      <label class="campo"><span data-t="cat.trackers"></span><textarea id="c-catalog_trackers" rows="2" spellcheck="false" data-tp="cat.trackers.ayuda" placeholder="udp://tracker.example:80"></textarea></label>
+      <label class="campo"><span data-t="cat.dht_nodes"></span><textarea id="c-catalog_dht_nodes" rows="2" spellcheck="false" data-tp="cat.dht_nodes.ayuda" placeholder="router.example:6881"></textarea></label>
       <div id="cat-relay-status" class="relay-panel" aria-live="polite"></div>
       <h4 data-t="cat.pubs"></h4>
       <p class="gris peq" style="margin-top:0" data-t="cat.pubs.ayuda"></p>
@@ -1736,7 +1736,7 @@ Object.assign(TXT.pt, {
   "dl.bloques":"{n} blocos"
 });
 const LOCALES = {es:"es", en:"en", pt:"pt-BR"};
-let LANG = localStorage.getItem("idioma") || (navigator.language || "en").slice(0, 2);  // el de tu navegador
+let LANG = localStorage.getItem("language") || "en";  // English by default
 if (!TXT[LANG]) LANG = "en";
 function t(k, v) {
   let s = TXT[LANG]["m:" + k] ?? TXT[LANG][k] ?? TXT.es[k] ?? k;
@@ -1750,7 +1750,7 @@ function traducirPagina() {
   document.querySelectorAll("[data-tp]").forEach(e => e.placeholder = t(e.dataset.tp));
   document.querySelectorAll("[data-tt]").forEach(e => e.title = t(e.dataset.tt));
   document.querySelectorAll("[data-tip]").forEach(e => { e.dataset.texto = t(e.dataset.tip); e.setAttribute("aria-label", e.dataset.texto); });
-  $("#idioma").value = LANG; paintUpdate();
+  $("#language").value = LANG; paintUpdate();
   if ($("#don-gb-hint")) { try { gbHint(); pintarWizard(); } catch (e) {} }
 }
 let NOMBRES_IDIOMA = null;
@@ -1973,9 +1973,9 @@ const PESTANAS = {
   libros: ["book_nonfiction", "book_fiction", "book_unknown", "audiobook"],
 };
 function pintarInicio() {
-  if (INFO.servidor_ok === false) return;
+  if (INFO.server_ok === false) return;
   const ejemplos = ["Asimov", "Cervantes", "historia", "python"];
-  $("#resultados").innerHTML = `<div class="portada-inicio"><b>${esc(t("buscar.inicio.t", {n: miles(INFO.registros)}))}</b>${esc(t("buscar.inicio"))}
+  $("#resultados").innerHTML = `<div class="portada-inicio"><b>${esc(t("buscar.inicio.t", {n: miles(INFO.records)}))}</b>${esc(t("buscar.inicio"))}
     <ol class="inicio-pasos"><li><i>1</i>${esc(t("inicio.p1"))}</li><li><i>2</i>${esc(t("inicio.p2"))}</li><li><i>3</i>${esc(t("inicio.p3"))}</li></ol>
     <div class="ejemplos"><span>${esc(t("inicio.ejemplos"))}</span>${ejemplos.map(x => `<button type="button" data-ejemplo="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
 }
@@ -2129,7 +2129,7 @@ function fuentesPortada(l) {
   const f = [];
   if (l._local) f.push(l._local);  // 1) portada incrustada en el propio archivo
   // 2) cadena local: archivo incrustado, luego Open Library por ISBN, luego servidor opcional
-  if (INFO.local && INFO.portadas && /^[0-9a-f]{32}$/.test(l.md5 || "")) f.push("/api/cover/" + l.md5);
+  if (INFO.local && INFO.covers && /^[0-9a-f]{32}$/.test(l.md5 || "")) f.push("/api/cover/" + l.md5);
   // 3) Open Library como respaldo (aunque el catálogo no traiga isbn13)
   const isbn = isbnPortada(l);
   if (isbn) f.push(INFO.local ? "/api/cover-isbn/" + encodeURIComponent(isbn) : "https://covers.openlibrary.org/b/isbn/" + encodeURIComponent(isbn) + "-M.jpg?default=false");
@@ -2197,7 +2197,7 @@ function filaResultado(l) {
 /* ✔ verificado / ⚠ reportes / 💬 comentarios de la comunidad, en las listas de resultados */
 async function insigniasComunidad() {
   const els = [...document.querySelectorAll(".comu-ins[data-md5]:empty")].filter(e => /^[0-9a-f]{32}$/.test(e.dataset.md5));
-  if (!els.length || !INFO.comunidad) return;
+  if (!els.length || !INFO.community) return;
   let d; try { d = await api("/api/c/summaries", {md5s: [...new Set(els.map(e => e.dataset.md5))]}); } catch (_) { return; }
   for (const e of els) {
     const x = d[e.dataset.md5]; if (!x) continue;
@@ -2323,7 +2323,7 @@ const fechaCorta = s => new Date(s * 1000).toLocaleDateString(LANG, {year: "nume
 async function pintarComunidad(md5) {
   const caja = $("#comu"); if (!caja) return;
   caja.dataset.md5 = md5;
-  if (!INFO.comunidad) { caja.innerHTML = `<h3>${esc(t("com.titulo"))}</h3><p class="gris">${esc(t("com.local"))}</p>`; return; }
+  if (!INFO.community) { caja.innerHTML = `<h3>${esc(t("com.titulo"))}</h3><p class="gris">${esc(t("com.local"))}</p>`; return; }
   let d;
   try { [YO, d] = await Promise.all([api("/api/community/me").catch(() => ({sin_cuenta: true})), api("/api/c/book/" + md5)]); }
   catch (e) { caja.innerHTML = `<h3>${esc(t("com.titulo"))}</h3><p class="gris">${esc(t("com.no_disp"))}</p>`; return; }
@@ -2407,7 +2407,7 @@ async function marcarSembrados() {
 /* La cuenta de la comunidad también en Ajustes: crear apodo, usar un token, verlo, ranking y salir */
 /* ================================================================ lo que guardo (piezas para la biblioteca) */
 function urlSitio(ruta) {
-  const base = String((INFO && INFO.sitio) || "").trim().replace(/\/+$/, "");
+  const base = String((INFO && INFO.site) || "").trim().replace(/\/+$/, "");
   if (!/^https?:\/\//.test(base)) return "";
   return base + (ruta || "");
 }
@@ -2442,7 +2442,7 @@ async function pintarGuardo() {
   if (!$("#gu-act")) $("#gu-cifras").insertAdjacentHTML("afterend", `<p class="gris peq oculto" id="gu-act" data-t="gu.act">${esc(t("gu.act"))}</p>`);
   try { d = await api("/api/my-pieces"); } catch (e) { lista.innerHTML = `<p class="gris">${esc(e.message)}</p>`; return; }
   let manda = false;
-  try { const c = await api("/api/config"); manda = !!c.estadisticas_anonimas; APODO_MAPA = manda && !!c.apodo_en_mapa; } catch (_) {}
+  try { const c = await api("/api/config"); manda = !!c.share_stats; APODO_MAPA = manda && !!c.nickname_on_map; } catch (_) {}
   if (!YO) { try { YO = await api("/api/community/me"); } catch (_) {} }
   const xs = d.torrents || [];
   // a big library is still being read in the background: show what we have and look again
@@ -2459,7 +2459,7 @@ async function pintarGuardo() {
     ${conCuenta ? `<label><input type="checkbox" id="gu-mapa" ${APODO_MAPA ? "checked" : ""}>${esc(t("gu.priv.ck"))}</label>` : `<a href="#settings" class="peq">${esc(t("gu.priv.cuenta"))}</a>`}`;
   if (!manda) {
     $("#gu-priv").innerHTML = `<span class="ico">🔒</span><div style="flex:1">${esc(t("gu.off.t"))}<div class="gris peq">${esc(t("gu.off.p"))}</div></div><button class="btn" id="gu-encender">${esc(t("gu.off.b"))}</button>`;
-    $("#gu-encender").onclick = async () => { try { await api("/api/config", {estadisticas_anonimas: true}); aviso(t("gu.off.o")); pintarGuardo(); } catch (e) { aviso(e.message); } };
+    $("#gu-encender").onclick = async () => { try { await api("/api/config", {share_stats: true}); aviso(t("gu.off.o")); pintarGuardo(); } catch (e) { aviso(e.message); } };
   }
   if (!xs.length && d.updating) { lista.innerHTML = `<p class="gris">${esc(t("gu.cargando"))}</p>`; return; }
   if (!xs.length) {
@@ -2489,7 +2489,7 @@ async function pintarGuardo() {
 document.addEventListener("click", ev => { const i = ev.target.closest(".info"); if (i && i.closest("label")) { ev.preventDefault(); i.focus(); } });
 document.addEventListener("change", async ev => {
   if (ev.target.id !== "aj-com-mapa" && ev.target.id !== "gu-mapa") return;
-  try { await api("/api/config", ev.target.checked ? {apodo_en_mapa: true, estadisticas_anonimas: true} : {apodo_en_mapa: false}); APODO_MAPA = ev.target.checked; if (APODO_MAPA && $("#c-estadisticas_anonimas")) $("#c-estadisticas_anonimas").checked = true; document.querySelectorAll("#aj-com-mapa,#gu-mapa").forEach(c => c.checked = APODO_MAPA); aviso(t(ev.target.checked ? "gu.apodo_on" : "gu.apodo_off")); if (location.hash === "#keeping") pintarGuardo(); } catch (e) { aviso(e.message); }
+  try { await api("/api/config", ev.target.checked ? {nickname_on_map: true, share_stats: true} : {nickname_on_map: false}); APODO_MAPA = ev.target.checked; if (APODO_MAPA && $("#c-share_stats")) $("#c-share_stats").checked = true; document.querySelectorAll("#aj-com-mapa,#gu-mapa").forEach(c => c.checked = APODO_MAPA); aviso(t(ev.target.checked ? "gu.apodo_on" : "gu.apodo_off")); if (location.hash === "#keeping") pintarGuardo(); } catch (e) { aviso(e.message); }
 });
 
 let APODO_MAPA = false;
@@ -2556,13 +2556,13 @@ async function pintarDescargas() {
 async function pintarCuentaAjustes() {
   const caja = $("#aj-com"); if (!caja || !INFO.local) return;
   const ico = `<div class="set-ico green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.6 8.6 0 0 1-3.8-.9L3 20l1.1-5.4a8.1 8.1 0 0 1-1.1-4A8.4 8.4 0 0 1 11.5 3 8.4 8.4 0 0 1 21 11.5Z"/><path d="M8.5 10.5h.01M12.5 10.5h.01M16.5 10.5h.01"/></svg></div>`;
-  if (!INFO.comunidad) {
+  if (!INFO.community) {
     caja.innerHTML = `<div class="set-head">${ico}<div><h2>${esc(t("com.titulo"))}</h2><p class="gris peq" style="margin:0">${esc(t("com.local"))}</p></div></div>`;
     return;
   }
   let yo;
   let manda = false;
-  try { const c = await api("/api/config"); manda = !!c.estadisticas_anonimas; APODO_MAPA = manda && !!c.apodo_en_mapa; } catch (_) {}
+  try { const c = await api("/api/config"); manda = !!c.share_stats; APODO_MAPA = manda && !!c.nickname_on_map; } catch (_) {}
   try { yo = await api("/api/community/me"); } catch (e) {
     caja.innerHTML = `<div class="set-head">${ico}<div><h2>${esc(t("com.titulo"))}</h2><p class="gris peq" style="margin:0">${esc(t("com.no_disp"))}</p></div></div>`;
     return;
@@ -2962,8 +2962,8 @@ document.addEventListener("keydown", e => {
 });
 
 /* ================================================================ ajustes */
-const CAMPOS = ["servidor","sitio","servidor_clave","carpeta","carpeta_piezas"];
-const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
+const CAMPOS = ["server","site","server_key","folder","pieces_folder"];
+const CASILLAS = ["readable_names", "pieces", "extras", "share_stats", "check_updates"];
 let CATALOGO = null, CAT_PUBS = [], CAT_DISC = [];
 async function cargarAjustes() {
   const c = await api("/api/config");
@@ -2988,20 +2988,20 @@ function catPubs(raw) {
   }).filter(x => x.pubkey_hex || x.npub);
 }
 function cargarFormCatalogo(c) {
-  if (!$("#c-catalogo_fuente")) return;
-  $("#c-catalogo_fuente").value = (c && c.catalogo_fuente === "http") ? "http" : "nostr";
-  let r = c && c.catalogo_relays;
+  if (!$("#c-catalog_source")) return;
+  $("#c-catalog_source").value = (c && c.catalog_source === "http") ? "http" : "nostr";
+  let r = c && c.catalog_relays;
   if (typeof r === "string") r = r.split(/[\n,]+/);
-  $("#c-catalogo_relays").value = (Array.isArray(r) ? r : []).map(x => String(x).trim()).filter(Boolean).join("\n");
-  let sh = c && c.catalogo_shards;
+  $("#c-catalog_relays").value = (Array.isArray(r) ? r : []).map(x => String(x).trim()).filter(Boolean).join("\n");
+  let sh = c && c.catalog_shards;
   if (typeof sh === "string") sh = sh.split(/[\n,;\s]+/);
-  $("#c-catalogo_shards").value = (Array.isArray(sh) ? sh : []).map(x => String(x).trim()).filter(Boolean).join(", ");
+  $("#c-catalog_shards").value = (Array.isArray(sh) ? sh : []).map(x => String(x).trim()).filter(Boolean).join(", ");
   const lista = (v) => (Array.isArray(v) ? v : (typeof v === "string" ? v.split(/[\n,]+/) : [])).map(x => String(x).trim()).filter(Boolean).join("\n");
-  $("#c-catalogo_bootstrap").value = lista(c && c.catalogo_bootstrap);
-  $("#c-catalogo_trackers").value = lista(c && c.catalogo_trackers);
-  $("#c-catalogo_dht_nodes").value = lista(c && c.catalogo_dht_nodes);
-  $("#c-catalogo_nip65").checked = !c || c.catalogo_nip65 !== false;
-  CAT_PUBS = catPubs(c && c.catalogo_pubs);
+  $("#c-catalog_bootstrap").value = lista(c && c.catalog_bootstrap);
+  $("#c-catalog_trackers").value = lista(c && c.catalog_trackers);
+  $("#c-catalog_dht_nodes").value = lista(c && c.catalog_dht_nodes);
+  $("#c-catalog_nip65").checked = !c || c.catalog_nip65 !== false;
+  CAT_PUBS = catPubs(c && c.catalog_publishers);
 }
 function catEstadoPub(p) {
   const list = (CATALOGO && CATALOGO.trusted) || [];
@@ -3251,17 +3251,17 @@ $("#up-check").onclick = async () => {
   catch (e) { $("#up-msg").textContent = t("up.fail", {e: e.message}); }
 };
 async function guardarAjustes() {
-  const c = {}; CAMPOS.forEach(k => c[k] = /clave/.test(k) ? $("#c-" + k).value : $("#c-" + k).value.trim());
+  const c = {}; CAMPOS.forEach(k => c[k] = (k === "server_key") ? $("#c-" + k).value : $("#c-" + k).value.trim());
   CASILLAS.forEach(k => c[k] = $("#c-" + k).checked);
-  if ($("#c-catalogo_fuente")) {
-    c.catalogo_fuente = $("#c-catalogo_fuente").value === "http" ? "http" : "nostr";
-    c.catalogo_shards = $("#c-catalogo_shards").value.split(/[\n,;\s]+/).map(x => x.trim()).filter(Boolean);
-    c.catalogo_relays = $("#c-catalogo_relays").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
-    c.catalogo_bootstrap = $("#c-catalogo_bootstrap").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
-    c.catalogo_trackers = $("#c-catalogo_trackers").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
-    c.catalogo_dht_nodes = $("#c-catalogo_dht_nodes").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
-    c.catalogo_nip65 = $("#c-catalogo_nip65").checked;
-    c.catalogo_pubs = CAT_PUBS.map(p => {
+  if ($("#c-catalog_source")) {
+    c.catalog_source = $("#c-catalog_source").value === "http" ? "http" : "nostr";
+    c.catalog_shards = $("#c-catalog_shards").value.split(/[\n,;\s]+/).map(x => x.trim()).filter(Boolean);
+    c.catalog_relays = $("#c-catalog_relays").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+    c.catalog_bootstrap = $("#c-catalog_bootstrap").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+    c.catalog_trackers = $("#c-catalog_trackers").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+    c.catalog_dht_nodes = $("#c-catalog_dht_nodes").value.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+    c.catalog_nip65 = $("#c-catalog_nip65").checked;
+    c.catalog_publishers = CAT_PUBS.map(p => {
       const o = {label: p.label || ""};
       if (p.pubkey_hex) o.pubkey_hex = p.pubkey_hex; else if (p.npub) o.npub = p.npub;
       return o;
@@ -3296,9 +3296,9 @@ function pintarDiscos(r) {
       if (!d || !d.writable) return;
       b.disabled = true;
       try {
-        await api("/api/config", {carpeta: d.target, carpeta_piezas: d.target});
-        $("#c-carpeta").value = d.target;
-        $("#c-carpeta_piezas").value = d.target;
+        await api("/api/config", {folder: d.target, pieces_folder: d.target});
+        $("#c-folder").value = d.target;
+        $("#c-pieces_folder").value = d.target;
         $("#c-msg").textContent = t("aj.guardado");
         await cargarDiscos();
       } catch (e) {
@@ -3322,7 +3322,7 @@ $("#drives-refresh").onclick = () => { DISCOS = null; cargarDiscos(); };
 function pedirApoyo(listos) {
   let visto = false; try { visto = localStorage.getItem("apoyo_pedido") === "1"; } catch (_) {}
   const caja = $("#apoyo-mis");
-  if (visto || listos < 20 || !(INFO.apoyo || []).length) { if (caja) caja.remove(); return; }
+  if (visto || listos < 20 || !(INFO.support || []).length) { if (caja) caja.remove(); return; }
   if (caja) return;
   $("#mis-resumen").insertAdjacentHTML("afterend", `<div id="apoyo-mis" class="caja" style="margin:10px 0;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
     <span>💜 ${esc(t("apoyo.pedir", {n: miles(listos)}))}</span><span style="flex:1"></span>
@@ -3332,7 +3332,7 @@ function pedirApoyo(listos) {
   $("#apoyo-mis-no").onclick = cerrar;
 }
 function pintarApoyo() {
-  const l = (INFO.apoyo || []).filter(x => x.nombre && x.valor);
+  const l = (INFO.support || []).filter(x => x.nombre && x.valor);
   $("#pie-apoyo").classList.toggle("oculto", !l.length);
   $("#apoyo-lista").innerHTML = l.map((x, i) => {
     const enlace = x.tipo === "enlace" && /^https:\/\//.test(x.valor);
@@ -3347,7 +3347,7 @@ $("#apoyo-cerrar").onclick = () => $("#apoyo").classList.add("oculto");
 $("#apoyo").onclick = e => { if (e.target.id === "apoyo") $("#apoyo").classList.add("oculto"); };
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-copiar]"); if (!b) return;
-  const x = (INFO.apoyo || []).filter(x => x.nombre && x.valor)[+b.dataset.copiar];
+  const x = (INFO.support || []).filter(x => x.nombre && x.valor)[+b.dataset.copiar];
   try { await navigator.clipboard.writeText(x.valor); b.textContent = t("apoyo.copiado"); } catch { /* sin portapapeles */ }
 });
 function abrirBienvenida() { api("/api/pieces").then(pintarEstadoMotor).catch(() => pintarEstadoMotor(null)); $("#bienvenida").classList.remove("oculto"); $("#bv-buscar").focus(); }
@@ -3364,27 +3364,39 @@ $("#aj-guia").onclick = abrirBienvenida;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#bienvenida").classList.contains("oculto")) cerrarBienvenida(); });
 
 /* ================================================================ inicio */
-$("#idioma").onchange = () => {
-  LANG = $("#idioma").value; localStorage.setItem("idioma", LANG); NOMBRES_IDIOMA = null;
+$("#language").onchange = () => {
+  LANG = $("#language").value; localStorage.setItem("language", LANG); NOMBRES_IDIOMA = null;
   traducirPagina(); aplicarTema(); pintarEstado(); api("/api/pieces").then(pintarEstadoMotor).catch(() => pintarEstadoMotor(null));
   if (ultimaBusqueda) { pintarFacetas(ultimaBusqueda); pintarResultados(); }
   ir();
 };
+function normalizarInfo(i) {
+  i = i || {};
+  if (i.server_ok === undefined) i.server_ok = i.servidor_ok;
+  if (i.server_error === undefined) i.server_error = i.servidor_error;
+  if (i.site === undefined) i.site = i.sitio || "";
+  if (i.name === undefined) i.name = i.nombre || "The Unburned";
+  if (i.covers === undefined) i.covers = i.portadas;
+  if (i.community === undefined) i.community = i.comunidad;
+  if (i.support === undefined) i.support = i.apoyo || [];
+  if (i.records === undefined) i.records = i.registros;
+  return i;
+}
 function pintarEstado() {
-  const ok = INFO.servidor_ok !== false;
-  $("#estado").innerHTML = `<span class="punto ${ok ? "ok" : "mal"}"></span><span class="txt">` + esc(ok ? (INFO.registros ? t("estado.archivos", {n: miles(INFO.registros)}) : t("estado.conectando")) : t("estado.sin")) + "</span>";
+  const ok = INFO.server_ok !== false;
+  $("#estado").innerHTML = `<span class="punto ${ok ? "ok" : "mal"}"></span><span class="txt">` + esc(ok ? (INFO.records ? t("estado.archivos", {n: miles(INFO.records)}) : t("estado.conectando")) : t("estado.sin")) + "</span>";
   $("#estado").title = $("#estado").textContent; $("#estado").classList.toggle("mal", !ok);
 }
 async function iniciar() {
-  try { INFO = await api("/api/info"); } catch (e) { INFO = {local:false, servidor_ok:false, comunidad:false, servidor_error:e.message}; }
+  try { INFO = normalizarInfo(await api("/api/info")); } catch (e) { INFO = normalizarInfo({local:false, server_ok:false, community:false, server_error:e.message}); }
   aplicarEnlacesSitio();
   pintarApoyo();
   document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));
-  document.title = INFO.nombre || "The Unburned";
+  document.title = INFO.name || "The Unburned";
   { const m = document.title.match(/^(.*?)\s*\((.+)\)$/);  // «Nombre (muestra)» -> nombre + etiqueta pequeña
     $("#nombre").innerHTML = m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(document.title); }
   pintarEstado();
-  if (INFO.servidor_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(trMsg(INFO.servidor_error || ""))}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
+  if (INFO.server_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(trMsg(INFO.server_error || ""))}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
   if (INFO.local) LISTAS = await api("/api/lists").catch(() => LISTAS);
   ir();
   if (INFO.local) {

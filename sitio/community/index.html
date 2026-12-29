@@ -115,7 +115,7 @@ h2{font:700 22px/1.25 var(--serif);margin:0 0 4px}
     <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
-  <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+  <select id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
 </div></header>
 
 <div class="ancho rejilla">
@@ -363,15 +363,15 @@ document.addEventListener("click", async e => {
   } catch (err) { aviso(err.message); }
 });
 
-/* ---------------------------------------------------------------- idioma */
-function idioma(l) {
-  LANG = ["en", "es", "pt"].includes(l) ? l : "en"; document.documentElement.lang = LANG; $("#idioma").value = LANG;
+/* ---------------------------------------------------------------- language */
+function setLanguage(l) {
+  LANG = ["en", "es", "pt"].includes(l) ? l : "en"; document.documentElement.lang = LANG; $("#language").value = LANG;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-  try { localStorage.setItem("idioma", LANG); } catch (_) {}
+  try { localStorage.setItem("language", LANG); } catch (_) {}
 }
-$("#idioma").addEventListener("change", async () => { idioma($("#idioma").value); await pintarCuenta(); ruta(); });
-let guardado = null; try { guardado = localStorage.getItem("idioma"); } catch (_) {}
-idioma(guardado || (navigator.language || "en").slice(0, 2));
+$("#language").addEventListener("change", async () => { setLanguage($("#language").value); await pintarCuenta(); ruta(); });
+let savedLanguage = null; try { savedLanguage = localStorage.getItem("language"); } catch (_) {}
+setLanguage(savedLanguage || "en");
 window.UNBURNED.apply();
 window.addEventListener("hashchange", ruta);
 pintarCuenta().then(ruta);

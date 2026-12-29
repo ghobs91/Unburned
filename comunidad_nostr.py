@@ -172,12 +172,31 @@ def _ingest(datos, incoming, verify=True, broadcast=False, cfg=None, private_key
     return len(accepted)
 
 
+_CFG_ALIASES = {
+    "comunidad_relays": "community_relays", "catalogo_relays": "catalog_relays",
+    "comunidad_fuente": "community_source", "comunidad_nip65": "community_nip65",
+    "comunidad_sync_min": "community_sync_minutes", "catalogo_nostr_timeout": "catalog_nostr_timeout",
+}
+
+
+def cfg_get(cfg, key, default=None):
+    """Read an English config key, accepting legacy Spanish aliases."""
+    if not isinstance(cfg, dict):
+        return default
+    if key in cfg and cfg[key] is not None:
+        return cfg[key]
+    for legacy, english in _CFG_ALIASES.items():
+        if english == key and legacy in cfg and cfg[legacy] is not None:
+            return cfg[legacy]
+    return default
+
+
 def _relays(cfg):
     if not isinstance(cfg, dict):
         return []
-    raw = cfg.get("comunidad_relays")
+    raw = cfg_get(cfg, "community_relays")
     if raw is None:
-        raw = cfg.get("catalogo_relays")
+        raw = cfg_get(cfg, "catalog_relays")
     if isinstance(raw, str):
         raw = re.split(r"[\s,]+", raw)
     out = []
@@ -189,7 +208,7 @@ def _relays(cfg):
 
 
 def _nip65_enabled(cfg):
-    value = (cfg or {}).get("comunidad_nip65", True)
+    value = cfg_get(cfg, "community_nip65", True)
     if isinstance(value, str):
         return value.strip().lower() not in ("0", "false", "no", "off", "")
     return bool(value)
@@ -426,7 +445,7 @@ def sync_once(datos, cfg=None, fetcher=None, timeout=None, resolver=None):
     cfg = cfg() if callable(cfg) else (cfg or {})
     if timeout is None:
         try:
-            timeout = float(cfg.get("comunidad_timeout") or cfg.get("catalogo_nostr_timeout") or 6)
+            timeout = float(cfg_get(cfg, "community_timeout") or cfg_get(cfg, "catalog_nostr_timeout") or 6)
         except (TypeError, ValueError):
             timeout = 6.0
     relays = _inbox_relays(datos, cfg, timeout, resolver=resolver, fetcher=fetcher)
@@ -453,7 +472,7 @@ def sync_loop(datos, cfg=None, interval=None):
             pass
         cfg_now = cfg() if callable(cfg) else (cfg or {})
         try:
-            secs = float(interval if interval is not None else (cfg_now.get("comunidad_sync_min") or 15)) * 60
+            secs = float(interval if interval is not None else (cfg_get(cfg_now, "community_sync_minutes") or 15)) * 60
         except (TypeError, ValueError):
             secs = 900.0
         if secs < 20:

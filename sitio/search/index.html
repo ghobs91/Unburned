@@ -150,7 +150,7 @@ html:has(.puerta:not([hidden])){overflow:hidden}
     <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
-  <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+  <select id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
 </div></header>
 <main class="ancho">
   <section class="portada">
@@ -310,11 +310,11 @@ $("#lista").addEventListener("click", e => { const b = e.target.closest("[data-m
 $("#x").addEventListener("click", () => $("#dlg").close()); $("#dlg").addEventListener("click", e => { if (e.target === $("#dlg")) $("#dlg").close(); });
 $("#dlg").addEventListener("close", () => { if (est().get("b")) ir({b: ""}, true); });
 $("#det").addEventListener("click", async e => { if (e.target.id !== "cop") return; try { await navigator.clipboard.writeText(LIBRO.md5); e.target.textContent = t("copiado"); } catch (_) { e.target.textContent = LIBRO.md5; } });
-function idioma(l) { LANG = T[l] ? l : "en"; document.documentElement.lang = LANG; $("#idioma").value = LANG; document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-  $("#q").placeholder = t("ph"); $("#q").setAttribute("aria-label", t("ph")); $("#ord").setAttribute("aria-label", t("o1")); if (D || ERR) pintar(); if ($("#dlg").open) pintarFicha(); try { localStorage.setItem("idioma", LANG); } catch (_) {} }
-$("#idioma").addEventListener("change", () => idioma($("#idioma").value));
-let g0 = null; try { g0 = localStorage.getItem("idioma"); } catch (_) {}
-idioma(g0 || (navigator.language || "en").slice(0, 2));
+function setLanguage(l) { LANG = T[l] ? l : "en"; document.documentElement.lang = LANG; $("#language").value = LANG; document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  $("#q").placeholder = t("ph"); $("#q").setAttribute("aria-label", t("ph")); $("#ord").setAttribute("aria-label", t("o1")); if (D || ERR) pintar(); if ($("#dlg").open) pintarFicha(); try { localStorage.setItem("language", LANG); } catch (_) {} }
+$("#language").addEventListener("change", () => setLanguage($("#language").value));
+let savedLanguage = null; try { savedLanguage = localStorage.getItem("language"); } catch (_) {}
+setLanguage(savedLanguage || "en");
 window.UNBURNED.apply();
 addEventListener("hashchange", leer);
 (async () => { if (!PASE) { try { if ((await (await fetch(API + "/api/human")).json()).required) await puerta(); } catch (_) {} } leer(); })();

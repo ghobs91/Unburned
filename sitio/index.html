@@ -45,7 +45,7 @@ section{padding:92px 0;border-top:1px solid var(--linea)}
 .barra nav{display:flex;gap:18px;margin-left:auto;font-size:15px}
 .barra nav a{color:var(--suave)}
 .barra nav a:hover{color:var(--tinta);text-decoration:none}
-.idioma{background:var(--carta);color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px}
+.language{background:var(--carta);color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px}
 
 
 /* portada */
@@ -269,7 +269,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <a href="#" data-repo data-t="nav.codigo">Code</a>
     <a href="#download" data-t="nav.descargar" class="dl">Download</a>
   </nav>
-  <select class="idioma" id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+  <select class="language" id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
 </div></header>
 
 <main>
@@ -688,7 +688,7 @@ document.querySelectorAll("[data-alt]").forEach(e => EN[e.dataset.alt] = "My boo
 EN["des.pronto"] = "Coming soon";
 Object.assign(EN, {"col.th5": "Source", "col.fuentes": "Torrents published by:", "col.menos": "Show fewer", "apo.copiar": "Copy", "apo.copiado": "Copied!", "apo.abrir": "Open"});
 
-function idioma(l) {
+function setLanguage(l) {
   const d = l === "en" ? EN : Object.assign({}, EN, T[l]);
   document.documentElement.lang = l;
   document.querySelectorAll("[data-t]").forEach(e => { if (d[e.dataset.t] != null) e.textContent = d[e.dataset.t]; });
@@ -701,13 +701,12 @@ function idioma(l) {
   });
   $sel.value = l;
   LANG_ACTUAL = l; if (typeof pintarColecciones === "function") pintarColecciones();
-  try { localStorage.setItem("idioma", l); } catch (_) {}
+  try { localStorage.setItem("language", l); } catch (_) {}
 }
-const $sel = document.getElementById("idioma");
-$sel.addEventListener("change", () => idioma($sel.value));
-let guardado = null; try { guardado = localStorage.getItem("idioma"); } catch (_) {}
-const nav = (navigator.language || "en").slice(0, 2);
-idioma(guardado || (["es", "pt"].includes(nav) ? nav : "en"));
+const $sel = document.getElementById("language");
+$sel.addEventListener("change", () => setLanguage($sel.value));
+let saved = null; try { saved = localStorage.getItem("language"); } catch (_) {}
+setLanguage(saved || "en");
 window.UNBURNED.apply();
 
 

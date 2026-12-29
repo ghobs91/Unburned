@@ -47,47 +47,65 @@ _DATOS_VIEJA = os.path.join(CASA, "mis_datos")  # versiones hasta la 1.1: se ren
 ACCESO = {"usuario": os.environ.get("UNBURNED_USER") or os.environ.get("UNBURNED_USUARIO", ""),
           "clave": os.environ.get("UNBURNED_PASSWORD") or os.environ.get("UNBURNED_CLAVE", "")}
 CONFIG_DEF = {
-    # Sin servidor por defecto: el catálogo se puede usar de forma descentralizada
-    # (Nostr + torrent) o apuntar a un servidor propio en Ajustes.
-    "servidor": "",
-    "sitio": "",  # web opcional propia (mapa/comunidad); vacío = sin enlaces externos
-    "carpeta": "", "nombres_legibles": True,
-    # libros dentro de paquetes .tar/.zip: bajar solo sus piezas con el motor propio (libtorrent)
-    "piezas": True, "puerto_piezas": 6891, "extras": True, "carpeta_piezas": "",
-    "servidor_clave": "",  # si el servidor del catálogo tiene clave
-    "turnstile_key": "",  # opcional: clave pública de Cloudflare Turnstile si tu servidor la pide
-    # cada 30 min manda al catálogo solo 3 números anónimos (libros, bytes y torrents que compartes) y la
-    # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
-    "estadisticas_anonimas": False,  # apagadas hasta que tú las enciendas
-    # en el mapa de torrents de la web: mostrar tu apodo junto a las piezas que guardas (si no, «anonymous»)
-    "apodo_en_mapa": False,
+    # No server by default: the catalog can be used decentralized
+    # (Nostr + torrent) or point to your own server in Settings.
+    "server": "",
+    "site": "",  # optional own website (map/community); empty = no external links
+    "folder": "", "readable_names": True,
+    # books inside .tar/.zip packages: download only their pieces with the built-in engine (libtorrent)
+    "pieces": True, "pieces_port": 6891, "extras": True, "pieces_folder": "",
+    "server_key": "",  # if the catalog server requires a key
+    "turnstile_key": "",  # optional: Cloudflare Turnstile public key if your server asks for it
+    # every 30 min sends the catalog only 3 anonymous numbers (books, bytes and torrents you share) and the
+    # version, with a random id for this installation: no IP stored, no book names. false = send nothing.
+    "share_stats": False,  # off until you turn it on
+    # on the website torrent map: show your nickname next to the pieces you keep (otherwise "anonymous")
+    "nickname_on_map": False,
     # ask our own site, at most every 12 hours, whether there is a newer version. It sends nothing about you.
     "check_updates": True,
-    # Catálogo descentralizado: fuente "nostr" (Nostr + torrent firmado, con HTTP como respaldo) o "http".
-    "catalogo_fuente": "nostr",
-    # Idiomas/colecciones a bajar del catálogo por shards (vacío = todos; p. ej. ["es"]).
-    "catalogo_shards": [],
-    # Editores de confianza (lista ordenada): [{"pubkey_hex": "...", "npub": "npub1...", "label": "..."}]
-    "catalogo_pubs": [],
-    # Relays Nostr: por defecto los públicos vivos de nostr_discovery; configúralos o usa fuente "http".
-    "catalogo_relays": list(nd.DEFAULT_RELAYS),
-    "catalogo_refresco_h": 24,
-    "catalogo_conservar": 2,
-    "catalogo_nostr_timeout": 6,
-    "catalogo_torrent_timeout": 30,
-    "catalogo_http_timeout": 90,
-    # Arranque local (tier 0/1): rutas a snapshots firmados ya descargados/importados.
-    "catalogo_bootstrap": [],
-    # Descubrir relays NIP-65 de los editores de confianza usando los relays configurados.
-    "catalogo_nip65": True,
-    # Pistas opcionales para torrents del catálogo (no cambian el infohash).
-    "catalogo_trackers": [],
-    "catalogo_dht_nodes": [],
-    # Comunidad descentralizada (Nostr): "auto" usa local si no hay servidor configurado.
-    "comunidad_fuente": "auto",
-    "comunidad_relays": list(nd.DEFAULT_RELAYS),
-    "comunidad_nip65": True,
-    "comunidad_sync_min": 15,
+    # Decentralized catalog: source "nostr" (Nostr + signed torrent, with HTTP fallback) or "http".
+    "catalog_source": "nostr",
+    # Languages/collections to download from the catalog by shards (empty = all; e.g. ["en"]).
+    "catalog_shards": [],
+    # Trusted publishers (ordered list): [{"pubkey_hex": "...", "npub": "npub1...", "label": "..."}]
+    "catalog_publishers": [],
+    # Nostr relays: defaults to live public relays from nostr_discovery; configure them or use source "http".
+    "catalog_relays": list(nd.DEFAULT_RELAYS),
+    "catalog_refresh_hours": 24,
+    "catalog_keep": 2,
+    "catalog_nostr_timeout": 6,
+    "catalog_torrent_timeout": 30,
+    "catalog_http_timeout": 90,
+    # Local bootstrap (tier 0/1): paths to already downloaded/imported signed snapshots.
+    "catalog_bootstrap": [],
+    # Discover NIP-65 relays of trusted publishers using the configured relays.
+    "catalog_nip65": True,
+    # Optional hints for catalog torrents (they do not change the infohash).
+    "catalog_trackers": [],
+    "catalog_dht_nodes": [],
+    # Decentralized community (Nostr): "auto" uses local if no server is configured.
+    "community_source": "auto",
+    "community_relays": list(nd.DEFAULT_RELAYS),
+    "community_nip65": True,
+    "community_sync_minutes": 15,
+}
+
+# Legacy Spanish config key names still accepted for backwards compatibility.
+CONFIG_ALIASES = {
+    "servidor": "server", "sitio": "site", "servidor_clave": "server_key",
+    "carpeta": "folder", "nombres_legibles": "readable_names",
+    "piezas": "pieces", "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder",
+    "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map",
+    "catalogo_fuente": "catalog_source", "catalogo_shards": "catalog_shards",
+    "catalogo_pubs": "catalog_publishers", "catalogo_relays": "catalog_relays",
+    "catalogo_refresco_h": "catalog_refresh_hours", "catalogo_conservar": "catalog_keep",
+    "catalogo_nostr_timeout": "catalog_nostr_timeout",
+    "catalogo_torrent_timeout": "catalog_torrent_timeout",
+    "catalogo_http_timeout": "catalog_http_timeout",
+    "catalogo_bootstrap": "catalog_bootstrap", "catalogo_nip65": "catalog_nip65",
+    "catalogo_trackers": "catalog_trackers", "catalogo_dht_nodes": "catalog_dht_nodes",
+    "comunidad_fuente": "community_source", "comunidad_relays": "community_relays",
+    "comunidad_nip65": "community_nip65", "comunidad_sync_min": "community_sync_minutes",
 }
 VERSION = "1.4.5"
 
@@ -100,18 +118,6 @@ ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.js
             "donacion_auto.json": "donation_auto.json",
             "inventario.csv": "inventory.csv", "piezas": "pieces", "portadas": "covers"}
 CLAVES = {
-    "config.json": {"servidor": "server", "sitio": "site", "servidor_clave": "server_key",
-                    "turnstile_key": "turnstile_key",
-                    "carpeta": "folder", "nombres_legibles": "readable_names", "piezas": "pieces",
-                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map",
-                    "catalogo_fuente": "catalog_source", "catalogo_shards": "catalog_shards", "catalogo_pubs": "catalog_publishers", "catalogo_relays": "catalog_relays",
-                    "catalogo_refresco_h": "catalog_refresh_hours", "catalogo_conservar": "catalog_keep",
-                    "catalogo_nostr_timeout": "catalog_nostr_timeout", "catalogo_torrent_timeout": "catalog_torrent_timeout",
-                    "catalogo_http_timeout": "catalog_http_timeout",
-                    "catalogo_bootstrap": "catalog_bootstrap", "catalogo_nip65": "catalog_nip65",
-                    "catalogo_trackers": "catalog_trackers", "catalogo_dht_nodes": "catalog_dht_nodes",
-                    "comunidad_fuente": "community_source", "comunidad_relays": "community_relays",
-                    "comunidad_nip65": "community_nip65", "comunidad_sync_min": "community_sync_minutes"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
     "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always",
                     "excluir_adultos": "exclude_adult"},
@@ -134,13 +140,24 @@ def migrar_datos():
                 os.rename(a, b)
 
 
+def _canonical_config(obj):
+    if not isinstance(obj, dict):
+        return obj
+    out = {}
+    for k, v in obj.items():
+        out[CONFIG_ALIASES.get(k, k)] = v
+    return out
+
+
 def leer_json(n, defecto):
     try:
         with open(ruta(n), encoding="utf-8") as fh:
             obj = json.load(fh)
     except (OSError, ValueError):
         return defecto
-    if n in CLAVES and isinstance(obj, dict):
+    if n == "config.json" and isinstance(obj, dict):
+        obj = _canonical_config(obj)
+    elif n in CLAVES and isinstance(obj, dict):
         inv = {v: k for k, v in CLAVES[n].items()}
         obj = {inv.get(k, k): v for k, v in obj.items()}
     return obj
@@ -148,7 +165,9 @@ def leer_json(n, defecto):
 
 def guardar_json(n, obj):
     os.makedirs(DATOS, exist_ok=True)
-    if n in CLAVES and isinstance(obj, dict):
+    if n == "config.json" and isinstance(obj, dict):
+        obj = _canonical_config(obj)
+    elif n in CLAVES and isinstance(obj, dict):
         obj = {CLAVES[n].get(k, k): v for k, v in obj.items()}
     tmp = ruta(n) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -158,24 +177,24 @@ def guardar_json(n, obj):
 
 # En Docker/servidores los ajustes pueden venir de variables de entorno (UNBURNED_SERVIDOR, ...).
 # (los nombres en español siguen funcionando por compatibilidad)
-ENTORNO = {"servidor": ("UNBURNED_SERVER", "UNBURNED_SERVIDOR"),
-           "sitio": ("UNBURNED_SITE", "UNBURNED_SITIO"),
-           "servidor_clave": ("UNBURNED_SERVER_KEY", "UNBURNED_SERVIDOR_CLAVE"),
+ENTORNO = {"server": ("UNBURNED_SERVER", "UNBURNED_SERVIDOR"),
+           "site": ("UNBURNED_SITE", "UNBURNED_SITIO"),
+           "server_key": ("UNBURNED_SERVER_KEY", "UNBURNED_SERVIDOR_CLAVE"),
            "turnstile_key": ("UNBURNED_TURNSTILE_KEY",),
-           "carpeta": ("UNBURNED_FOLDER", "UNBURNED_CARPETA"), "carpeta_piezas": ("UNBURNED_PIECES_FOLDER", "UNBURNED_CARPETA_PIEZAS"),
-           "puerto_piezas": ("UNBURNED_PIECES_PORT", "UNBURNED_PUERTO_PIEZAS"),
-           "catalogo_fuente": ("UNBURNED_CATALOG_SOURCE",), "catalogo_shards": ("UNBURNED_CATALOG_SHARDS",),
-           "catalogo_pubs": ("UNBURNED_CATALOG_PUBLISHERS",),
-           "catalogo_relays": ("UNBURNED_CATALOG_RELAYS",), "catalogo_refresco_h": ("UNBURNED_CATALOG_REFRESH_HOURS",),
-           "catalogo_conservar": ("UNBURNED_CATALOG_KEEP",),
-           "catalogo_bootstrap": ("UNBURNED_CATALOG_BOOTSTRAP",),
-           "catalogo_nip65": ("UNBURNED_CATALOG_NIP65",),
-           "catalogo_trackers": ("UNBURNED_CATALOG_TRACKERS",),
-           "catalogo_dht_nodes": ("UNBURNED_CATALOG_DHT_NODES",),
-           "comunidad_fuente": ("UNBURNED_COMMUNITY_SOURCE",),
-           "comunidad_relays": ("UNBURNED_COMMUNITY_RELAYS",),
-           "comunidad_nip65": ("UNBURNED_COMMUNITY_NIP65",),
-           "comunidad_sync_min": ("UNBURNED_COMMUNITY_SYNC_MIN",)}
+           "folder": ("UNBURNED_FOLDER", "UNBURNED_CARPETA"), "pieces_folder": ("UNBURNED_PIECES_FOLDER", "UNBURNED_CARPETA_PIEZAS"),
+           "pieces_port": ("UNBURNED_PIECES_PORT", "UNBURNED_PUERTO_PIEZAS"),
+           "catalog_source": ("UNBURNED_CATALOG_SOURCE",), "catalog_shards": ("UNBURNED_CATALOG_SHARDS",),
+           "catalog_publishers": ("UNBURNED_CATALOG_PUBLISHERS",),
+           "catalog_relays": ("UNBURNED_CATALOG_RELAYS",), "catalog_refresh_hours": ("UNBURNED_CATALOG_REFRESH_HOURS",),
+           "catalog_keep": ("UNBURNED_CATALOG_KEEP",),
+           "catalog_bootstrap": ("UNBURNED_CATALOG_BOOTSTRAP",),
+           "catalog_nip65": ("UNBURNED_CATALOG_NIP65",),
+           "catalog_trackers": ("UNBURNED_CATALOG_TRACKERS",),
+           "catalog_dht_nodes": ("UNBURNED_CATALOG_DHT_NODES",),
+           "community_source": ("UNBURNED_COMMUNITY_SOURCE",),
+           "community_relays": ("UNBURNED_COMMUNITY_RELAYS",),
+           "community_nip65": ("UNBURNED_COMMUNITY_NIP65",),
+           "community_sync_minutes": ("UNBURNED_COMMUNITY_SYNC_MIN",)}
 
 
 def config():
@@ -187,6 +206,18 @@ def config():
                 break
     c.update(leer_json("config.json", {}))
     return c
+
+
+def config_get(cfg, key, default=None):
+    """Read an English config key, falling back to its legacy Spanish alias."""
+    if not isinstance(cfg, dict):
+        return default
+    if key in cfg:
+        return cfg[key]
+    for old, new in CONFIG_ALIASES.items():
+        if new == key and old in cfg:
+            return cfg[old]
+    return default
 
 
 def _raices_discos():
@@ -210,7 +241,7 @@ def _raices_discos():
 def discos_externos():
     """Discos externos montados en el host, listos para elegir como carpeta de descargas."""
     c = config()
-    actual = os.path.abspath(c["carpeta"]) if c.get("carpeta") else ""
+    actual = os.path.abspath(config_get(c, "folder") or "")
     salida, vistos = [], set()
     for raiz in _raices_discos():
         try:
@@ -366,13 +397,13 @@ def remoto(camino, cuerpo=None, timeout=120, cabeceras=None):
             return local
     except Exception:  # noqa: BLE001 - la ruta HTTP de siempre sigue funcionando
         pass
-    urls = [u.rstrip("/") for u in config()["servidor"].split() if u.strip()]
+    urls = [u.rstrip("/") for u in config()["server"].split() if u.strip()]
     if _BUENO["url"] in urls:
         urls.remove(_BUENO["url"]); urls.insert(0, _BUENO["url"])
     datos = None
     cab = {"Accept-Encoding": "gzip", "User-Agent": "Unburned/" + VERSION}
-    if config().get("servidor_clave"):
-        cab["Authorization"] = "Bearer " + config()["servidor_clave"]
+    if config().get("server_key"):
+        cab["Authorization"] = "Bearer " + config()["server_key"]
     cab.update(cabeceras or {})
     if cuerpo is not None:
         datos = gzip.compress(json.dumps(cuerpo).encode("utf-8"))
@@ -411,12 +442,12 @@ def _token_comunidad():
 def comunidad_local():
     """True when the local Nostr community backend should answer /api/c requests."""
     c = config()
-    fuente = str(c.get("comunidad_fuente") or "auto").strip().lower()
-    if fuente in ("http", "servidor", "remote"):
+    fuente = str(c.get("community_source") or "auto").strip().lower()
+    if fuente in ("http", "server", "servidor", "remote"):
         return False
     if fuente in ("local", "nostr", "descentralizada"):
         return True
-    return not (c.get("servidor") or "").strip()
+    return not (c.get("server") or "").strip()
 
 
 def comunidad(camino, cuerpo=None, token=None):
@@ -494,13 +525,13 @@ def _log_motor(txt):
 
 def carpeta_piezas():
     c = config()
-    return c.get("carpeta_piezas") or (os.path.join(c["carpeta"], "Unburned") if c.get("carpeta") else
+    return c.get("pieces_folder") or (os.path.join(c["folder"], "Unburned") if c.get("folder") else
                                         os.path.join(os.path.expanduser("~"), "Unburned"))
 
 
 def carpeta_motor():
     """Dónde deja el motor propio los archivos sueltos y los torrents completos."""
-    return config().get("carpeta") or carpeta_piezas()
+    return config().get("folder") or carpeta_piezas()
 
 
 _SPARSE = {}  # folder -> can it hold huge, mostly empty files?
@@ -543,7 +574,7 @@ def _holds_sparse(folder):
 def pieces_root():
     """Where the pieces of packages are kept: «pieces» in your download folder, or the app's data if you did not
     choose one (or if that drive is not suitable)."""
-    base = config().get("carpeta")
+    base = config().get("folder")
     if not base:
         return ""
     folder = os.path.join(base, "pieces")
@@ -572,7 +603,7 @@ _RENOMBRAR = {"lock": threading.Lock(), "pedido": False, "t": 0}
 def _renombrar_pronto():
     """El motor avisa de que terminó archivos: se les pone nombre legible en segundo plano, de una vez."""
     _RENOMBRAR["t"] = time.time()
-    if not config().get("nombres_legibles", True) or _RENOMBRAR["pedido"]:
+    if not config().get("readable_names", True) or _RENOMBRAR["pedido"]:
         return
     _RENOMBRAR["pedido"] = True
 
@@ -612,7 +643,7 @@ def motor(crear=True):
                 _dht_nodes = _ct.configured_dht_nodes(c)
             except Exception:  # noqa: BLE001
                 _dht_nodes = []
-            _MOTOR["m"] = mp.Motor(ruta("piezas"), carpeta_piezas(), int(c.get("puerto_piezas") or 6891),
+            _MOTOR["m"] = mp.Motor(ruta("piezas"), carpeta_piezas(), int(c.get("pieces_port") or 6891),
                                    nombre_de=nombre, escribir=_log_motor, vecinos=vecinos,
                                    clave_de=fa.clave_de, quiere_extra=quiere_extra, al_terminar=_renombrar_pronto,
                                    pieces_root=pieces_root, dht_nodes=_dht_nodes)
@@ -663,7 +694,7 @@ def plan_auto(**changes):
 
 def _free_for_books():
     """Bytes we may still fill: what is free minus a margin and minus what is already on its way. None if unknown."""
-    folder = config().get("carpeta") or carpeta_piezas()
+    folder = config().get("folder") or carpeta_piezas()
     probe = folder
     while probe and not os.path.isdir(probe) and os.path.dirname(probe) != probe:
         probe = os.path.dirname(probe)
@@ -781,7 +812,7 @@ def tarea_plan(t, contenedores, next_part=False):
         raise RuntimeError("No has elegido nada todavía: marca libros con «Quiero» o crea reglas.")
     t.escribir("Enviando tus reglas al servidor...")
     import motor_piezas as mp
-    piezas = bool(config().get("piezas", True)) and mp.disponible() and not contenedores
+    piezas = bool(config().get("pieces", True)) and mp.disponible() and not contenedores
     pedido = {"reglas": reglas, "contenedores": contenedores, "piezas": piezas}
     if next_part:
         pedido["skip"] = _plan_sent()
@@ -847,7 +878,7 @@ def tarea_descargar_libro(t, md5):
     if not re.fullmatch(r"[0-9a-f]{32}", md5):
         raise ValueError("md5 inválido")
     import motor_piezas as mp
-    piezas = bool(config().get("piezas", True)) and mp.disponible()
+    piezas = bool(config().get("pieces", True)) and mp.disponible()
     pedido = {"reglas": {"incluir": [{"md5": [md5]}], "excluir": [], "siempre": []},
               "contenedores": True, "piezas": piezas}
     plan = None
@@ -977,7 +1008,7 @@ def tarea_donar(t, gb, auto=False):
             return
     r = None
     reglas = leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
-    if not (config().get("servidor") or "").strip():
+    if not (config().get("server") or "").strip():
         try:
             import catalog_torrent as ct
             inst = (leer_json("instalacion.json", {}) or {}).get("id") or ""
@@ -1028,7 +1059,7 @@ def tarea_donar(t, gb, auto=False):
 def _elegir_reemplazo(reglas, bytes_libre, m, evitar, min_seeders):
     """Busca otro torrent con más seeders que el estancado, pero todavía con pocos (<= DONACION_MAX_SEEDERS)."""
     cfg = config()
-    if not (cfg.get("servidor") or "").strip():
+    if not (cfg.get("server") or "").strip():
         import catalog_torrent as ct
         inst = (leer_json("instalacion.json", {}) or {}).get("id") or ""
         return ct.local_donate(reglas, bytes_libre, tengo=list(m.trabajos), datos=DATOS, cfg=cfg,
@@ -1267,7 +1298,7 @@ def mis_piezas():
 def _avisar_piezas(inst):
     """Manda al mapa de la web qué piezas guardas (anónimo; con tu apodo solo si lo activaste)."""
     datos = mis_piezas()
-    comunidad("/api/c/pieces", {"instalacion": inst, "mostrar_apodo": bool(config().get("apodo_en_mapa")),
+    comunidad("/api/c/pieces", {"instalacion": inst, "mostrar_apodo": bool(config().get("nickname_on_map")),
                                 "torrents": [[x["btih"], x["total"], x["rangos"]] for x in datos]})
 
 
@@ -1327,7 +1358,7 @@ def obtener_portada(url):
             datos = fh.read()
     else:
         agente = "Unburned/" + VERSION
-        sitio = (config().get("sitio") or "").strip().rstrip("/")
+        sitio = (config().get("site") or "").strip().rstrip("/")
         if sitio:
             agente += " (+" + sitio + ")"
         try:
@@ -1533,14 +1564,14 @@ def portada_servidor(md5):
                 return fh.read(), "image/jpeg"
         if time.time() - os.path.getmtime(ruta_l) < 7 * 86400:
             return None  # el servidor no la tenía hace poco
-    urls = [u.rstrip("/") for u in config()["servidor"].split() if u.strip()]
+    urls = [u.rstrip("/") for u in config()["server"].split() if u.strip()]
     if not urls:
         return None
     if _BUENO["url"] in urls:
         urls.remove(_BUENO["url"]); urls.insert(0, _BUENO["url"])
     cab = {"User-Agent": "Unburned/2"}
-    if config().get("servidor_clave"):
-        cab["Authorization"] = "Bearer " + config()["servidor_clave"]
+    if config().get("server_key"):
+        cab["Authorization"] = "Bearer " + config()["server_key"]
     for base in urls[:2]:
         try:
             with urllib.request.urlopen(urllib.request.Request(f"{base}/api/portada/{md5}", headers=cab), timeout=30) as r:
@@ -1642,25 +1673,25 @@ def renombrar_todo(escribir=print):
 
 LEIBLES = {"epub", "pdf", "mobi", "azw", "azw3", "djvu", "djv", "fb2", "cbz", "cbr", "cb7", "txt", "rtf",
            "doc", "docx", "odt", "chm", "lit", "htm", "html", "kfx", "pdb", "lrf", "zip", "rar", "7z"}
-_MIS = {"rutas": set(), "meta": {}, "sin_ficha": {}, "servidor": None}
+_MIS = {"rutas": set(), "meta": {}, "sin_ficha": {}, "server": None}
 
 
 def _cargar_fichas():
     """Fichas del catálogo de tus libros, guardadas en disco para no preguntarlas en cada arranque
     (con el catálogo completo, cada ficha son varias lecturas en el disco del servidor)."""
-    servidor = config().get("servidor")
-    if _MIS["servidor"] == servidor:
+    servidor = config().get("server")
+    if _MIS["server"] == servidor:
         return
     d = leer_json("fichas.json", {})
-    if d.get("servidor") == servidor:
+    if d.get("server") == servidor:
         _MIS["meta"], _MIS["sin_ficha"] = d.get("fichas", {}), d.get("sin_ficha", {})
     else:  # otro catálogo: empezar de cero
         _MIS["meta"], _MIS["sin_ficha"] = {}, {}
-    _MIS["servidor"] = servidor
+    _MIS["server"] = servidor
 
 
 def _guardar_fichas():
-    guardar_json("fichas.json", {"servidor": _MIS["servidor"], "fichas": _MIS["meta"], "sin_ficha": _MIS["sin_ficha"]})
+    guardar_json("fichas.json", {"server": _MIS["server"], "fichas": _MIS["meta"], "sin_ficha": _MIS["sin_ficha"]})
 
 
 def _id_ruta(ruta):
@@ -2364,22 +2395,28 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/info":
                 try:
                     info = remoto("/api/info", timeout=15)
-                    info["servidor_ok"] = True
+                    info["server_ok"] = True
                 except RuntimeError as e:
-                    info = {"nombre": "The Unburned", "servidor_ok": False, "servidor_error": str(e)}
+                    info = {"name": "The Unburned", "server_ok": False, "server_error": str(e)}
                 info["local"] = True
-                info["portadas"] = True  # local app serves own covers and proxies the optional server
-                info["servidor_remoto"] = bool((config().get("servidor") or "").strip())
-                info["comunidad"] = comunidad_local() or bool(info.get("servidor_ok") and info.get("servidor_remoto"))
-                info["comunidad_local"] = comunidad_local()
-                info["sitio"] = (config().get("sitio") or "").rstrip("/")
+                info["covers"] = True  # local app serves own covers and proxies the optional server
+                info["remote_server"] = bool((config().get("server") or "").strip())
+                info["community"] = comunidad_local() or bool(info.get("server_ok") and info.get("remote_server"))
+                info["community_local"] = comunidad_local()
+                info["site"] = (config().get("site") or "").rstrip("/")
                 info["turnstile_key"] = (config().get("turnstile_key") or "").strip()
+                # Legacy aliases for older clients.
+                info.setdefault("servidor_ok", info.get("server_ok"))
+                info.setdefault("servidor_error", info.get("server_error"))
+                info.setdefault("servidor_remoto", info.get("remote_server"))
+                info.setdefault("comunidad", info.get("community"))
+                info.setdefault("comunidad_local", info.get("community_local"))
                 return self.responder(info)
             if u.path.startswith("/api/portada_md5/"):
                 md5_p = u.path.split("/")[3]
                 # Embedded cover first, then Open Library by ISBN, then the optional server mirror.
                 r = portada_md5(md5_p)
-                if not r and (config().get("servidor") or "").strip() and md5_p.lower() in (_MIS.get("con_tapa") or {}):
+                if not r and (config().get("server") or "").strip() and md5_p.lower() in (_MIS.get("con_tapa") or {}):
                     threading.Thread(target=lambda: _sin_error(subir_tapa, md5_p), daemon=True).start()
                 if not r:
                     return self.responder({"error": "sin portada"}, 404)
@@ -2421,7 +2458,7 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(discos_externos())
             if u.path == "/api/config":
                 c = config()
-                c["servidor_clave"] = "•••" if c.get("servidor_clave") else ""
+                c["server_key"] = "•••" if c.get("server_key") else ""
                 return self.responder(c)
             if u.path == "/api/update":
                 return self.responder(check_update(bool(urllib.parse.parse_qs(u.query).get("now"))))
@@ -2596,22 +2633,26 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(install_update())
             if u.path == "/api/config":
                 c = config()
+                # Accept legacy Spanish config keys in request bodies.
+                for legacy, english in CONFIG_ALIASES.items():
+                    if legacy in b and english not in b:
+                        b[english] = b[legacy]
                 _MIS_PIEZAS["t"] = 0
                 for k in CONFIG_DEF:
-                    if k in b and not (k == "servidor_clave" and b[k] == "•••"):
+                    if k in b and not (k == "server_key" and b[k] == "•••"):
                         c[k] = b[k]
-                c["sitio"] = str(c.get("sitio") or "").strip().rstrip("/")
+                c["site"] = str(c.get("site") or "").strip().rstrip("/")
                 c["turnstile_key"] = str(c.get("turnstile_key") or "").strip()
-                if c["sitio"] and not c["sitio"].startswith(("http://", "https://")):
+                if c["site"] and not c["site"].startswith(("http://", "https://")):
                     raise ValueError("site: must start with http:// or https://")
-                if (c.get("catalogo_fuente") or "nostr") not in ("nostr", "http"):
+                if (c.get("catalog_source") or "nostr") not in ("nostr", "http"):
                     raise ValueError("catalog_source: nostr or http")
-                if not isinstance(c.get("catalogo_pubs"), list):
+                if not isinstance(c.get("catalog_publishers"), list):
                     raise ValueError("catalog_publishers must be a list")
-                if not isinstance(c.get("catalogo_relays"), list):
+                if not isinstance(c.get("catalog_relays"), list):
                     raise ValueError("catalog_relays must be a list")
-                c["catalogo_relays"] = [str(x).strip() for x in c["catalogo_relays"] if str(x).strip()]
-                for list_key in ("catalogo_bootstrap", "catalogo_trackers", "catalogo_dht_nodes"):
+                c["catalog_relays"] = [str(x).strip() for x in c["catalog_relays"] if str(x).strip()]
+                for list_key in ("catalog_bootstrap", "catalog_trackers", "catalog_dht_nodes"):
                     value = c.get(list_key)
                     if isinstance(value, str):
                         value = [x.strip() for x in value.replace("\n", ",").split(",") if x.strip()]
@@ -2620,34 +2661,34 @@ class Local(BaseHTTPRequestHandler):
                     if not isinstance(value, list):
                         raise ValueError(f"{list_key} must be a list")
                     c[list_key] = [str(x).strip() for x in value if str(x).strip()]
-                if isinstance(c.get("catalogo_nip65"), str):
-                    c["catalogo_nip65"] = c["catalogo_nip65"].strip().lower() not in ("0", "false", "no", "off", "")
-                c["catalogo_nip65"] = bool(c.get("catalogo_nip65", True))
-                if isinstance(c.get("comunidad_nip65"), str):
-                    c["comunidad_nip65"] = c["comunidad_nip65"].strip().lower() not in ("0", "false", "no", "off", "")
-                c["comunidad_nip65"] = bool(c.get("comunidad_nip65", True))
-                raw_shards = c.get("catalogo_shards")
+                if isinstance(c.get("catalog_nip65"), str):
+                    c["catalog_nip65"] = c["catalog_nip65"].strip().lower() not in ("0", "false", "no", "off", "")
+                c["catalog_nip65"] = bool(c.get("catalog_nip65", True))
+                if isinstance(c.get("community_nip65"), str):
+                    c["community_nip65"] = c["community_nip65"].strip().lower() not in ("0", "false", "no", "off", "")
+                c["community_nip65"] = bool(c.get("community_nip65", True))
+                raw_shards = c.get("catalog_shards")
                 if isinstance(raw_shards, str):
                     raw_shards = [x for x in raw_shards.replace("\n", ",").replace(" ", ",").split(",") if x.strip()]
                 if raw_shards is None:
                     raw_shards = []
                 if not isinstance(raw_shards, list):
                     raise ValueError("catalog_shards must be a list")
-                c["catalogo_shards"] = [str(x).strip() for x in raw_shards if str(x).strip()]
+                c["catalog_shards"] = [str(x).strip() for x in raw_shards if str(x).strip()]
                 guardar_json("config.json", c)
                 try:
                     mgr = catalogo_manager()
                     mgr.reconcile_trust()
-                    if (c.get("catalogo_fuente") or "nostr") == "nostr":
+                    if (c.get("catalog_source") or "nostr") == "nostr":
                         threading.Thread(target=_sin_error, args=(mgr.bootstrap,), daemon=True).start()
                     import catalog_torrent as ct
                     pubs_ahora = ct.load_trusted_publishers(c, DATOS)
-                    if (c.get("catalogo_fuente") or "nostr") != "http" and pubs_ahora:
+                    if (c.get("catalog_source") or "nostr") != "http" and pubs_ahora:
                         threading.Thread(target=_sin_error, args=(mgr.refresh, True), daemon=True).start()
                 except Exception:  # noqa: BLE001
                     pass
                 inst = (leer_json("instalacion.json", {}) or {}).get("id")
-                if "apodo_en_mapa" in b and inst and c.get("estadisticas_anonimas", False):
+                if "nickname_on_map" in b and inst and c.get("share_stats", False):
                     threading.Thread(target=_sin_error, args=(_avisar_piezas, inst), daemon=True).start()
                 return self.responder({"ok": True})
             if u.path == "/api/carpetas":
@@ -2715,7 +2756,7 @@ class Local(BaseHTTPRequestHandler):
                     raise ValueError("could not save publisher trust")
                 m = catalogo_manager()
                 m.reconcile_trust()
-                if (config().get("catalogo_fuente") or "nostr") != "http":
+                if (config().get("catalog_source") or "nostr") != "http":
                     threading.Thread(target=_sin_error, args=(m.refresh, True), daemon=True).start()
                 return self.responder({"ok": True, "publisher": pub})
             if u.path == "/api/catalogo/desconfiar":
@@ -2728,9 +2769,9 @@ class Local(BaseHTTPRequestHandler):
                     raise ValueError("npub or 64-hex public key required") from exc
                 removed = ct.untrust_publisher_file(DATOS, pub)
                 raw_cfg = leer_json("config.json", {})
-                if isinstance(raw_cfg, dict) and isinstance(raw_cfg.get("catalogo_pubs"), list):
+                if isinstance(raw_cfg, dict) and isinstance(raw_cfg.get("catalog_publishers"), list):
                     kept = []
-                    for item in raw_cfg["catalogo_pubs"]:
+                    for item in raw_cfg["catalog_publishers"]:
                         try:
                             if ct.normalize_publisher(item)["pubkey_hex"] == pub["pubkey_hex"]:
                                 removed = True
@@ -2738,8 +2779,8 @@ class Local(BaseHTTPRequestHandler):
                         except Exception:  # noqa: BLE001
                             pass
                         kept.append(item)
-                    if len(kept) != len(raw_cfg["catalogo_pubs"]):
-                        raw_cfg["catalogo_pubs"] = kept
+                    if len(kept) != len(raw_cfg["catalog_publishers"]):
+                        raw_cfg["catalog_publishers"] = kept
                         guardar_json("config.json", raw_cfg)
                 m = catalogo_manager()
                 m.reconcile_trust()
@@ -3055,7 +3096,7 @@ def subir_tapa(md5):
     import base64
     md5 = (md5 or "").lower()
     ruta_l = (_MIS.get("con_tapa") or {}).get(md5)
-    if not ruta_l or not config().get("estadisticas_anonimas", False) or not (config().get("servidor") or "").strip():
+    if not ruta_l or not config().get("share_stats", False) or not (config().get("server") or "").strip():
         return None
     r = tapa_de_archivo(ruta_l)
     if not r or len(r[0]) > 6_000_000:
@@ -3069,7 +3110,7 @@ def subir_tapa(md5):
 
 def _mandar_portadas():
     """Poco a poco (40 por vuelta): portadas que el catálogo no tiene, sacadas de tus libros."""
-    if not (config().get("servidor") or "").strip():
+    if not (config().get("server") or "").strip():
         return
     hechas = set(leer_json("portadas_enviadas.json", []))
     pendientes = [m for m in (_MIS.get("con_tapa") or {}) if m not in hechas][:40]
@@ -3099,7 +3140,7 @@ def _latidos():
     time.sleep(120)
     while True:
         try:
-            if config().get("estadisticas_anonimas", False):
+            if config().get("share_stats", False):
                 inst = leer_json("instalacion.json", {}) or {}
                 if not inst.get("id"):
                     inst = {"id": secrets.token_hex(16)}
@@ -3110,7 +3151,7 @@ def _latidos():
                 _mandar_portadas()
                 _sin_error(_avisar_bloques, inst["id"])
                 _sin_error(_avisar_piezas, inst["id"])
-            if config().get("nombres_legibles", True):
+            if config().get("readable_names", True):
                 _sin_error(renombrar_motor, _log_motor)  # los que se quedaron sin nombre por no haber conexión
         except Exception:  # noqa: BLE001  sin red: se intenta en el próximo
             pass

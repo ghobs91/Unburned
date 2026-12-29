@@ -95,7 +95,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
     <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
-  <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+  <select id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
 </div></header>
 <main class="ancho">
   <h1 data-t="titulo">Every torrent, today.</h1>
@@ -287,15 +287,15 @@ function cerrarPanel() { $("#panel").style.display = "none"; SEL = -1; dibujar()
 document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarPanel(); });
 $("#solo").addEventListener("change", e => { SOLO = e.target.checked; dibujar(); });
 window.addEventListener("resize", () => dibujar());
-function idioma(l) {
-  LANG = ["en", "es", "pt"].includes(l) ? l : "en"; document.documentElement.lang = LANG; $("#idioma").value = LANG;
+function setLanguage(l) {
+  LANG = ["en", "es", "pt"].includes(l) ? l : "en"; document.documentElement.lang = LANG; $("#language").value = LANG;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
   if (D) { cifras(); dibujar(); }
-  try { localStorage.setItem("idioma", LANG); } catch (_) {}
+  try { localStorage.setItem("language", LANG); } catch (_) {}
 }
-$("#idioma").addEventListener("change", () => idioma($("#idioma").value));
-let g0 = null; try { g0 = localStorage.getItem("idioma"); } catch (_) {}
-idioma(g0 || (navigator.language || "en").slice(0, 2));
+$("#language").addEventListener("change", () => setLanguage($("#language").value));
+let savedLanguage = null; try { savedLanguage = localStorage.getItem("language"); } catch (_) {}
+setLanguage(savedLanguage || "en");
 window.UNBURNED.apply();
 fetch(API + "/api/c/map").then(r => r.json()).then(async d => {
   D = d; cifras(); dibujar();

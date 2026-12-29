@@ -37,6 +37,31 @@ NO_LOCAL = object()
 COLS = ["md5", "tipo", "anio", "idiomas", "extension", "tamano", "titulo", "autor", "editorial",
         "edicion", "isbn13", "colecciones", "torrents", "aacids"]
 
+_CFG_ALIASES = {
+    "servidor": "server", "carpeta": "folder", "piezas": "pieces",
+    "carpeta_piezas": "pieces_folder", "catalogo_fuente": "catalog_source",
+    "catalogo_shards": "catalog_shards", "catalogo_pubs": "catalog_publishers",
+    "catalogo_relays": "catalog_relays", "catalogo_refresco_h": "catalog_refresh_hours",
+    "catalogo_conservar": "catalog_keep", "catalogo_nostr_timeout": "catalog_nostr_timeout",
+    "catalogo_torrent_timeout": "catalog_torrent_timeout", "catalogo_http_timeout": "catalog_http_timeout",
+    "catalogo_bootstrap": "catalog_bootstrap", "catalogo_nip65": "catalog_nip65",
+    "catalogo_trackers": "catalog_trackers", "catalogo_dht_nodes": "catalog_dht_nodes",
+    "comunidad_fuente": "community_source", "comunidad_relays": "community_relays",
+    "comunidad_nip65": "community_nip65", "comunidad_sync_min": "community_sync_minutes",
+}
+
+
+def cfg_get(cfg, key, default=None):
+    """Read an English config key, accepting legacy Spanish aliases."""
+    if not isinstance(cfg, dict):
+        return default
+    if key in cfg and cfg[key] is not None:
+        return cfg[key]
+    for legacy, english in _CFG_ALIASES.items():
+        if english == key and legacy in cfg and cfg[legacy] is not None:
+            return cfg[legacy]
+    return default
+
 
 def _datos_root():
     import unburned as app
@@ -103,7 +128,7 @@ def load_trusted_publishers(cfg, datos=None):
     """
     datos = datos or _datos_root()
     raw = []
-    raw.extend(_as_list((cfg or {}).get("catalogo_pubs") or (cfg or {}).get("catalog_publishers")))
+    raw.extend(_as_list(cfg_get(cfg, "catalog_publishers")))
     env = os.environ.get("UNBURNED_TRUSTED_PUBLISHERS", "").strip()
     if env:
         raw.extend(_as_list(env.replace(" ", ",")))
@@ -183,9 +208,7 @@ def untrust_publisher_file(datos, pub):
 
 
 def configured_relays(cfg):
-    raw = (cfg or {}).get("catalogo_relays")
-    if raw is None:
-        raw = (cfg or {}).get("catalog_relays")
+    raw = cfg_get(cfg, "catalog_relays")
     if isinstance(raw, str):
         raw = [x for x in raw.replace("\n", ",").split(",") if x.strip()]
     if not raw:
@@ -204,7 +227,7 @@ DEFAULT_DHT_NODES = (
 
 
 def configured_trackers(cfg):
-    raw = (cfg or {}).get("catalogo_trackers") or (cfg or {}).get("catalog_trackers") or []
+    raw = cfg_get(cfg, "catalog_trackers") or []
     if isinstance(raw, str):
         raw = [x.strip() for x in raw.replace("\n", ",").split(",") if x.strip()]
     out = []
@@ -216,7 +239,7 @@ def configured_trackers(cfg):
 
 
 def configured_dht_nodes(cfg):
-    raw = (cfg or {}).get("catalogo_dht_nodes") or (cfg or {}).get("catalog_dht_nodes") or []
+    raw = cfg_get(cfg, "catalog_dht_nodes") or []
     if isinstance(raw, str):
         raw = [x.strip() for x in raw.replace("\n", ",").split(",") if x.strip()]
     out = []
@@ -241,7 +264,7 @@ def configured_dht_nodes(cfg):
 
 def bootstrap_sources(cfg, datos=None):
     """Local bundle/directory sources for startup bootstrap (tier 0)."""
-    raw = (cfg or {}).get("catalogo_bootstrap") or (cfg or {}).get("catalog_bootstrap")
+    raw = cfg_get(cfg, "catalog_bootstrap")
     items = _as_list(raw)
     env = os.environ.get("UNBURNED_CATALOG_BOOTSTRAP", "").strip()
     if env:
@@ -258,7 +281,7 @@ def bootstrap_sources(cfg, datos=None):
 
 
 def configured_bool(cfg, key, default=True):
-    value = (cfg or {}).get(key)
+    value = cfg_get(cfg, key)
     if value is None or value == "":
         return bool(default)
     if isinstance(value, bool):
@@ -1527,7 +1550,7 @@ class FederatedSnapshot:
 
 
 def _wanted_shard_tokens(cfg):
-    raw = (cfg or {}).get("catalogo_shards")
+    raw = cfg_get(cfg, "catalog_shards")
     if raw is None:
         raw = (cfg or {}).get("catalog_shards")
     if raw is None or raw == "" or raw == []:
@@ -2297,7 +2320,7 @@ def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, sn
     if auto:
         # Sample the largest candidates for tracker scrape so the budget can be filled.
         pick = sorted(cand, key=lambda h: (-cand[h]["bytes_torrent"], h))[:700]
-        trackers = list(cfg.get("catalogo_trackers") or [])
+        trackers = list(cfg_get(cfg, "catalog_trackers") or [])
         for h in pick[:120]:
             mag = cand[h].get("magnet") or ""
             try:
@@ -2365,7 +2388,7 @@ def local_response(camino, cuerpo=None, datos=None, cfg=None):
     """Answer catalog API calls from the active local snapshot. Returns NO_LOCAL when not applicable."""
     import unburned as app
     cfg = cfg if cfg is not None else app.config()
-    if (cfg.get("catalogo_fuente") or "nostr") == "http":
+    if (cfg_get(cfg, "catalog_source") or "nostr") == "http":
         return NO_LOCAL
     pubs = load_trusted_publishers(cfg, datos)
     if not pubs:
@@ -2498,15 +2521,15 @@ class CatalogManager:
                 "relay": relay, "ok": None, "error": None, "eose": False, "checked_at": None,
             })
         return {
-            "source_mode": cfg.get("catalogo_fuente") or "nostr",
+            "source_mode": cfg_get(cfg, "catalog_source") or "nostr",
             "configured": bool(pubs),
             "trusted": pub_status,
             "relays": relays,
             "relay_status": relay_status,
             "nip65": nip65_status,
             "bootstrap_sources": bootstrap_sources(cfg, self.datos),
-            "refresh_hours": _float_cfg(cfg.get("catalogo_refresco_h"), 24).__int__() if _float_cfg(cfg.get("catalogo_refresco_h"), 24).is_integer() else _float_cfg(cfg.get("catalogo_refresco_h"), 24),
-            "keep": int(_float_cfg(cfg.get("catalogo_conservar"), 2)),
+            "refresh_hours": _float_cfg(cfg_get(cfg, "catalog_refresh_hours"), 24).__int__() if _float_cfg(cfg_get(cfg, "catalog_refresh_hours"), 24).is_integer() else _float_cfg(cfg_get(cfg, "catalog_refresh_hours"), 24),
+            "keep": int(_float_cfg(cfg_get(cfg, "catalog_keep"), 2)),
             "busy": self.busy,
             "last_result": self.last_result,
             "last_check": self.last_check,
@@ -2532,7 +2555,7 @@ class CatalogManager:
         after which refresh() verifies and activates its signed snapshot.
         """
         cfg = self._cfg()
-        if (cfg.get("catalogo_fuente") or "nostr") == "http":
+        if (cfg_get(cfg, "catalog_source") or "nostr") == "http":
             return {"ok": False, "error": "fuente configurada: solo HTTP",
                     "discovered": list(self.discovered_publishers)}
         pubs = load_trusted_publishers(cfg, self.datos)
@@ -2542,7 +2565,7 @@ class CatalogManager:
             relays = [normalize_relay(r) for r in DEFAULT_RELAYS]
         details = {}
         errors = []
-        t = _float_cfg(cfg.get("catalogo_nostr_timeout"), 6) if timeout is None else _float_cfg(timeout, 6)
+        t = _float_cfg(cfg_get(cfg, "catalog_nostr_timeout"), 6) if timeout is None else _float_cfg(timeout, 6)
         try:
             announced, derr = discover_catalog_publishers(relays, timeout=t, details=details)
             errors.extend(derr or [])
@@ -2821,9 +2844,9 @@ class CatalogManager:
         nip_details = {}
         nip_errors = []
         discovered = {}
-        if configured_bool(cfg, "catalogo_nip65", True) and seed and pubs:
+        if configured_bool(cfg, "catalog_nip65", True) and seed and pubs:
             timeout = _float_cfg(
-                cfg.get("catalogo_nip65_timeout") or cfg.get("catalogo_nostr_timeout"), 6)
+                cfg_get(cfg, "catalog_nip65_timeout") or cfg_get(cfg, "catalog_nostr_timeout"), 6)
             try:
                 discovered, nip_errors = discover_relay_lists(
                     seed, [p["pubkey_hex"] for p in pubs], timeout=timeout, details=nip_details)
@@ -2948,7 +2971,7 @@ class CatalogManager:
         """
         try:
             cfg = self._cfg()
-            if (cfg.get("catalogo_fuente") or "nostr") == "http":
+            if (cfg_get(cfg, "catalog_source") or "nostr") == "http":
                 return {"ok": False, "error": "fuente configurada: solo HTTP"}
             sources = bootstrap_sources(cfg, self.datos)
             if not sources:
@@ -3134,7 +3157,7 @@ class CatalogManager:
 
     def _refresh_inner(self, cfg):
         pubs = load_trusted_publishers(cfg, self.datos)
-        if (cfg.get("catalogo_fuente") or "nostr") == "http":
+        if (cfg_get(cfg, "catalog_source") or "nostr") == "http":
             return {"ok": False, "error": "fuente configurada: solo HTTP"}
         if not pubs:
             self.reconcile_trust()
@@ -3150,7 +3173,7 @@ class CatalogManager:
         try:
             announcements, discovery_errors = discover(
                 relays, [p["pubkey_hex"] for p in pubs],
-                timeout=float(cfg.get("catalogo_nostr_timeout") or 6),
+                timeout=float(cfg_get(cfg, "catalog_nostr_timeout") or 6),
                 details=relay_details,
             )
             errors.extend(discovery_errors or [])
@@ -3226,7 +3249,7 @@ class CatalogManager:
             if verified is None:
                 try:
                     got = self._download_torrent(ann, dest_root,
-                                                 float(cfg.get("catalogo_torrent_timeout") or 30),
+                                                 float(cfg_get(cfg, "catalog_torrent_timeout") or 30),
                                                  wanted_shards=wanted)
                     if got and os.path.isdir(bundle_dir):
                         manifest, raw, digest = cp.verify_bundle(
@@ -3242,7 +3265,7 @@ class CatalogManager:
                 try:
                     os.makedirs(dest_root, exist_ok=True)
                     bundle_dir = download_http_bundle(ann, dest_root,
-                                                      timeout=float(cfg.get("catalogo_http_timeout") or 90),
+                                                      timeout=float(cfg_get(cfg, "catalog_http_timeout") or 90),
                                                       wanted_shards=wanted)
                     manifest, raw, digest = cp.verify_bundle(
                         bundle_dir, ann["manifest_sha256"], pk, state_for_chain, wanted_shards=wanted)
@@ -3259,7 +3282,7 @@ class CatalogManager:
                 continue
             manifest, raw, digest = verified
             new_state = self._activate(reg, pub, ann, manifest, bundle_dir, source, state)
-            self._gc(int(_float_cfg(cfg.get("catalogo_conservar"), 2)))
+            self._gc(int(_float_cfg(cfg_get(cfg, "catalog_keep"), 2)))
             # Seed the newly activated snapshot in the same session as books.
             try:
                 m = self.motor_fn(True)
@@ -3331,9 +3354,9 @@ class CatalogManager:
             try:
                 cfg = self._cfg()
                 self.reconcile_trust()
-                hours = _float_cfg(cfg.get("catalogo_refresco_h"), 24)
+                hours = _float_cfg(cfg_get(cfg, "catalog_refresh_hours"), 24)
                 pubs = load_trusted_publishers(cfg, self.datos)
-                if pubs and (cfg.get("catalogo_fuente") or "nostr") != "http":
+                if pubs and (cfg_get(cfg, "catalog_source") or "nostr") != "http":
                     due = hours <= 0 or (time.time() - self.last_check) >= hours * 3600
                     if due and not self.busy:
                         self.refresh()
