@@ -277,28 +277,40 @@ def discover_publishers(relays, timeout=6.0, d_tag=ANNOUNCE_D_TAG, details=None)
 
 
 def parse_relay_list_event(event):
-    """Validate a NIP-65 kind 10002 event and return its write relays."""
+    """Validate a NIP-65 kind 10002 event and return its write/read relays.
+
+    Unmarked ``r`` tags are both readable and writable per NIP-65.  ``relays``
+    remains the write-relay list for backwards compatibility.
+    """
     verify_event(event)
     if event.get("kind") != RELAY_LIST_KIND:
         raise ProtocolError("not a NIP-65 relay list")
     pubkey = parse_pubkey(event.get("pubkey"))
-    relays = []
-    seen = set()
+    write_relays, read_relays = [], []
+    write_seen, read_seen = set(), set()
+
+    def _add(target, seen, url):
+        if url and url not in seen and len(target) < MAX_RELAYS_PER_PUBLISHER:
+            seen.add(url)
+            target.append(url)
+
     for tag in event.get("tags") or []:
         if not isinstance(tag, list) or len(tag) < 2 or tag[0] != "r":
             continue
-        if len(tag) >= 3 and str(tag[2]).strip().lower() == "read":
-            continue
+        marker = str(tag[2]).strip().lower() if len(tag) >= 3 and tag[2] else ""
         url = normalize_relay(tag[1])
         if not url or not url.startswith(("ws://", "wss://")):
             continue
-        if url not in seen:
-            seen.add(url)
-            relays.append(url)
-        if len(relays) >= MAX_RELAYS_PER_PUBLISHER:
-            break
+        if marker == "read":
+            _add(read_relays, read_seen, url)
+        elif marker == "write":
+            _add(write_relays, write_seen, url)
+        else:
+            _add(write_relays, write_seen, url)
+            _add(read_relays, read_seen, url)
     return {
-        "pubkey": pubkey, "relays": relays,
+        "pubkey": pubkey, "relays": write_relays,
+        "write_relays": write_relays, "read_relays": read_relays,
         "created_at": int(event.get("created_at") or 0), "event_id": event.get("id") or "",
     }
 
@@ -453,17 +465,38 @@ def make_announcement_event(private_key, created_at, manifest_sha256, sequence, 
     return sign_event(unsigned, private_key, aux=aux)
 
 
-def make_relay_list_event(private_key, relays, created_at=None):
-    """Build and sign a NIP-65 kind 10002 event advertising write relays."""
-    clean = []
-    for relay in relays or []:
-        url = normalize_relay(relay)
-        if url and url.startswith(("ws://", "wss://")) and url not in clean:
-            clean.append(url)
+def make_relay_list_event(private_key, relays, created_at=None, read_relays=None, write_relays=None):
+    """Build and sign a NIP-65 kind 10002 event.
+
+    Without ``read_relays``/``write_relays`` this keeps the original unmarked
+    format (both read and write).  With either list, tags carry NIP-65 markers;
+    a URL present in both lists is emitted unmarked.
+    """
+    def _clean(values):
+        out = []
+        for relay in values or []:
+            url = normalize_relay(relay)
+            if url and url.startswith(("ws://", "wss://")) and url not in out:
+                out.append(url)
+            if len(out) >= MAX_RELAYS_PER_PUBLISHER:
+                break
+        return out
+
+    if read_relays is None and write_relays is None:
+        tags = [["r", url] for url in _clean(relays)]
+    else:
+        writes = _clean(write_relays if write_relays is not None else (relays or []))
+        reads = _clean(read_relays or [])
+        tags = []
+        for url in writes:
+            tags.append(["r", url] if url in reads else ["r", url, "write"])
+        for url in reads:
+            if url not in writes:
+                tags.append(["r", url, "read"])
     unsigned = {
         "created_at": int(time.time() if created_at is None else created_at),
         "kind": RELAY_LIST_KIND,
-        "tags": [["r", url] for url in clean],
+        "tags": tags,
         "content": "",
     }
     return sign_event(unsigned, private_key)

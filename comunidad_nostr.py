@@ -188,8 +188,227 @@ def _relays(cfg):
     return out
 
 
-def _broadcast(cfg, event, private_key=None):
-    relays = _relays(cfg)
+def _nip65_enabled(cfg):
+    value = (cfg or {}).get("comunidad_nip65", True)
+    if isinstance(value, str):
+        return value.strip().lower() not in ("0", "false", "no", "off", "")
+    return bool(value)
+
+
+def _relay_cache_path(datos):
+    return os.path.join(datos, "community_relays.json")
+
+
+def _relay_cache(datos):
+    raw = _load_json(_relay_cache_path(datos), {}) or {}
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for pub, entry in raw.items():
+        if not isinstance(entry, dict) or not re.fullmatch(r"[0-9a-f]{64}", str(pub)):
+            continue
+        writes = _clean_relay_list(entry.get("write_relays") or entry.get("relays"))
+        reads = _clean_relay_list(entry.get("read_relays") or [])
+        if writes or reads:
+            out[pub] = dict(entry, write_relays=writes, read_relays=reads)
+    return out
+
+
+def _clean_relay_list(values):
+    out = []
+    for r in values or []:
+        u = nd.normalize_relay(str(r))
+        if u and u.startswith(("ws://", "wss://")) and u not in out:
+            out.append(u)
+    return out
+
+
+def _save_relay_cache(datos, cache):
+    try:
+        _save_json(_relay_cache_path(datos), cache)
+    except OSError:
+        pass
+
+
+def _normalize_discovered_relays(raw):
+    """Accept a discover_relay_lists mapping, parsed entries, or signed events."""
+    out = {}
+    if isinstance(raw, dict):
+        # Either {pubkey: parsed_entry} or a single parsed entry / event.
+        if "kind" in raw and "tags" in raw:
+            raw = [raw]
+        elif "pubkey" in raw and ("write_relays" in raw or "read_relays" in raw or "relays" in raw):
+            raw = [raw]
+        else:
+            raw = list(raw.values())
+    if not isinstance(raw, (list, tuple)):
+        return out
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        if "kind" in item and "tags" in item:
+            try:
+                parsed = nd.parse_relay_list_event(item)
+            except Exception:  # noqa: BLE001
+                continue
+        elif re.fullmatch(r"[0-9a-f]{64}", str(item.get("pubkey") or "")) and (
+                "write_relays" in item or "read_relays" in item or "relays" in item):
+            writes = _clean_relay_list(item.get("write_relays")
+                                       if "write_relays" in item else item.get("relays"))
+            reads = _clean_relay_list(item.get("read_relays"))
+            parsed = {
+                "pubkey": item["pubkey"], "relays": writes,
+                "write_relays": writes, "read_relays": reads,
+                "created_at": int(item.get("created_at") or 0),
+                "event_id": str(item.get("event_id") or ""),
+            }
+        else:
+            continue
+        pk = parsed["pubkey"]
+        old = out.get(pk)
+        if old is None or (parsed["created_at"], parsed["event_id"]) > (old["created_at"], old["event_id"]):
+            out[pk] = parsed
+    return out
+
+
+def _discover_author_relays(seed, authors, timeout, resolver=None, fetcher=None):
+    authors = list(dict.fromkeys(a for a in authors if re.fullmatch(r"[0-9a-f]{64}", str(a))))
+    if not seed or not authors:
+        return {}
+    if resolver is not None:
+        try:
+            raw = resolver(seed, authors, timeout)
+        except Exception:  # noqa: BLE001
+            return {}
+        found = _normalize_discovered_relays(raw)
+    elif fetcher is not None:
+        # Keep injected/custom transports offline and deterministic.
+        raw_items = []
+        try:
+            filter_obj = nd.relay_list_filter(authors)
+        except Exception:  # noqa: BLE001
+            filter_obj = {"kinds": [nd.RELAY_LIST_KIND], "authors": authors}
+        for relay in seed:
+            try:
+                raw = fetcher(relay, authors, filter_obj=filter_obj, timeout=timeout)
+            except Exception:  # noqa: BLE001
+                continue
+            if isinstance(raw, dict):
+                raw_items.extend(raw.get("events") if isinstance(raw.get("events"), list) else [raw])
+            elif isinstance(raw, (list, tuple)):
+                raw_items.extend(raw)
+        found = _normalize_discovered_relays(raw_items)
+    else:
+        try:
+            found, _ = nd.discover_relay_lists(seed, authors, timeout=timeout)
+        except Exception:  # noqa: BLE001
+            return {}
+        found = _normalize_discovered_relays(found)
+    return {pk: v for pk, v in found.items() if pk in set(authors)}
+
+
+def _update_relay_cache(datos, found):
+    if not found:
+        return
+    cache = _relay_cache(datos)
+    changed = False
+    for pk, entry in found.items():
+        old = cache.get(pk)
+        if old is not None and (
+                int(entry.get("created_at") or 0), str(entry.get("event_id") or "")) < (
+                int(old.get("created_at") or 0), str(old.get("event_id") or "")):
+            continue
+        cache[pk] = {
+            "write_relays": _clean_relay_list(entry.get("write_relays")),
+            "read_relays": _clean_relay_list(entry.get("read_relays")),
+            "created_at": int(entry.get("created_at") or 0),
+            "event_id": str(entry.get("event_id") or ""),
+            "checked_at": int(_now()),
+        }
+        changed = True
+    if changed:
+        _save_relay_cache(datos, cache)
+
+
+def _known_authors(datos):
+    out = []
+    for ev in _load_events(datos).values():
+        pk = str(ev.get("pubkey") or "")
+        if re.fullmatch(r"[0-9a-f]{64}", pk) and pk not in out:
+            out.append(pk)
+    ident = _identity(_current_token(datos))
+    if ident and ident[1] not in out:
+        out.append(ident[1])
+    return out
+
+
+def _inbox_relays(datos, cfg, timeout, resolver=None, fetcher=None):
+    """Static relays plus NIP-65 outbox relays for known community authors."""
+    seed = _relays(cfg)
+    if not seed or not _nip65_enabled(cfg):
+        return seed
+    authors = _known_authors(datos)
+    if not authors:
+        return seed
+    cache = _relay_cache(datos)
+    now = int(_now())
+    ttl = 24 * 3600
+    missing = [pk for pk in authors
+               if pk not in cache or now - int((cache.get(pk) or {}).get("checked_at") or 0) > ttl]
+    if missing:
+        found = _discover_author_relays(
+            seed, missing, min(float(timeout), 4.0), resolver=resolver, fetcher=fetcher)
+        _update_relay_cache(datos, found)
+        cache = _relay_cache(datos)
+    out = list(seed)
+    for pk in authors:
+        entry = cache.get(pk) or {}
+        # Outbox model: read a user's events from the relays they write to.
+        for relay in entry.get("write_relays") or []:
+            if relay not in out:
+                out.append(relay)
+    return out
+
+
+def _outbox_relays(datos, cfg, pub=None):
+    seed = _relays(cfg)
+    if not pub or not _nip65_enabled(cfg):
+        return seed
+    entry = _relay_cache(datos).get(pub) or {}
+    writes = entry.get("write_relays") or []
+    out = list(writes)
+    for relay in seed:
+        if relay not in out:
+            out.append(relay)
+    return out
+
+
+def _announce_own_relay_list(datos, cfg, private, pub):
+    """Persist and advertise our NIP-65 write/read relay list."""
+    seed = _relays(cfg)
+    if not seed or not _nip65_enabled(cfg):
+        return None
+    event = nd.make_relay_list_event(private, seed, read_relays=seed, write_relays=seed)
+    parsed = {
+        "pubkey": pub, "relays": seed, "write_relays": seed, "read_relays": seed,
+        "created_at": int(event.get("created_at") or 0), "event_id": event.get("id") or "",
+    }
+    _update_relay_cache(datos, {pub: parsed})
+
+    def send():
+        try:
+            nd.publish_event(seed, event, timeout=8.0, private_key=private)
+        except Exception:  # noqa: BLE001 - best effort relay list publish
+            pass
+
+    threading.Thread(target=send, daemon=True).start()
+    return event
+
+
+def _broadcast(cfg, event, private_key=None, relays=None, datos=None):
+    if relays is None:
+        relays = _outbox_relays(datos, cfg, event.get("pubkey")) if datos else _relays(cfg)
+    relays = _clean_relay_list(relays)
     if not relays:
         return
 
@@ -202,17 +421,17 @@ def _broadcast(cfg, event, private_key=None):
     threading.Thread(target=send, daemon=True).start()
 
 
-def sync_once(datos, cfg=None, fetcher=None, timeout=None):
-    """Fetch community events from all configured relays (NIP-01 filter)."""
+def sync_once(datos, cfg=None, fetcher=None, timeout=None, resolver=None):
+    """Fetch community events from configured relays plus NIP-65 outbox relays."""
     cfg = cfg() if callable(cfg) else (cfg or {})
-    relays = _relays(cfg)
-    if not relays:
-        return {"relays": [], "accepted": 0}
     if timeout is None:
         try:
             timeout = float(cfg.get("comunidad_timeout") or cfg.get("catalogo_nostr_timeout") or 6)
         except (TypeError, ValueError):
             timeout = 6.0
+    relays = _inbox_relays(datos, cfg, timeout, resolver=resolver, fetcher=fetcher)
+    if not relays:
+        return {"relays": [], "accepted": 0}
     filter_obj = {"kinds": [KIND], "#t": [TAG]}
     fetch = fetcher or nd.fetch_events
     total = 0
@@ -309,7 +528,7 @@ def _publish(datos, cfg, private, pub, payload, typ, suffix, extra_tags=None):
                                "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))},
                               private)
         _ingest(datos, [event], verify=False)
-    _broadcast(cfg, event, private)
+    _broadcast(cfg, event, private, datos=datos)
     return event
 
 
@@ -682,6 +901,7 @@ def handle(camino, cuerpo=None, datos=".", cfg=None, token=None, fetcher=None):
         payload = {"apodo": apodo, "ranking": bool(prev.get("ranking")), "mapa": bool(prev.get("mapa")),
                    "creado": int(prev.get("creado") or _now())}
         _publish(datos, cfg, private, pub, payload, "profile", "profile")
+        _announce_own_relay_list(datos, cfg, private, pub)
         _save_json(_community_path(datos), {"token": token_out}, mode=0o600)
         return dict(_me_payload(datos, token_out), apodo=apodo)
 

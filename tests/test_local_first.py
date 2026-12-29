@@ -236,6 +236,21 @@ def test_nip65_parse_keeps_write_relays_and_drops_read_only():
     parsed = nd.parse_relay_list_event(signed)
     assert parsed["pubkey"] == PUB
     assert parsed["relays"] == ["wss://write-a.example", "wss://write-b.example"]
+    assert parsed["write_relays"] == ["wss://write-a.example", "wss://write-b.example"]
+    assert parsed["read_relays"] == ["wss://write-a.example", "wss://read-only.example"]
+
+
+def test_nip65_make_marks_read_write_and_shared_relays():
+    signed = nd.make_relay_list_event(
+        PRIV, ["wss://shared.example"], created_at=11,
+        read_relays=["wss://read.example", "wss://shared.example"],
+        write_relays=["wss://write.example", "wss://shared.example"])
+    parsed = nd.parse_relay_list_event(signed)
+    assert parsed["write_relays"] == ["wss://write.example", "wss://shared.example"]
+    assert set(parsed["read_relays"]) == {"wss://read.example", "wss://shared.example"}
+    assert ["r", "wss://shared.example"] in signed["tags"]
+    assert ["r", "wss://read.example", "read"] in signed["tags"]
+    assert ["r", "wss://write.example", "write"] in signed["tags"]
 
 
 def test_nip65_discovery_over_local_websocket():

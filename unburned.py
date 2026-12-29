@@ -86,6 +86,7 @@ CONFIG_DEF = {
     # Comunidad descentralizada (Nostr): "auto" usa local si no hay servidor configurado.
     "comunidad_fuente": "auto",
     "comunidad_relays": list(nd.DEFAULT_RELAYS),
+    "comunidad_nip65": True,
     "comunidad_sync_min": 15,
 }
 VERSION = "1.4.5"
@@ -110,7 +111,7 @@ CLAVES = {
                     "catalogo_bootstrap": "catalog_bootstrap", "catalogo_nip65": "catalog_nip65",
                     "catalogo_trackers": "catalog_trackers", "catalogo_dht_nodes": "catalog_dht_nodes",
                     "comunidad_fuente": "community_source", "comunidad_relays": "community_relays",
-                    "comunidad_sync_min": "community_sync_minutes"},
+                    "comunidad_nip65": "community_nip65", "comunidad_sync_min": "community_sync_minutes"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
     "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always",
                     "excluir_adultos": "exclude_adult"},
@@ -173,6 +174,7 @@ ENTORNO = {"servidor": ("UNBURNED_SERVER", "UNBURNED_SERVIDOR"),
            "catalogo_dht_nodes": ("UNBURNED_CATALOG_DHT_NODES",),
            "comunidad_fuente": ("UNBURNED_COMMUNITY_SOURCE",),
            "comunidad_relays": ("UNBURNED_COMMUNITY_RELAYS",),
+           "comunidad_nip65": ("UNBURNED_COMMUNITY_NIP65",),
            "comunidad_sync_min": ("UNBURNED_COMMUNITY_SYNC_MIN",)}
 
 
@@ -2566,6 +2568,9 @@ class Local(BaseHTTPRequestHandler):
                 if isinstance(c.get("catalogo_nip65"), str):
                     c["catalogo_nip65"] = c["catalogo_nip65"].strip().lower() not in ("0", "false", "no", "off", "")
                 c["catalogo_nip65"] = bool(c.get("catalogo_nip65", True))
+                if isinstance(c.get("comunidad_nip65"), str):
+                    c["comunidad_nip65"] = c["comunidad_nip65"].strip().lower() not in ("0", "false", "no", "off", "")
+                c["comunidad_nip65"] = bool(c.get("comunidad_nip65", True))
                 raw_shards = c.get("catalogo_shards")
                 if isinstance(raw_shards, str):
                     raw_shards = [x for x in raw_shards.replace("\n", ",").replace(" ", ",").split(",") if x.strip()]

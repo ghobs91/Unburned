@@ -2,7 +2,9 @@ import json
 
 import pytest
 
+import catalog_protocol as cp
 import comunidad_nostr as cn
+import nostr_discovery as nd
 
 
 def _cfg():
@@ -141,3 +143,38 @@ def test_invalid_and_forged_events_are_rejected(tmp_path):
     # Invalid route.
     with pytest.raises(cn.CommunityError):
         cn.handle("/api/c/nope", datos=d, cfg=_cfg())
+
+
+def test_community_client_discovers_outbox_relay_list(tmp_path):
+    d = str(tmp_path / "data")
+    tok, _ = _join(d, "Ana")
+    priv = tok[4:]
+    pub = cp.pubkey_from_private(priv)
+    relay_event = nd.make_relay_list_event(
+        priv, [], created_at=100, read_relays=["wss://inbox.example"],
+        write_relays=["wss://outbox.example"])
+    seen = []
+
+    def resolver(seed, authors, timeout):
+        assert pub in authors
+        return [relay_event]
+
+    def fetcher(relay, authors, filter_obj=None, timeout=0):
+        seen.append((relay, filter_obj))
+        return []
+
+    cfg = {"comunidad_relays": ["wss://seed.example"], "comunidad_nip65": True}
+    res = cn.sync_once(d, cfg, fetcher=fetcher, resolver=resolver)
+    assert "wss://outbox.example" in res["relays"]
+    assert any(relay == "wss://outbox.example" for relay, _f in seen)
+    cache = json.loads(open(cn._relay_cache_path(d), encoding="utf-8").read())
+    assert cache[pub]["write_relays"] == ["wss://outbox.example"]
+    assert cache[pub]["read_relays"] == ["wss://inbox.example"]
+    # Cached list is reused for publishing our own event.
+    assert "wss://outbox.example" in cn._outbox_relays(d, cfg, pub)
+    # Second sync reuses the cache and does not resolve again.
+    calls = []
+    res2 = cn.sync_once(d, cfg, fetcher=fetcher,
+                        resolver=lambda *a: calls.append(1) or [])
+    assert "wss://outbox.example" in res2["relays"]
+    assert calls == []
