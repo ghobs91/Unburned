@@ -1152,7 +1152,13 @@ class SnapshotCatalog:
                 "por_pagina": por_pagina, "orden": orden}
 
     def search(self, query_string):
+        return self._search_with_limit(query_string)
+
+    def _search_with_limit(self, query_string, limit=None):
         p = self._parse_search(query_string)
+        if limit is not None:
+            p["por_pagina"] = max(1, int(limit))
+            p["pagina"] = 1
         if self._shards:
             return self._search_sharded(p)
         return self._search_legacy(p)
@@ -1209,7 +1215,16 @@ class SnapshotCatalog:
         if q:
             if fts_ok:
                 terms = [t for t in q.split() if t]
-                expr = " AND ".join('"' + t.replace('"', '""') + '"*' for t in terms)
+                # Exact matching for finished words; prefix match only on the last
+                # token (as you type). Prefixing every token makes common words
+                # scan enormous FTS doclists and stalls search for seconds.
+                parts = []
+                for i, t in enumerate(terms):
+                    quoted = '"' + t.replace('"', '""') + '"'
+                    if i == len(terms) - 1:
+                        quoted += "*"
+                    parts.append(quoted)
+                expr = " AND ".join(parts)
                 join = " JOIN books_fts ON books_fts.rowid = books.id"
                 where.append("books_fts MATCH ?")
                 args.append(expr)
@@ -1404,22 +1419,22 @@ class FederatedSnapshot:
 
     def _search_one(self, cat, p, limit):
         """Return (total, items, facets) fetching at most limit items."""
-        per = max(1, min(200, int(limit or 25)))
+        want = min(max(0, int(limit)), 10000)
+        if want > 200 and hasattr(cat, "_search_with_limit"):
+            # Deep fetch in one scan instead of rescanning every shard per page.
+            chunk = cat._search_with_limit(self._query_string(p, 1, 1), limit=want)
+            return int(chunk.get("total") or 0), list(chunk.get("resultados") or []), chunk.get("facetas") or {}
+        per = max(1, min(200, max(1, int(limit or 25))))
         first = cat.search(self._query_string(p, 1, per))
         total = int(first.get("total") or 0)
         items = list(first.get("resultados") or [])
-        want = min(total, max(0, int(limit)))
-        page = 1
-        while len(items) < want:
-            page += 1
-            left = want - len(items)
-            chunk = cat.search(self._query_string(p, page, min(200, max(1, left))))
-            got = chunk.get("resultados") or []
-            if not got:
-                break
-            items.extend(got)
-            if len(got) < per and len(items) >= total:
-                break
+        want = min(total, want)
+        if want > len(items) and len(items):
+            if hasattr(cat, "_search_with_limit"):
+                chunk = cat._search_with_limit(self._query_string(p, 1, 1), limit=want)
+                got = list(chunk.get("resultados") or [])
+                if len(got) > len(items):
+                    items = got
         return total, items, first.get("facetas") or {}
 
     def search(self, query_string):
@@ -1433,7 +1448,8 @@ class FederatedSnapshot:
         facet_sum = {"tipo": {}, "formato": {}, "idioma": {}}
         total_all = 0
         for cat in self.catalogs:
-            total, items, facets = self._search_one(cat, p, min(200, max(need, per)))
+            # Small result sets come back whole on the first pass.
+            total, items, facets = self._search_one(cat, p, 200)
             totals.append((total, items))
             total_all += total
             for field, counts in (facets or {}).items():
