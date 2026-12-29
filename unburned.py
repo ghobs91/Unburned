@@ -1369,6 +1369,64 @@ def portada_isbn(isbn):
     return obtener_portada(url)
 
 
+def _primer_isbn(valor):
+    texto = str(valor or "")
+    # Accept hyphenated/space-separated ISBN-10 or ISBN-13 values.
+    patron = r"(?<![0-9Xx])(?:97[89][\s-]?(?:\d[\s-]?){10}|\d[\s-]?(?:\d[\s-]?){8}[\dXx])(?![0-9Xx])"
+    for m in re.finditer(patron, texto):
+        limpio = _isbn13(re.sub(r"[\s-]+", "", m.group(0)))
+        if limpio:
+            return limpio
+    return ""
+
+
+def _isbn_de_md5(md5):
+    """Find an ISBN for an md5 from local metadata or the active catalog snapshot."""
+    md5 = str(md5 or "").lower()
+    meta = _MIS.get("meta") if isinstance(_MIS, dict) else None
+    if isinstance(meta, dict):
+        row = meta.get(md5)
+        if isinstance(row, dict):
+            for key in ("isbn13", "isbn"):
+                isbn = _primer_isbn(row.get(key))
+                if isbn:
+                    return isbn
+    try:
+        row = remoto("/api/book/" + md5, timeout=8)
+    except Exception:  # noqa: BLE001 - no catalog/no server; Open Library lookup simply skips
+        row = None
+    if isinstance(row, dict):
+        for key in ("isbn13", "isbn"):
+            isbn = _primer_isbn(row.get(key))
+            if isbn:
+                return isbn
+        det = row.get("detalles") if isinstance(row.get("detalles"), dict) else {}
+        ids = det.get("identifiers_unified") if isinstance(det.get("identifiers_unified"), dict) else {}
+        for key in ("isbn13", "isbn", "isbn10"):
+            isbn = _primer_isbn(ids.get(key))
+            if isbn:
+                return isbn
+    return ""
+
+
+def portada_md5(md5):
+    """Cover chain: embedded file cover, then Open Library by ISBN, then optional server."""
+    md5 = str(md5 or "").lower()
+    if not re.fullmatch(r"[0-9a-f]{32}", md5):
+        return None
+    ruta_local = (_MIS.get("con_tapa") or {}).get(md5)
+    if ruta_local:
+        r = tapa_de_archivo(ruta_local)
+        if r:
+            return r
+    isbn = _isbn_de_md5(md5)
+    if isbn:
+        r = portada_isbn(isbn)
+        if r:
+            return r
+    return portada_servidor(md5)
+
+
 _TAPAS = {}
 
 
@@ -2319,11 +2377,8 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(info)
             if u.path.startswith("/api/portada_md5/"):
                 md5_p = u.path.split("/")[3]
-                # Local-first: a cover extracted from the user's own file wins over any server lookup.
-                ruta_local = (_MIS.get("con_tapa") or {}).get(md5_p.lower())
-                r = tapa_de_archivo(ruta_local) if ruta_local else None
-                if not r:
-                    r = portada_servidor(md5_p)
+                # Embedded cover first, then Open Library by ISBN, then the optional server mirror.
+                r = portada_md5(md5_p)
                 if not r and (config().get("servidor") or "").strip() and md5_p.lower() in (_MIS.get("con_tapa") or {}):
                     threading.Thread(target=lambda: _sin_error(subir_tapa, md5_p), daemon=True).start()
                 if not r:

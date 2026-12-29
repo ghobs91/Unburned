@@ -2127,12 +2127,14 @@ function isbnPortada(l) {
 }
 function fuentesPortada(l) {
   const f = [];
-  if (l._local) f.push(l._local);  // primero la que trae el propio archivo
-  // después, la copia local o la caché del servidor opcional (nunca bloquea si no hay servidor)
+  if (l._local) f.push(l._local);  // 1) portada incrustada en el propio archivo
+  // 2) cadena local: archivo incrustado, luego Open Library por ISBN, luego servidor opcional
   if (INFO.local && INFO.portadas && /^[0-9a-f]{32}$/.test(l.md5 || "")) f.push("/api/cover/" + l.md5);
-  if (l.portada && !PORTADA_BLOQUEADA.test(l.portada)) f.push(INFO.local ? "/api/cover-proxy?u=" + encodeURIComponent(l.portada) : l.portada);
+  // 3) Open Library como respaldo (aunque el catálogo no traiga isbn13)
   const isbn = isbnPortada(l);
   if (isbn) f.push(INFO.local ? "/api/cover-isbn/" + encodeURIComponent(isbn) : "https://covers.openlibrary.org/b/isbn/" + encodeURIComponent(isbn) + "-M.jpg?default=false");
+  // 4) último recurso: la URL remota que traiga el catálogo, nunca antes de Open Library
+  if (l.portada && !PORTADA_BLOQUEADA.test(l.portada)) f.push(INFO.local ? "/api/cover-proxy?u=" + encodeURIComponent(l.portada) : l.portada);
   return f;
 }
 function siguientePortada(img) {
