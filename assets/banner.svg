@@ -13,7 +13,7 @@
     <circle cx="180" cy="300" r="2"/><circle cx="260" cy="220" r="1.5"/><circle cx="1010" cy="250" r="2"/><circle cx="1100" cy="170" r="1.5"/>
     <circle cx="640" cy="350" r="1.6"/><circle cx="880" cy="330" r="2"/><circle cx="400" cy="345" r="1.4"/>
   </g>
-  <!-- el estante -->
+  <!-- the shelf -->
   <g transform="translate(140 92) scale(3.4)">
     <rect x="42" y="41" width="17" height="8" rx="1.5" fill="#10b981"/>
     <g transform="rotate(-20 19 49)"><rect x="12" y="23" width="10" height="26" rx="1.5" fill="#3b82f6"/></g>

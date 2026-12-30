@@ -50,7 +50,7 @@ td.quien b{font-size:16.5px}
 @media (max-width:820px){.como{grid-template-columns:1fr}}
 .vacio{color:var(--tenue);text-align:center;padding:40px 0}
 
-/* menú común a todas las páginas */
+/* common menu for every page */
 .barra nav.menu{display:flex;gap:18px;margin-left:auto;font-size:15px}
 .barra nav.menu a{color:var(--suave);white-space:nowrap}.barra nav.menu a:hover{color:var(--tinta);text-decoration:none}
 .barra nav.menu a.dl{color:var(--ambar2);font-weight:700}.barra nav.menu a.aqui{color:var(--tinta);box-shadow:inset 0 -2px 0 var(--ambar)}
@@ -61,7 +61,7 @@ td.quien b{font-size:16.5px}
 .barra .marca{white-space:nowrap;flex-shrink:0}
 @media (min-width:1021px){.barra .marca span{display:none}}
 
-/* menú de arriba: idéntico en todas las páginas (no depende del ancho del contenido de cada una) */
+/* top navigation: identical on every page (independent of each page’s content width) */
 .barra{background:rgba(20,17,13,.9)}
 .barra>.ancho{max-width:1180px;padding:0 22px;height:62px;gap:22px}
 .barra .marca{font:700 19px var(--serif);gap:10px;color:var(--tinta)}
@@ -150,7 +150,7 @@ html:has(.puerta:not([hidden])){overflow:hidden}
     <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
-  <select id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+  <select id="language" aria-label="Language"><option value="en">English</option><option value="pt">Português</option></select>
 </div></header>
 <main class="ancho">
   <section class="portada">
@@ -178,12 +178,6 @@ const T = {
   donde:"Where it is kept", s0:"Nobody seen sharing it", s1:"1 person sharing it", sn:"{n} people sharing it", ss:"Seeders unknown", mapa:"View map", mas:"Read more", menos:"Read less", como:"How to get it",
   p1:"Download The Unburned (Windows, or from the source code).", p2:"Copy this book's code and paste it in the app's search box.", p3:"Download only this book. Keeping the app open helps others get it too.",
   bajar:"Get the app", copiar:"Copy the code", copiado:"Copied ✓", nodisp:"This one is listed in the catalog, but no public torrent has it, so the app can't download it.", pie:"This page only shows catalog information. It does not host or deliver files."},
- es: {titulo:"Encuentra un libro", intro:"Mira si está en la biblioteca y cuántas personas lo mantienen vivo.", ph:"Título, autor o ISBN", buscar:"Buscar", lupa:"Buscando…",
-  n:"{n} resultados", h1:"Un momento", h2:"Comprobamos que eres una persona, para que nadie copie todo el catálogo con un robot.", h3:"No se pudo completar la comprobación. Intenta de nuevo.", h4:"Intentar de nuevo", h5:"Este catálogo requiere verificación, pero este sitio no tiene una clave de verificación configurada.", nt:"Más de {n} resultados", pr:"se muestran los {n} más parecidos", quitar:"Quitar filtros", n0:"No encontré nada. Prueba con menos palabras o solo con el apellido del autor.", err:"El catálogo no respondió. Intenta de nuevo en un momento.", err429:"Demasiadas búsquedas seguidas. Espera un minuto e intenta de nuevo.",
-  idi:"Idioma", fmt:"Formato", o1:"Más parecidos", o2:"Más nuevos", o3:"Más antiguos", ant:"Anterior", sig:"Siguiente", pag:"Página {a} de {b}", sin:"No está en ningún torrent", cerrar:"Cerrar", st:"Sin título",
-  donde:"Dónde está guardado", s0:"No se vio a nadie compartiéndolo", s1:"1 persona lo comparte", sn:"{n} personas lo comparten", ss:"No se sabe cuántos lo comparten", mapa:"Ver en el mapa", mas:"Leer más", menos:"Leer menos", como:"Cómo obtenerlo",
-  p1:"Descarga The Unburned (Windows, o desde el código fuente).", p2:"Copia el código de este libro y pégalo en el buscador del programa.", p3:"Baja solo este libro. Si dejas abierto el programa, ayudas a que otros también lo consigan.",
-  bajar:"Descargar el programa", copiar:"Copiar el código", copiado:"Copiado ✓", nodisp:"Este aparece en el catálogo, pero ningún torrent público lo tiene, así que el programa no puede bajarlo.", pie:"Esta página solo muestra información del catálogo. No aloja ni entrega archivos."},
  pt: {titulo:"Encontre um livro", intro:"Veja se ele está na biblioteca e quantas pessoas o mantêm vivo.", ph:"Título, autor ou ISBN", buscar:"Buscar", lupa:"Buscando…",
   n:"{n} resultados", h1:"Um momento", h2:"Verificamos que você é uma pessoa, para que ninguém copie todo o catálogo com um robô.", h3:"Não foi possível concluir a verificação. Tente de novo.", h4:"Tentar de novo", h5:"Este catálogo requer verificação, mas este site não tem uma chave de verificação configurada.", nt:"Mais de {n} resultados", pr:"mostrando os {n} mais parecidos", quitar:"Limpar filtros", n0:"Nada encontrado. Tente menos palavras ou só o sobrenome do autor.", err:"O catálogo não respondeu. Tente de novo em instantes.", err429:"Buscas demais seguidas. Espere um minuto e tente de novo.",
   idi:"Idioma", fmt:"Formato", o1:"Mais parecidos", o2:"Mais novos", o3:"Mais antigos", ant:"Anterior", sig:"Próxima", pag:"Página {a} de {b}", sin:"Não está em nenhum torrent", cerrar:"Fechar", st:"Sem título",
@@ -217,7 +211,7 @@ document.addEventListener("error", e => {
   const r = JSON.parse(e.target.dataset.resto || "[]");
   if (r.length) { e.target.dataset.resto = JSON.stringify(r.slice(1)); e.target.src = r[0]; } else e.target.remove();
 }, true);
-// lo buscado va en el # de la dirección: se puede compartir y no queda en los registros de la página
+// the query goes in the URL #: it can be shared and stays out of page logs
 const est = () => new URLSearchParams(location.hash.slice(1));
 function ir(cambios, reemplaza) { const p = est(); for (const [k, v] of Object.entries(cambios)) v ? p.set(k, v) : p.delete(k);
   const u = "#" + p; if (reemplaza) { history.replaceState(null, "", u); leer(); } else location.hash = u; }
@@ -228,7 +222,7 @@ async function leer() {
   if (clave !== ULT) { ULT = clave; $("#q").value = p.get("q") || ""; buscar(p); }
   if (/^[0-9a-f]{32}$/.test(md5)) { if (!LIBRO || LIBRO.md5 !== md5 || !$("#dlg").open) ficha(md5); } else { VEZL++; if ($("#dlg").open) $("#dlg").close(); }
 }
-// comprobación de persona (Cloudflare Turnstile) a pantalla completa, antes de buscar
+// full-screen human check (Cloudflare Turnstile) before searching
 const SITIO = window.UNBURNED.turnstile;
 let PASE = ""; try { PASE = sessionStorage.getItem("pase") || ""; } catch (_) {}
 let PUERTA = null, WID = null;
@@ -320,10 +314,9 @@ addEventListener("hashchange", leer);
 (async () => { if (!PASE) { try { if ((await (await fetch(API + "/api/human")).json()).required) await puerta(); } catch (_) {} } leer(); })();
 </script>
 <script>
-// menú común: traduce según el idioma de la página y marca dónde estás
+// common menu: translates according to page language and marks where you are
 (function () {
   const N = {en: {buscar: "Search", como: "How it works", estante: "The shelf", pres: "Preservation", donar: "Donate", comunidad: "Community", mapa: "Map", guardianes: "Guardians", codigo: "Code", descargar: "Download"},
-    es: {buscar: "Buscar", como: "Cómo funciona", estante: "El estante", pres: "Preservación", donar: "Donar", comunidad: "Comunidad", mapa: "Mapa", guardianes: "Guardianes", codigo: "Código", descargar: "Descargar"},
     pt: {buscar: "Buscar", como: "Como funciona", estante: "A estante", pres: "Preservação", donar: "Doar", comunidad: "Comunidade", mapa: "Mapa", guardianes: "Guardiões", codigo: "Código", descargar: "Baixar"}};
   const pinta = () => { const l = N[document.documentElement.lang] || N.en; document.querySelectorAll("nav.menu [data-n]").forEach(a => a.textContent = l[a.dataset.n]); };
   const aqui = location.pathname.split("/").filter(Boolean)[0];

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="The Unburned">
   <title>The Unburned</title>
-  <!-- un libro caído, uno inclinado y el último de pie -->
+  <!-- one fallen book, one leaning and the last one standing -->
   <rect x="42" y="41" width="17" height="8" rx="1.5" fill="#10b981"/>
   <rect x="44" y="43.5" width="13" height="1.4" fill="#065f46" opacity=".5"/>
   <g transform="rotate(-20 19 49)"><rect x="12" y="23" width="10" height="26" rx="1.5" fill="#3b82f6"/>

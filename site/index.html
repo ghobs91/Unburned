@@ -48,7 +48,7 @@ section{padding:92px 0;border-top:1px solid var(--linea)}
 .language{background:var(--carta);color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px}
 
 
-/* portada */
+/* hero */
 .portada{position:relative;overflow:hidden;padding:110px 0 96px;border-top:0}
 .portada::before{content:"";position:absolute;inset:auto -20% -60% -20%;height:90%;background:radial-gradient(ellipse at center,rgba(234,88,12,.28),rgba(245,158,11,.08) 45%,transparent 70%);pointer-events:none}
 .portada .ancho{position:relative;display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:center}
@@ -66,7 +66,7 @@ section{padding:92px 0;border-top:1px solid var(--linea)}
 @media (prefers-reduced-motion:reduce){.chispas{display:none}}
 @media (max-width:820px){.portada .ancho{grid-template-columns:1fr}.estante-arte{max-width:220px;order:-1}}
 
-/* portada: ventana con el programa y franja de cifras */
+/* hero: window with the app and stats strip */
 .ventana{position:relative;border-radius:14px;border:1px solid var(--linea);background:#0f0c09;box-shadow:0 40px 100px rgba(0,0,0,.55),0 0 0 1px rgba(245,158,11,.08),0 20px 80px rgba(234,88,12,.18);overflow:hidden;transform:perspective(1400px) rotateY(-9deg) rotateX(3deg);transition:transform .6s ease}
 .ventana:hover{transform:none}
 .ventana .tira{display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;background:#1a1611;border-bottom:1px solid var(--linea)}
@@ -83,7 +83,7 @@ html,body{overflow-x:clip}
 .franja b{display:block;font:700 26px/1.1 var(--serif);color:var(--tinta)}
 @media (max-width:820px){.ventana{transform:none}.portada .ancho{grid-template-columns:1fr}.ventana{order:2}}
 
-/* recorrido */
+/* tour */
 .pestanas{display:flex;flex-wrap:wrap;gap:8px;margin:30px 0 18px}
 .pestanas button{background:var(--carta);color:var(--suave);border:1px solid var(--linea);border-radius:999px;padding:9px 18px;font:600 15px var(--sans);cursor:pointer}
 .pestanas button[aria-selected="true"]{background:var(--ambar);color:#1a1208;border-color:var(--ambar)}
@@ -92,7 +92,7 @@ html,body{overflow-x:clip}
 .recorrido img.activa{animation:aparece .45s ease}
 @keyframes aparece{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-/* verificación */
+/* verification */
 .verificar{margin-top:22px;display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(245,158,11,.05));border:1px solid var(--linea);border-radius:14px;padding:22px 24px}
 .verificar .sello{font-size:34px}
 .verificar h3{margin:0 0 4px}
@@ -104,7 +104,7 @@ html,body{overflow-x:clip}
 .descarga .bajo{margin-top:10px;font-size:14px;text-align:center}
 @media (max-width:620px){.verificar{grid-template-columns:1fr}}
 
-/* aparecer al bajar */
+/* reveal on scroll */
 .revela{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
 .revela.visto{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.revela{opacity:1;transform:none;transition:none}.ventana{transform:none}}
@@ -120,14 +120,14 @@ html,body{overflow-x:clip}
 .hito p{color:var(--suave);margin:4px 0 0}
 .cita{font:italic 400 clamp(22px,2.8vw,30px)/1.35 var(--serif);color:var(--tinta);border-left:3px solid var(--ambar);padding:4px 0 4px 22px;margin:34px 0 0}
 
-/* misión */
+/* mission */
 .mision{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px}
 .tarjeta{background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:24px}
 .tarjeta .ico{font-size:28px;margin-bottom:10px}
 .tarjeta p{color:var(--suave);margin:0;font-size:16px}
 @media (max-width:820px){.mision{grid-template-columns:1fr}}
 
-/* cómo funciona */
+/* how it works */
 .pasos{counter-reset:paso;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px}
 .paso{position:relative;background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:58px 20px 22px}
 .paso::before{counter-increment:paso;content:counter(paso);position:absolute;top:18px;left:20px;width:30px;height:30px;border-radius:50%;background:var(--ambar);color:#1a1208;font:800 15px/30px var(--sans);text-align:center}
@@ -144,13 +144,13 @@ html,body{overflow-x:clip}
 .captura{margin-top:56px;border-radius:14px;border:1px solid var(--linea);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45)}
 .captura img{display:block;width:100%;height:auto}
 
-/* números y objetivos */
+/* numbers and goals */
 .cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:34px 0 50px}
 .cifra{text-align:center;padding:24px 10px;border:1px solid var(--linea);border-radius:14px;background:var(--fondo2)}
 .cifra b{display:block;font:700 clamp(30px,4vw,42px)/1.1 var(--serif);color:var(--ambar2)}
 .cifra span{font-size:14px;color:var(--suave)}
 @media (max-width:820px){.cifras{grid-template-columns:1fr 1fr}}
-/* colecciones */
+/* collections */
 .resumen-col{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:30px 0 26px}
 @media (max-width:820px){.resumen-col{grid-template-columns:1fr 1fr}}
 .tabla-col{width:100%;border-collapse:collapse;font-size:15px}
@@ -237,7 +237,7 @@ footer{border-top:1px solid var(--linea);padding:54px 0 70px;color:var(--tenue);
 footer .aviso{background:var(--fondo2);border:1px solid var(--linea);border-radius:12px;padding:18px 20px;margin-bottom:26px;color:var(--suave)}
 footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
 
-/* menú de arriba: idéntico en todas las páginas (no depende del ancho del contenido de cada una) */
+/* top navigation: identical on every page (independent of each page’s content width) */
 .barra{background:rgba(20,17,13,.9)}
 .barra>.ancho{max-width:1180px;padding:0 22px;height:62px;gap:22px}
 .barra .marca{font:700 19px var(--serif);gap:10px;color:var(--tinta)}
@@ -269,7 +269,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <a href="#" data-repo data-t="nav.codigo">Code</a>
     <a href="#download" data-t="nav.descargar" class="dl">Download</a>
   </nav>
-  <select class="language" id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+  <select class="language" id="language" aria-label="Language"><option value="en">English</option><option value="pt">Português</option></select>
 </div></header>
 
 <main>
@@ -513,92 +513,12 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
 
 <script src="config.js"></script>
 <script>
-// Enlaces: rellenar sitio/config.js para apuntar al repositorio. Si están vacíos, el botón sale como "Pronto".
+// Links: fill in site/config.js to point at the repository. If empty, the button shows as "Coming soon".
 const R = window.UNBURNED;
 const ENLACES = { exe: R.repoUrl("releases/latest"), codigo: R.repo, docker: R.repo ? R.repo + "#docker" : "" };
 let LANG_ACTUAL = "en", COLS = null, TODAS = false;
 
 const T = {
-es: {
- "nav.buscar":"Buscar","nav.comunidad":"Comunidad","cu.t":"Cuentas del mes","cu.total":"Total al mes","cu.cubierto":"Este mes va cubierto al {p} %","nav.guardianes":"Guardianes","nav.codigo":"Código","nav.historia":"Historia","nav.mision":"Misión","nav.como":"Cómo funciona","nav.objetivos":"Objetivos","nav.faq":"Preguntas","nav.descargar":"Descargar",
- "hero.ante":"Gratis · Código abierto · Independiente","hero.titulo":"Lo que sigue <em>sin arder</em>.",
- "hero.bajada":"Elige exactamente los libros que quieres de los torrents públicos de libros, léelos y mantenlos vivos compartiéndolos. Sin cuentas, sin pagos, sin un solo punto de falla.",
- "hero.descargar":"Descargar","hero.como":"Cómo funciona",
- "hero.f1":"libros y artículos","hero.f2":"torrents públicos","hero.f3":"a tu alcance","hero.f4":"cuentas o cuotas",
- "tour.titulo":"Échale un vistazo.","tour.1":"Buscar","tour.2":"Mis libros","tour.3":"Ficha del libro","tour.4":"Bajando y compartiendo",
- "obj.8.t":"Una comunidad de verdad","obj.8.p":"Comentarios y reportes en cada libro, un foro y un tablero voluntario de quienes mantienen vivos más libros.",
- "des.bajar2":"Bajar .tar.gz / .zip","des.ver.t":"Compilado en público. Compruébalo tú.","des.ver.p":"Cada archivo lo genera el flujo público del proyecto a partir del código etiquetado, nunca en la computadora de alguien. Compara la huella de lo que bajaste con esta:","des.ver.receta":"Receta de compilación","des.ver.registro":"Registros de compilación","des.ver.notas":"Todas las versiones",
- "faq.8.q":"¿Qué manda el programa, y a quién?","faq.8.a":"Tus búsquedas van al servidor del catálogo, que no guarda direcciones IP. Para ponerles título y portada, el programa le pregunta al catálogo por tus archivos usando su huella. Por defecto es todo. Si enciendes las estadísticas anónimas en Ajustes, cada 30 minutos manda también cuánto compartes, qué piezas de torrent tienes y qué archivos coinciden con el catálogo, con un id al azar. Tus listas y reglas nunca salen de tu computadora.",
- "faq.9.q":"¿Cómo funcionan los comentarios sin cuenta?","faq.9.a":"Eliges un apodo y te llevas un token secreto. Ese token es tu acceso: sin correo, sin contraseña, sin teléfono. Guárdalo bien, porque quien lo tenga puede publicar como tú, y si lo pierdes nadie lo puede recuperar. Puedes borrar tu apodo cuando quieras.",
- "faq.10.q":"¿Qué pasa si se cae el servidor del catálogo?","faq.10.a":"Los libros que ya tienes siguen funcionando y compartiéndose: están en tu disco y en el enjambre. El programa puede usar varios espejos del catálogo (Ajustes → Servidor del catálogo), y la meta es publicar el catálogo mismo como torrent para que cualquiera monte uno.",
- "faq.7.q":"¿Puedo confiar en el .exe?","faq.7.a":"No tienes que confiar en nosotros: compruébalo. El .exe lo compila un flujo público a partir del código abierto y su huella SHA-256 se publica con cada versión. No pide permisos de administrador, no instala servicios, solo habla con el catálogo y la red de torrents , y se quita borrando su carpeta. Windows puede avisar de «editor desconocido» porque aún no está firmado; si prefieres no correrlo, usa la versión de línea de comandos o Docker.",
- "hist.ante":"Nuestra historia","hist.titulo":"Las bibliotecas arden. Las copias sobreviven.",
- "hist.p1":"Desde que existen las bibliotecas existen los incendios. La lección siempre fue la misma: un libro guardado en un solo lugar puede perderse en una noche. Un libro copiado muchas veces, en muchas manos, sobrevive.",
- "hist.h1.c":"Antigüedad","hist.h1.t":"Alejandría","hist.h1.p":"La mayor biblioteca del mundo antiguo se fue apagando entre incendios, guerras y abandono. Mucho de lo que guardaba existe hoy solo porque alguien, en algún lugar, había hecho una copia.",
- "hist.h2.c":"La era digital","hist.h2.t":"Las bibliotecas en la sombra","hist.h2.p":"Voluntarios reunieron millones de libros y artículos y, lo más importante, los publicaron como torrents y metadatos abiertos, para que ningún sitio web tuviera la única copia.",
- "hist.h3.c":"Hace poco","hist.h3.t":"Los sitios se apagan","hist.h3.p":"Se incautan dominios, se caen servidores, mueren sitios web. Cada vez, los torrents siguen funcionando, pero solo mientras haya gente compartiéndolos. Y son enormes: nadie puede bajar cientos de terabytes para guardar unos cuantos libros que ama.",
- "hist.h4.c":"Ahora","hist.h4.t":"The Unburned","hist.h4.p":"Por eso hicimos una herramienta para que cualquiera saque de esos torrents gigantes solo los libros que le importan, los lea y siga compartiendo exactamente esas piezas. Miles de estantes pequeños en lugar de una gran biblioteca que puede arder.",
- "hist.cita":"Una biblioteca no es un edificio. Es la gente que guarda los libros.",
- "mis.ante":"Misión","mis.titulo":"Que cada libro sea más difícil de perder.",
- "mis.p":"Nuestra misión es sencilla: convertir lectores en guardianes. Cada persona que baja un libro y lo sigue compartiendo es una copia más que sobrevive, un estante más que sigue en pie.",
- "mis.1.t":"Lee libremente","mis.1.p":"Encuentra cualquier libro en un catálogo de decenas de millones, baja solo lo que quieres y léelo en el programa.",
- "mis.2.t":"Mantenlo vivo","mis.2.p":"Lo que bajas, lo compartes. El programa te sugiere torrents casi muertos para que los adoptes. Opcional, nunca obligatorio.",
- "mis.3.t":"Sin un solo punto de falla","mis.3.p":"Sin cuentas ni servidor central de archivos. Si un espejo del catálogo cae, el programa usa otro. El código es abierto para que cualquiera lo corra.",
- "como.ante":"Cómo funciona","como.titulo":"Cuatro pasos, y luego funciona solo.",
- "como.1.t":"Busca","como.1.p":"Recorre el catálogo como una biblioteca: títulos, autores, portadas, idiomas, formatos.",
- "como.2.t":"Elige","como.2.p":"Marca los libros que quieres o pon reglas: «todo de este autor», «EPUB en español», «esta saga».",
- "como.3.t":"Descarga","como.3.p":"El programa baja solo esos archivos, nunca el torrent entero.",
- "como.4.t":"Lee y comparte","como.4.p":"Lee en el lector integrado. Mientras el programa está abierto, compartes y mantienes vivos esos libros.",
- "como.pz.t":"Libros escondidos en paquetes gigantes","como.pz.p1":"Muchos libros solo existen dentro de archivos de varios terabytes. Bajar el paquete entero para leer un libro no tiene sentido.",
- "como.pz.p2":"El motor de piezas integrado pide al enjambre solo las piezas que contienen tu libro, lo saca, comprueba su huella (md5) y sigue compartiendo esas piezas. Los otros libros completos que venían con ellas se guardan como «extras».",
- "como.pz.ej":"Un libro de un paquete de 3 TB ≈ 256 MB de descarga.","como.pz.pie":"Cada cuadro es una pieza del paquete. Solo bajas las iluminadas.","como.captura":"Mis libros en The Unburned",
- "obj.ante":"Objetivos","obj.titulo":"Dónde estamos, a dónde vamos.",
- "obj.c1":"registros en el catálogo",
- "nav.pres":"Preservación","pre.ante":"Preservación","pre.titulo":"Cuánto está a salvo hoy, y cuánto se nos está yendo.","pre.p":"Cada noche le preguntamos al tracker cuánta gente comparte cada uno de los torrents públicos de las bibliotecas. Un torrent que nadie comparte ya no se puede bajar de nadie: sus libros están a un disco duro de perderse. Esta es la foto de hoy, y cómo cambia día a día.","pre.linea":"Día a día","pre.ayuda.t":"Lo que guarda la gente de The Unburned","pre.como.t":"Cómo repartimos el trabajo","pre.como.p1":"Casi todos pueden prestar 1 GB, no 3 TB. Por eso los torrents raros se parten en bloques de ~1 GB, y cada persona que dona espacio recibe un bloque distinto: el que menos gente guarda. Mil personas con 1 GB cubren mil bloques distintos.","pre.como.p2":"Cada bloque aparece en el mapa con quién lo guarda: con su apodo solo si eligió aparecer; si no, «anonymous».","pre.mapa":"Abrir el mapa de torrents","pre.c.cero":"sin nadie compartiendo","pre.c.uno":"con un solo seeder","pre.c.riesgo":"con 2–3 seeders","pre.c.salvo":"con 4 o más","pre.l.cero":"nadie","pre.l.uno":"1 seeder","pre.l.riesgo":"2–3","pre.l.pocos":"4–10","pre.l.bien":"más de 10","pre.a.personas":"personas compartiendo con el programa (24 h)","pre.a.bytes":"guardado por ellas","pre.a.libros":"libros guardados","pre.a.raros":"torrents raros adoptados","pre.sin":"El primer censo se hace esta noche.","pre.l.perdido":"nadie lo comparte","pre.l.enriesgo":"1–3 seeders","pre.l.asalvo":"4 o más","pre.uno_dia":"La línea crece un punto cada día.","nav.mapa":"Mapa","nav.estante":"El estante","nav.donar":"Donar",
- "col.ante":"El estante","col.titulo":"Todo lo que alcanza el programa.",
- "col.p":"The Unburned indexa todos los torrents públicos de las bibliotecas en la sombra: libros, artículos, cómics y revistas. Nunca tienes que bajar un torrent entero: eliges un solo libro y el programa trae solo sus piezas.",
- "col.c1":"libros y artículos en el catálogo","col.c2":"torrents públicos","col.c3":"de libros en total","col.c4":"torrents con menos de 4 seeders",
- "col.th1":"Colección","col.th2":"Torrents","col.th3":"Tamaño","col.th4":"En riesgo (menos de 4 seeders)",
- "col.th5":"Fuente","col.fuentes":"Torrents publicados por:","col.mas":"Ver todas las colecciones","col.menos":"Ver menos",
- "col.nota":"Seeders según la lista pública de torrents. Las barras rojas son donde tu disco ayuda más: <b>adopta</b> uno de esos torrents desde el programa y deja de estar en riesgo.",
- "obj.7.t":"Lanzamiento público","obj.7.p":"Código abierto en nuestro propio servidor, compilado en público para Windows, Linux, macOS y Docker.",
- "apo.don.t":"Donar","apo.don.p":"Las criptomonedas mantienen tu privacidad y la del proyecto. Cada dirección de aquí viene directo de nuestro servidor del catálogo.",
- "apo.don.pronto":"Las direcciones para donar llegan muy pronto. Mientras, compartir (seedear) es la mejor donación.",
- "apo.copiar":"Copiar","apo.copiado":"¡Copiado!","apo.abrir":"Abrir","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"cuentas o pagos",
- "obj.hecho":"Hecho","obj.ahora":"Ahora","obj.luego":"Después",
- "obj.1.t":"Elegir y bajar solo lo que quieres","obj.1.p":"Búsqueda, listas, reglas, motor de descarga propio, lector integrado, portadas.",
- "obj.2.t":"Motor de piezas para paquetes gigantes","obj.2.p":"Libros sueltos sacados de archivos de varios terabytes, verificados y compartidos.",
- "obj.3.t":"Catálogo público completo en línea","obj.3.p":"Los 157 millones de registros, libros y artículos, con búsqueda en menos de un segundo.",
- "obj.4.t":"Cada libro con al menos 3 seeders","obj.4.p":"Un mapa público de la salud de los torrents y un empujón de la comunidad para adoptar los más débiles.",
- "obj.5.t":"El propio catálogo como torrent","obj.5.p":"Para que cualquiera monte su espejo y el proyecto nunca dependa de un solo servidor.",
- "obj.6.t":"Más idiomas, más plataformas","obj.6.p":"Traducciones de la comunidad, app para macOS y un lector cómodo en el móvil.",
- "des.ante":"Descargar","des.titulo":"Consigue The Unburned.",
- "des.win":"Un solo archivo. Doble clic y se abre en tu navegador. No necesita Python.","des.bajar":"Bajar .exe",
- "des.src.t":"Sin el .exe","des.src":"Windows, Linux o macOS con Python 3.9 a 3.13. Descomprímelo y abre el lanzador: la primera vez instala todo solo.","des.codigo":"Código fuente",
- "des.docker":"Corre en tu servidor, protegido con contraseña.","des.guia":"Guía de instalación",
- "des.req":"No hay que instalar nada más: el programa baja y comparte solo.",
- "des.https":"<b>¿Tu programa dice «falló la conexión segura (https)»?</b> Era un error de la 1.4.3 y anteriores en algunas PC con Windows. Baja aquí la última versión a mano, porque el botón de actualizar de la vieja puede fallar por lo mismo.",
- "des.pronto":"Pronto",
- "apo.ante":"Apoyo","apo.titulo":"Gratis para siempre. Vivo gracias a ti.",
- "apo.p":"The Unburned nunca cobrará por el acceso. Pero los servidores, el ancho de banda y los discos cuestan, y el tiempo dedicado al proyecto es tiempo que no va a otra cosa. Puedes ayudar de muchas formas:",
- "apo.1":"<b>Comparte.</b> Deja el programa abierto. Es la donación más valiosa.",
- "apo.2":"<b>Adopta</b> un torrent casi muerto o <b>dona espacio</b> desde el programa.",
- "apo.3":"<b>Traduce</b> el programa a tu idioma, reporta errores, escribe guías.",
- "apo.4":"<b>Monta un espejo del catálogo</b> para que el proyecto sea más difícil de tumbar.",
- "apo.5":"<b>Dona</b> para los servidores, con las direcciones de abajo o el enlace 💜 dentro del programa.",
- "apo.caja.t":"Transparente por diseño","apo.caja.p1":"Las donaciones solo van a servidores, dominios y discos. Publicamos lo que entra y lo que sale.",
- "apo.caja.p2":"Donar nunca desbloquea nada: todos tienen el mismo programa, el mismo catálogo y la misma velocidad.",
- "faq.ante":"Preguntas","faq.titulo":"Preguntas.",
- "faq.1.q":"¿Son parte de Anna's Archive, LibGen o Z-Library?","faq.1.a":"No. The Unburned es un proyecto independiente. No hablamos en nombre de ninguna biblioteca. Solo usamos los metadatos y las listas de torrents que hicieron públicos, y agradecemos su trabajo.",
- "faq.2.q":"¿Alojan libros?","faq.2.a":"No. Nuestros servidores solo tienen el catálogo (títulos, autores, en qué torrent está cada archivo). Los libros viajan entre personas por BitTorrent.",
- "faq.3.q":"¿Es seguro? ¿Se ve mi IP?","faq.3.a":"El programa es de código abierto: cualquiera puede revisar lo que hace. Como en cualquier torrent, al bajar y compartir tu IP es visible para el resto de ese enjambre. Según dónde vivas, quizá quieras usar una VPN. Cada quien es responsable de lo que baja.",
- "faq.4.q":"¿Por qué tengo que seguir compartiendo?","faq.4.a":"No tienes que hacerlo. Pero un libro solo sobrevive si alguien mantiene una copia en línea. El programa comparte mientras está abierto y te sugiere torrents a punto de morir. Ayudar es opcional, y marca toda la diferencia.",
- "faq.5.q":"¿Por qué el servidor del catálogo no es de código abierto?","faq.5.a":"El programa que corres, el motor de piezas y la interfaz son software libre (AGPL-3.0). Cómo se opera el servidor central del catálogo queda privado por la seguridad de quienes lo mantienen. La meta es publicar el propio catálogo como torrent para que cualquiera monte un espejo.",
- "faq.6.q":"¿Cuánto cuesta?","faq.6.a":"Nada, nunca. No hay cuentas, ni planes premium, ni velocidad de pago. Las donaciones son bienvenidas y solo pagan servidores.",
- "pie.aviso":"The Unburned es un proyecto independiente, sin relación con Anna's Archive, Library Genesis, Z-Library, Sci-Hub ni ninguna otra biblioteca. No aloja libros. Cada quien baja y comparte por BitTorrent bajo su propia responsabilidad.",
- "pie.gracias":"Gracias a <b>Anna's Archive</b>, <b>Library Genesis</b>, <b>Z-Library</b>, <b>Sci-Hub</b> y a toda la gente que siembra. 📚",
- "pie.codigo":"Código fuente","pie.apoyo":"Apoyar","pie.contacto":"Contacto"
-},
 pt: {
  "nav.buscar":"Buscar","nav.comunidad":"Comunidade","cu.t":"Contas do mês","cu.total":"Total por mês","cu.cubierto":"Este mês está coberto em {p} %","nav.guardianes":"Guardiões","nav.codigo":"Código","nav.historia":"História","nav.mision":"Missão","nav.como":"Como funciona","nav.objetivos":"Objetivos","nav.faq":"Perguntas","nav.descargar":"Baixar",
  "hero.ante":"Grátis · Código aberto · Independente","hero.titulo":"O que continua <em>sem queimar</em>.",
@@ -680,7 +600,7 @@ pt: {
  "pie.codigo":"Código-fonte","pie.apoyo":"Apoiar","pie.contacto":"Contato"
 }};
 
-// El inglés es el texto que ya está en el HTML: se guarda para poder volver a él.
+// English is the text already in the HTML: it is saved so we can switch back to it.
 const EN = {};
 document.querySelectorAll("[data-t]").forEach(e => EN[e.dataset.t] = e.textContent);
 document.querySelectorAll("[data-h]").forEach(e => EN[e.dataset.h] = e.innerHTML);
@@ -713,7 +633,7 @@ window.UNBURNED.apply();
 // ---------------------------------------------------------------- datos en vivo
 const CATALOGO = window.UNBURNED.api;
 const tx = k => (LANG_ACTUAL === "en" ? EN : Object.assign({}, EN, T[LANG_ACTUAL]))[k] || k;
-const LOC = () => ({es: "es-MX", pt: "pt-BR"}[LANG_ACTUAL] || "en-US");
+const LOC = () => ({pt: "pt-BR"}[LANG_ACTUAL] || "en-US");
 const num = n => Number(n).toLocaleString(LOC());
 const tam = b => b >= 1e15 ? (b / 1e15).toFixed(2) + " PB" : b >= 1e12 ? (b / 1e12).toFixed(1) + " TB" : (b / 1e9).toFixed(0) + " GB";
 const corto = n => n >= 1e6 ? Math.round(n / 1e6) + "M" : num(n);
@@ -759,7 +679,7 @@ fetch(CATALOGO + "/api/info").then(r => r.json()).then(i => {
 }).catch(() => {});
 let INFO = null;
 function pintarInfo() { if (INFO) { pintarCarteras(INFO.apoyo || INFO.support); pintarCuentas(INFO.transparencia); } }
-// Cuentas públicas: lo que cuesta el mes, lo que entró y las metas (de transparencia.json en el servidor)
+// Public accounts: monthly cost, income and goals (from transparency.json on the server)
 const CU_EN = {"cu.t": "This month's accounts", "cu.total": "Total per month", "cu.cubierto": "This month is {p} % covered"};
 const txp = (k, v) => { let x = tx(k); if (x === k) x = CU_EN[k] || k; for (const [a, b] of Object.entries(v || {})) x = x.split("{" + a + "}").join(b); return x; };
 function pintarCuentas(d) {
@@ -777,7 +697,7 @@ function pintarCuentas(d) {
       <div class="barra-meta"><i style="width:${m.usd ? Math.min(100, Math.round(100 * m.juntado / m.usd)) : 0}%"></i></div>${m.nota ? `<small>${escH(m.nota)}</small>` : ""}</div>`).join("")}</div>`;
 }
 
-// Preservación: censo diario de seeders (lo hace el servidor cada noche con el tracker)
+// Preservation: daily seeder census (the server runs it every night with the tracker)
 const PRE_COL = {cero: "#8a8580", uno: "#ef4444", riesgo: "#f97316", pocos: "#eab308", bien: "#10b981"};
 const PRE_EN = {"pre.c.cero": "with nobody seeding", "pre.c.uno": "with a single seeder", "pre.c.riesgo": "with 2–3 seeders", "pre.c.salvo": "with 4 or more",
   "pre.l.cero": "nobody", "pre.l.uno": "1 seeder", "pre.l.riesgo": "2–3", "pre.l.pocos": "4–10", "pre.l.bien": "more than 10",
@@ -796,7 +716,7 @@ function pintarPreservacion() {
     `<i style="width:${(100 * g[k].bytes / total).toFixed(2)}%;background:${PRE_COL[k]}" title="${escH(ptx("pre.l." + k))}: ${tb(g[k].bytes)}"></i>`).join("");
   document.getElementById("pre-ley").innerHTML = ["cero", "uno", "riesgo", "pocos", "bien"].map(k =>
     `<span><i style="background:${PRE_COL[k]}"></i>${escH(ptx("pre.l." + k))}</span>`).join("");
-  // línea del tiempo: TB sin nadie, en riesgo (1–3) y a salvo (4+)
+  // timeline: TB with nobody, at risk (1–3) and safe (4+)
   const H = PRE.historia || [], W = 900, A = 220, m = 34;
   const series = [["perdido", h => h.grupos.cero.bytes, PRE_COL.cero], ["enriesgo", h => h.grupos.uno.bytes + h.grupos.riesgo.bytes, PRE_COL.uno],
                   ["asalvo", h => h.grupos.pocos.bytes + h.grupos.bien.bytes, PRE_COL.bien]];
@@ -817,14 +737,14 @@ function pintarPreservacion() {
     .map(([v, k]) => `<div><b>${v}</b><span>${escH(ptx("pre.a." + k))}</span></div>`).join("")}</div>`;
 }
 fetch(CATALOGO + "/api/preservation").then(r => r.ok ? r.json() : null).then(d => { PRE = d; pintarPreservacion(); }).catch(() => pintarPreservacion());
-// lo que se pinta con datos también cambia de idioma
+// data-rendered content also changes language
 $sel.addEventListener("change", () => { pintarPreservacion(); pintarInfo(); });
 
-// rejilla de piezas: unas pocas iluminadas en medio de muchas
+// piece grid: a few lit among many
 const rej = document.getElementById("rejilla");
 for (let i = 0; i < 96; i++) { const c = document.createElement("i"); if (i === 41 || i === 42) c.className = "mia"; rej.appendChild(c); }
 
-// chispas de la portada
+// hero sparkles
 const ch = document.querySelector(".chispas");
 for (let i = 0; i < 18; i++) {
   const s = document.createElement("span");
@@ -833,12 +753,12 @@ for (let i = 0; i < 18; i++) {
   ch.appendChild(s);
 }
 
-// recorrido por pantallas
+// screens tour
 document.querySelectorAll(".pestanas button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".pestanas button").forEach(x => x.setAttribute("aria-selected", x === b));
   document.querySelectorAll(".recorrido img").forEach((im, i) => im.classList.toggle("activa", i === +b.dataset.img));
 }));
-// aparecer al bajar
+// reveal on scroll
 if ("IntersectionObserver" in window) {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("visto"); io.unobserve(e.target); } }), {threshold: .12});
   document.querySelectorAll(".tarjeta,.paso,.piezas,.recorrido,.cifra,.objetivos li,.descarga,.verificar,.hito").forEach(el => { el.classList.add("revela"); io.observe(el); });

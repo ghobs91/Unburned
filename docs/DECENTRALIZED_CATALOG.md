@@ -17,20 +17,20 @@ shards (for example `es`) and download only those files, both over BitTorrent an
   `magnet`, `bytes`). `catalog_torrent.local_response()` is a local query shim that answers the
   same routes and shapes (`/api/info`, `/api/search`, `/api/book/<md5>`, `/api/identify`,
   `/api/neighbors`, `/api/plan`) so search, book details and planning work with no catalog server.
-- Settings live in `data/config.json` (English keys on disk; the app maps them to Spanish internal
-  keys in `CLAVES`). Catalog settings: `catalog_source` (`nostr` or `http`), `catalog_publishers`
+- Settings live in `data/config.json` (English keys on disk; the app maps them to legacy internal
+  catalog field names in `CLAVES`). Catalog settings: `catalog_source` (`nostr` or `http`), `catalog_publishers`
   (ordered `[{"pubkey_hex","npub","label"}]`), `catalog_relays`, `catalog_shards` (list of
   shard ids/languages/collections; empty = all shards), `catalog_refresh_hours` (default
   24), `catalog_keep` (default 2), `catalog_nostr_timeout`, `catalog_torrent_timeout`,
   `catalog_http_timeout`, `catalog_bootstrap` (local signed bundle paths), `catalog_nip65`,
   `catalog_trackers`, `catalog_dht_nodes`.
-- The libtorrent session is created once by `motor_piezas.Motor` (via `unburned.motor()`) and used
+- The libtorrent session is created once by `piece_engine.Motor` (via `unburned.motor()`) and used
   for books, the piece engine and catalog seeding. `agregar_catalogo()` tracks catalog handles
   separately so they never appear in “My books”; `estado_catalogo()` exposes their progress.
 - Data paths: `DATOS` is `data/` (or `UNBURNED_DATA`); snapshots live in
   `data/catalogs/<publisher-hex>/<sequence>/unburned-catalog-<pub8>-<sequence>/`, with the active
   pointer and per-publisher state in `data/catalogs/state.json`.
-- `ui.html` keeps translations in `TXT` (Spanish base plus `TXT.en` and `TXT.pt` overrides) and
+- `ui.html` keeps translations in `TXT` (English base plus `TXT.pt` overrides) and
   renders settings in the `#p-ajustes` panel; catalog settings are in `#set-catalog`.
 - Launchers (`unburned.sh`, `Unburned.bat`), `Dockerfile` and the public PyInstaller workflow install
   `libtorrent`, `coincurve`, `websockets` and `certifi`. The workflow collects `coincurve` and
@@ -239,7 +239,7 @@ No publisher or HTTP domain is hardcoded; built-in default relays are public Nos
 
 ## Decentralized community
 
-`comunidad_nostr.py` replaces the central community API with signed Nostr events. People still
+`nostr_community.py` replaces the central community API with signed Nostr events. People still
 join with a nickname and receive a local token (the private key encoded as `tls_<hex>`), without
 email or password. Every profile, forum thread/comment, book comment/report/verification, vote,
 guardian/map summary and moderation flag is a BIP-340 signed event:
@@ -254,7 +254,7 @@ guardian/map summary and moderation flag is a BIP-340 signed event:
   instead, set `comunidad_fuente=http` and configure `servidor`. `comunidad_sync_min` sets the
   background sync interval in minutes (default 15).
 - `/api/c/challenge`, `/api/c/join`, `/api/c/me`, threads, comments, reports, votes, verification,
-  summaries, blocks/pieces, guardians and map routes are served locally by `comunidad_nostr.handle`.
+  summaries, blocks/pieces, guardians and map routes are served locally by `nostr_community.handle`.
 - Moderation is decentralized: reports and flags are events, `pending`/`blocked`/`moderate` are
   not decided by a central authority. Relay operators see client IPs and pubkeys as with any
   public relay, and the local cache is not a global spam filter.

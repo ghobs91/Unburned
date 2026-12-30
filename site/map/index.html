@@ -53,7 +53,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
 @media (max-width:760px){.cifras{grid-template-columns:1fr 1fr}}
 .cargando{color:var(--tenue);padding:40px;text-align:center}
 
-/* menú común a todas las páginas */
+/* common menu for every page */
 .barra nav.menu{display:flex;gap:18px;margin-left:auto;font-size:15px}
 .barra nav.menu a{color:var(--suave);white-space:nowrap}.barra nav.menu a:hover{color:var(--tinta);text-decoration:none}
 .barra nav.menu a.dl{color:var(--ambar2);font-weight:700}.barra nav.menu a.aqui{color:var(--tinta);box-shadow:inset 0 -2px 0 var(--ambar)}
@@ -64,7 +64,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
 .barra .marca{white-space:nowrap;flex-shrink:0}
 @media (min-width:1021px){.barra .marca span{display:none}}
 
-/* menú de arriba: idéntico en todas las páginas (no depende del ancho del contenido de cada una) */
+/* top navigation: identical on every page (independent of each page’s content width) */
 .barra{background:rgba(20,17,13,.9)}
 .barra>.ancho{max-width:1180px;padding:0 22px;height:62px;gap:22px}
 .barra .marca{font:700 19px var(--serif);gap:10px;color:var(--tinta)}
@@ -95,7 +95,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
     <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
-  <select id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+  <select id="language" aria-label="Language"><option value="en">English</option><option value="pt">Português</option></select>
 </div></header>
 <main class="ancho">
   <h1 data-t="titulo">Every torrent, today.</h1>
@@ -126,14 +126,6 @@ const EN = {tuyo:"yours", tuya:"yours", tu:"you", d_tuyas:"Your pieces are the a
   d_ayuda:"Help keep it: in the app, Download → Donate space hands out the blocks nobody has yet.", lista:"Who keeps what", sin:"No blocks kept yet.",
   err:"The map isn't available right now."};
 const T = {
- es: {tuyo:"tuyo", tuya:"tuya", tu:"tú", d_tuyas:"Tus piezas son las de color ámbar.", cubre:"{p}% lo guardan {n} de The Unburned", tiene_p:"{n} piezas ({p} %)", pieza_i:"Pieza {i} de {n}", piezas_r:"Piezas {a}–{b} de {n}", d_grupo:"Son demasiadas piezas para dibujarlas una por una: cada cuadrito son {g} piezas.", d_sin_pieza:"Aún no tenemos el tamaño de pieza de este torrent; por ahora se dibuja por bloques.", d_pieza:"Cada cuadrito es una pieza ({p}). Quien dona espacio guarda un bloque de ~1 GB = {n} piezas seguidas.", mapa:"Mapa", inicio:"Inicio", comunidad:"Comunidad", guardianes:"Guardianes", descargar:"Descargar", titulo:"Todos los torrents, hoy.",
-  intro:"Cada cuadrito es un torrent público de las bibliotecas, de color según cuánta gente lo comparte hoy (lo revisamos cada día con el tracker). Un anillo blanco quiere decir que gente de The Unburned guarda bloques de él. Da clic en cualquiera para ver sus bloques y quién los guarda.",
-  l0:"nadie lo comparte", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"más de 10", lg:"guardado por gente de The Unburned", solo:"Solo torrents de los que guardamos piezas",
-  cargando:"Cargando el mapa…", fecha:"Seeders revisados {f}", c_t:"torrents", c_cero:"sin nadie compartiendo", c_riesgo:"con 1–3 seeders", c_kept:"con piezas guardadas por nosotros",
-  seeders:"{n} seeders", bloque:"Bloque {i} de {n}", nadie:"nadie de The Unburned lo guarda todavía", guardan:"lo guardan: {q}", anon:"anonymous",
-  d_seed:"{s} seeders hoy · {b} · {n} bloques de ~1 GB", d_sin_meta:"Bloques calculados por tamaño: aún estamos bajando la lista de archivos de este torrent; al tenerla se ajustan a sus archivos reales.",
-  d_ayuda:"Ayuda a guardarlo: en el programa, Descargar → Donar espacio reparte los bloques que nadie tiene.", lista:"Quién guarda qué", sin:"Todavía nadie guarda bloques.",
-  err:"El mapa no está disponible ahora."},
  pt: {tuyo:"seu", tuya:"sua", tu:"você", d_tuyas:"Suas peças são as cor de âmbar.", cubre:"{p}% guardado por {n} do The Unburned", tiene_p:"{n} peças ({p} %)", pieza_i:"Peça {i} de {n}", piezas_r:"Peças {a}–{b} de {n}", d_grupo:"São peças demais para desenhar uma a uma: cada quadradinho são {g} peças.", d_sin_pieza:"Ainda não temos o tamanho de peça deste torrent; por enquanto é desenhado por blocos.", d_pieza:"Cada quadradinho é uma peça ({p}). Quem doa espaço guarda um bloco de ~1 GB = {n} peças seguidas.", mapa:"Mapa", inicio:"Início", comunidad:"Comunidade", guardianes:"Guardiões", descargar:"Baixar", titulo:"Todos os torrents, hoje.",
   intro:"Cada quadradinho é um torrent público das bibliotecas, colorido por quantas pessoas o semeiam hoje (verificado todo dia com o tracker). Um anel branco quer dizer que gente do The Unburned guarda blocos dele. Clique em qualquer um para ver seus blocos e quem os guarda.",
   l0:"ninguém semeia", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"mais de 10", lg:"guardado por gente do The Unburned", solo:"Só torrents dos quais guardamos peças",
@@ -163,7 +155,7 @@ function dibujar() {
   if (!D) return;
   const cv = $("#mapa"), ancho = cv.parentElement.clientWidth - 24, px = 8, gap = 2, por = Math.max(20, Math.floor(ancho / (px + gap)));
   const dpr = window.devicePixelRatio || 1;
-  // disposición: un título por colección y luego sus cuadritos
+  // layout: one heading per collection, then its squares
   let y = 0; const pos = [], titulos = [];
   for (const [g, ini, cnt] of D.grupos) {
     const idx = []; for (let i = ini; i < ini + cnt; i++) if (!SOLO || D.celdas[i][2] > 0) idx.push(i);
@@ -183,7 +175,7 @@ function dibujar() {
     if (c[2] > 0) { g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.strokeRect(x + .75, yy + .75, px - 1.5, px - 1.5); }
     if (i === SEL) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(x - 2, yy - 2, px + 4, px + 4); }
   }
-  // tu torrent (enlace desde el programa): anillo ámbar grueso y etiqueta encima para encontrarlo
+  // your torrent (link from the app): thick amber ring and label on top to find it
   const mio = pos.find(p => p[0] === MI_IDX);
   if (mio) {
     const [, x, yy] = mio;
@@ -207,7 +199,7 @@ $("#mapa").addEventListener("mousemove", ev => {
   gl.style.display = "block"; gl.style.left = (ev.clientX + 14) + "px"; gl.style.top = (ev.clientY + 14) + "px";
   if (!c[4]) pedirNombre(i, ev);
 });
-// nombre del torrent al pasar el cursor (si el mapa no lo trae, se pide una vez y se guarda)
+// torrent name on hover (if the map does not include it, fetch once and cache it)
 const NOMBRES = {}; let ESPERA = null;
 function corto(r) { return String(r || "").split("/").pop().replace(/\.torrent$/, "").replace(/annas_archive_(data|meta)__aacid__/, ""); }
 function pedirNombre(i, ev) {
@@ -223,7 +215,7 @@ function ponerNombre(i) {
 }
 $("#mapa").addEventListener("mouseleave", () => $("#globo").style.display = "none");
 $("#mapa").addEventListener("click", ev => { const i = celdaEn(ev); if (i >= 0) abrir(i); });
-// piezas tuyas (vienen en el # del enlace del programa; nunca se mandan al servidor)
+// your pieces (come in the app link’s #, never sent to the server)
 const MIAS = (() => {
   const q = new URLSearchParams(location.hash.slice(1)), out = [];
   for (const r of (q.get("mine") || "").split(".")) { if (!r) continue; const [a, b] = r.split("-").map(Number); if (!isNaN(a)) out.push([a, isNaN(b) ? a : b]); }
@@ -244,7 +236,7 @@ async function abrir(i, pre) {
     const PZ = d.piezas && d.piezas.total ? d.piezas : {total: 0, quien: []};
     if (yo && !PZ.total && d.pieza && d.bytes) { PZ.total = Math.ceil(d.bytes / d.pieza); PZ.quien = [{apodo: t("tu"), rangos: yo}]; }
     if (PZ.total && PZ.quien.length) {
-      // piezas reales que reportan los programas: cada casilla es una pieza (o un grupo si son muchas)
+      // real pieces reported by apps: each square is one piece (or a group if there are many)
       const np = PZ.total, g = Math.ceil(np / 2500);
       n = Math.ceil(np / g);
       if (g > 1) nota = t("d_grupo", {g});
@@ -257,7 +249,7 @@ async function abrir(i, pre) {
         cajas.push(caja(con / (p1 - p0 + 1), (esMia(p0, p1) ? "★ " + t("tuya") + " · " : "") + `${g > 1 ? t("piezas_r", {a: p0 + 1, b: p1 + 1, n: np}) : t("pieza_i", {i: p0 + 1, n: np})} — ${quien.length ? t("guardan", {q: [...new Set(quien)].join(", ")}) : t("nadie")}`));
       }
     } else if (d.pieza && d.bytes) {
-      // una casilla por pieza (o por grupo de piezas si son demasiadas); su color es el de su bloque
+      // one square per piece (or per group if too many); its color is its block’s color
       const np = Math.ceil(d.bytes / d.pieza), g = Math.ceil(np / 2500), G = 2 ** 30;
       n = Math.ceil(np / g);
       if (g > 1) nota = t("d_grupo", {g});
@@ -288,7 +280,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarPanel(
 $("#solo").addEventListener("change", e => { SOLO = e.target.checked; dibujar(); });
 window.addEventListener("resize", () => dibujar());
 function setLanguage(l) {
-  LANG = ["en", "es", "pt"].includes(l) ? l : "en"; document.documentElement.lang = LANG; $("#language").value = LANG;
+  LANG = ["en", "pt"].includes(l) ? l : "en"; document.documentElement.lang = LANG; $("#language").value = LANG;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
   if (D) { cifras(); dibujar(); }
   try { localStorage.setItem("language", LANG); } catch (_) {}
@@ -314,10 +306,9 @@ fetch(API + "/api/c/map").then(r => r.json()).then(async d => {
   .catch(() => { $("#cargando").textContent = t("err"); });
 </script>
 <script>
-// menú común: traduce según el idioma de la página y marca dónde estás
+// common menu: translates according to page language and marks where you are
 (function () {
   const N = {en: {buscar: "Search", como: "How it works", estante: "The shelf", pres: "Preservation", donar: "Donate", comunidad: "Community", mapa: "Map", guardianes: "Guardians", codigo: "Code", descargar: "Download"},
-    es: {buscar: "Buscar", como: "Cómo funciona", estante: "El estante", pres: "Preservación", donar: "Donar", comunidad: "Comunidad", mapa: "Mapa", guardianes: "Guardianes", codigo: "Código", descargar: "Descargar"},
     pt: {buscar: "Buscar", como: "Como funciona", estante: "A estante", pres: "Preservação", donar: "Doar", comunidad: "Comunidade", mapa: "Mapa", guardianes: "Guardiões", codigo: "Código", descargar: "Baixar"}};
   const pinta = () => { const l = N[document.documentElement.lang] || N.en; document.querySelectorAll("nav.menu [data-n]").forEach(a => a.textContent = l[a.dataset.n]); };
   const aqui = location.pathname.split("/").filter(Boolean)[0];

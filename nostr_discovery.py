@@ -99,7 +99,7 @@ def fetch_events(relay, authors, d_tag=ANNOUNCE_D_TAG, timeout=6.0, kind=None, f
     url = normalize_relay(relay)
     result = RelayEvents()
     if not url:
-        result.error = "relay vacío"
+        result.error = "empty relay"
         return result
     sub = uuid.uuid4().hex[:16]
     deadline = time.time() + float(timeout)

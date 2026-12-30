@@ -52,7 +52,7 @@ jobs:
           git -c http.extraHeader="Authorization: token ${{ github.token }}" clone -q "${{ github.server_url }}/${{ github.repository }}.git" src
           cd src && git checkout -q "${{ github.sha }}"
           V="${{ github.ref_name }}"; N="unburned-$V"
-          mkdir -p "../$N" && cp unburned.py unburned_nucleo.py motor_piezas.py catalog_protocol.py nostr_discovery.py catalog_torrent.py comunidad_nostr.py ui.html unburned.sh Unburned.bat README.md README.es.md LICENSE "../$N/" && cp -r pwa "../$N/"
+          mkdir -p "../$N" && cp unburned.py unburned_core.py piece_engine.py catalog_protocol.py nostr_discovery.py catalog_torrent.py nostr_community.py ui.html unburned.sh Unburned.bat README.md LICENSE "../$N/" && cp -r pwa "../$N/"
           cd .. && tar czf "$N.tar.gz" "$N" && zip -qr "$N.zip" "$N"
           sha256sum "$N.tar.gz" "$N.zip" | tee "$N.sha256"
 

@@ -3,7 +3,7 @@ import json
 import pytest
 
 import catalog_protocol as cp
-import comunidad_nostr as cn
+import nostr_community as cn
 import nostr_discovery as nd
 
 

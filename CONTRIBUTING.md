@@ -1,6 +1,6 @@
 # Helping The Unburned
 
-Thank you for wanting to help! There's work for every kind of person. *(En español: [CONTRIBUIR.md](CONTRIBUIR.md).)*
+Thank you for wanting to help! There's work for every kind of person.
 
 ## Without coding
 
@@ -16,13 +16,13 @@ Thank you for wanting to help! There's work for every kind of person. *(En espa�
 
 All the interface text lives in the `TXT` dictionary inside `ui.html`.
 
-1. Copy the `es: { … }` block (and the `Object.assign(TXT.es, …)` and `TXT.es[...]` lines after it) under your
+1. Copy the `en: { … }` block (and the `Object.assign(TXT.en, …)` and `TXT.en[...]` lines after it) under your
    language code, for example `fr`.
 2. Translate only the values, never the keys or the `{variables}`.
-3. Add the language to `LOCALES` and to the `#idioma` selector.
+3. Add the language to `LOCALES` and to the `#language` selector.
 4. Open The Unburned, pick your language and check nothing overflows.
 
-The website (`sitio/`) and the forum (`sitio/community/`) have their own small dictionaries at the bottom of each page.
+The website (`site/`) and the forum (`site/community/`) have their own small dictionaries at the bottom of each page.
 
 ## Coding
 
@@ -30,8 +30,8 @@ The website (`sitio/`) and the forum (`sitio/community/`) have their own small d
   (`ui.html`, JavaScript with no dependencies and no build step). Let's keep it that easy to install.
 - Files:
   - `unburned.py`: the local app (web server on 127.0.0.1, lists, reader, piece engine, community).
-  - `unburned_nucleo.py`: applying plans, rules, inventory.
-  - `motor_piezas.py`: fetching single books from inside .tar/.zip packages, piece by piece.
+  - `unburned_core.py`: applying plans, rules, inventory.
+  - `piece_engine.py`: fetching single books from inside .tar/.zip packages, piece by piece.
   - `ui.html`: the whole interface.
   - `.forgejo/workflows/build.yml`: the public build of the Windows exe, the command-line package and the Docker image.
 - Before sending changes: `python -m pyflakes *.py` with no errors, the JS in `ui.html` passes `node --check`, and you

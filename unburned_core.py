@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-unburned_nucleo.py - Núcleo de Unburned: de los torrents públicos de libros, baja SOLO lo que te interesa.
+unburned_core.py - Unburned core: from public book torrents, download ONLY what interests you.
 
-Unburned es un proyecto independiente de la comunidad. No forma parte de Anna's Archive ni de
-ninguna biblioteca; solo usa los metadatos y la lista de torrents que esas bibliotecas publicaron.
+Unburned is an independent community project. It is not part of Anna's Archive or any
+library; it only uses metadata and the torrent list those libraries published.
 
-Lo usa el programa (unburned.py) para: validar reglas, reconocer archivos por su clave e
-inventariar lo que tienes; las descargas las hace el motor propio (motor_piezas.py).
+Used by the program (unburned.py) to: validate rules, recognize files by their key, and
+inventory what you have; downloads are done by its own engine (piece_engine.py).
 
-Solo biblioteca estándar. Para catálogos .zst:  pip install zstandard
-(o tener el programa `zstd` en el PATH).
+Standard library only. For .zst catalogs:  pip install zstandard
+(or have the `zstd` program on PATH).
 """
 import argparse
 import csv
@@ -25,18 +25,18 @@ import sys
 import time
 import unicodedata
 
-# ----------------------------------------------------------------------------- constantes
+# ----------------------------------------------------------------------------- constants
 
 COLS = ["md5", "tipo", "anio", "idiomas", "extension", "tamano", "titulo", "autor",
         "editorial", "edicion", "isbn13", "colecciones", "torrents", "aacids"]
 I = {c: n for n, c in enumerate(COLS)}
 
 TIPOS = {
-    "book_nonfiction": "Libro no ficción", "book_fiction": "Libro ficción",
-    "book_unknown": "Libro (sin clasificar)", "book_comic": "Cómic / manga",
-    "magazine": "Revista", "standards_document": "Norma técnica",
-    "musical_score": "Partitura", "journal_article": "Artículo académico",
-    "audiobook": "Audiolibro", "other": "Otro",
+    "book_nonfiction": "Non-fiction book", "book_fiction": "Fiction book",
+    "book_unknown": "Book (unclassified)", "book_comic": "Comic / manga",
+    "magazine": "Magazine", "standards_document": "Technical standard",
+    "musical_score": "Sheet music", "journal_article": "Academic article",
+    "audiobook": "Audiobook", "other": "Other",
 }
 ALIAS_TIPO = {
     "no_ficcion": "book_nonfiction", "noficcion": "book_nonfiction", "ficcion": "book_fiction",
@@ -49,10 +49,10 @@ ALIAS_TIPO = {
 MD5_RE = re.compile(r"(?<![0-9a-f])([0-9a-f]{32})(?![0-9a-f])", re.I)
 AACID_RE = re.compile(r"(aacid__[A-Za-z0-9_]+__\d{8}T\d{6}Z__[A-Za-z0-9_]+)")
 
-# Torrents donde los libros van dentro de .tar/.zip: no se pueden elegir sueltos.
-# (Los zlib antiguos «pilimi-zlib-…» NO: traen archivos sueltos nombrados con el id de zlib.)
+# Torrents where books live inside .tar/.zip: they can't be picked individually.
+# (Old zlib torrents "pilimi-zlib-…" do NOT: they have loose files named by zlib id.)
 CONTENEDORES = ("managed_by_aa/zlib/pilimi-zlib2", "managed_by_aa/ia/annas-archive-ia-", "external/scihub/")
-# Torrents cuyos archivos se llaman por el id de zlib (p. ej. pilimi-zlib-5640000-5659999/5659928).
+# Torrents whose files are named by zlib id (e.g. pilimi-zlib-5640000-5659999/5659928).
 POR_ID_ZLIB = "managed_by_aa/zlib/pilimi-zlib-"
 
 
@@ -65,7 +65,7 @@ def es_contenedor(ruta):
 
 
 def norm(s):
-    """minúsculas y sin acentos, para comparar texto."""
+    """lowercase and without accents, for comparing text."""
     s = unicodedata.normalize("NFKD", s or "")
     return "".join(c for c in s if not unicodedata.combining(c)).lower()
 
@@ -86,7 +86,7 @@ def salida_utf8():
             pass
 
 
-# ----------------------------------------------------------------------------- lectura del catálogo
+# ----------------------------------------------------------------------------- catalog reading
 
 def abrir(ruta):
     if ruta.endswith(".gz"):
@@ -99,7 +99,7 @@ def abrir(ruta):
             return io.TextIOWrapper(r, encoding="utf-8", errors="replace")
         except ImportError:
             if not shutil.which("zstd"):
-                sys.exit("Para leer catálogos .zst instala:  pip install zstandard")
+                sys.exit("To read .zst catalogs install:  pip install zstandard")
             p = subprocess.Popen(["zstd", "-dc", ruta], stdout=subprocess.PIPE)
             return io.TextIOWrapper(p.stdout, encoding="utf-8", errors="replace")
     return open(ruta, "r", encoding="utf-8", errors="replace")
@@ -110,10 +110,10 @@ def archivos_catalogo(ruta):
         fs = sorted(os.path.join(ruta, f) for f in os.listdir(ruta)
                     if re.search(r"\.tsv(\.gz|\.zst)?$", f))
         if not fs:
-            sys.exit(f"No hay archivos .tsv/.tsv.gz/.tsv.zst en {ruta}")
+            sys.exit(f"No .tsv/.tsv.gz/.tsv.zst files in {ruta}")
         return fs
     if not os.path.exists(ruta):
-        sys.exit(f"No existe el catálogo {ruta}. Usa --catalogo CARPETA")
+        sys.exit(f"Catalog {ruta} does not exist. Use --catalog FOLDER")
     return [ruta]
 
 
@@ -122,7 +122,7 @@ def es_db(ruta):
 
 
 def buscar_catalogo(ruta):
-    """Devuelve la ruta de catálogo a usar: catalogo.db si existe, si no la carpeta de TSV."""
+    """Return the catalog path to use: catalogo.db if it exists, otherwise the TSV folder."""
     if os.path.isdir(ruta) and os.path.isfile(os.path.join(ruta, "catalogo.db")):
         return os.path.join(ruta, "catalogo.db")
     return ruta
@@ -141,10 +141,10 @@ def buscar_catalogo(ruta):
 
 
 def leer_catalogo(ruta, progreso=True):
-    """Genera listas de columnas (ver COLS)."""
+    """Yield lists of columns (see COLS)."""
     ruta = buscar_catalogo(ruta)
     if es_db(ruta):
-        from unburned_privado import leer_db  # leer la base es parte del servidor
+        from unburned_privado import leer_db  # reading the DB is part of the server
         for c in leer_db(ruta, progreso):
             c[I["tamano"]] = str(c[I["tamano"]] or "")
             yield c
@@ -161,7 +161,7 @@ def leer_catalogo(ruta, progreso=True):
                     c += [""] * (len(COLS) - len(c))
                 total += 1
                 if progreso and total % 500000 == 0:
-                    print(f"  ... {total:,} registros leídos (archivo {k}/{len(fs)})", end="\r", file=sys.stderr)
+                    print(f"  ... {total:,} records read (file {k}/{len(fs)})", end="\r", file=sys.stderr)
                 yield c
     if progreso:
         print(" " * 70, end="\r", file=sys.stderr)
@@ -174,17 +174,17 @@ def entero(s):
         return None
 
 
-# ----------------------------------------------------------------------------- reglas
+# ----------------------------------------------------------------------------- rules
 
 REGLAS_EJEMPLO = {
     "_ayuda": [
-        "Un archivo se baja si cumple ALGUNA regla de 'incluir' (si 'incluir' está vacío: todo)",
-        "y NO cumple ninguna de 'excluir'. Lo que cumpla 'siempre' se baja pase lo que pase.",
-        "Dentro de una regla, todas las condiciones tienen que cumplirse a la vez.",
-        "Condiciones: tipo, idioma, formato, autor, titulo, editorial, serie, texto, isbn, md5,",
+        "A file is downloaded if it matches ANY 'incluir' rule (if 'incluir' is empty: everything)",
+        "and matches none of 'excluir'. Anything matching 'siempre' is downloaded no matter what.",
+        "Within a rule, all conditions must be met at once.",
+        "Conditions: tipo, idioma, formato, autor, titulo, editorial, serie, texto, isbn, md5,",
         "md5_archivo, coleccion, torrent, anio_min, anio_max, tamano_min_mb, tamano_max_mb.",
-        "Texto: sin distinguir mayúsculas ni acentos; basta con que contenga lo escrito. En 'texto', todas las palabras en cualquier orden.",
-        "Tipos: ficcion, no_ficcion, libro, comic, revista, norma, partitura, articulo, audiolibro, otro.",
+        "Text: case- and accent-insensitive; containing the text is enough. In 'texto', all words in any order.",
+        "Types: ficcion, no_ficcion, libro, comic, revista, norma, partitura, articulo, audiolibro, otro.",
     ],
     "incluir": [
         {"tipo": ["ficcion", "no_ficcion", "libro"], "idioma": ["es", "en"], "formato": ["epub", "pdf", "mobi", "azw3"]},
@@ -240,7 +240,7 @@ def _texto_genero(c):
 class Regla:
     def __init__(self, d, base=".", permitir_archivos=True):
         if not isinstance(d, dict):
-            raise ValueError("cada regla debe ser un objeto {condición: valor}")
+            raise ValueError("each rule must be an object {condition: value}")
         self.chk = []
         lst = lambda v: v if isinstance(v, list) else [v]
         for k, v in d.items():
@@ -273,12 +273,12 @@ class Regla:
                     s = {x.lower() for x in lst(v)}
                 else:
                     if not permitir_archivos:
-                        raise ValueError("md5_archivo no se admite aquí; manda la lista en 'md5'")
+                        raise ValueError("md5_archivo isn't allowed here; send the list in 'md5'")
                     s = set()
                     for ruta in lst(v):
                         p = ruta if os.path.isabs(ruta) else os.path.join(base, ruta)
                         if not os.path.exists(p):
-                            print(f"AVISO: no existe {p}; esa regla no seleccionará nada.", file=sys.stderr)
+                            print(f"WARNING: {p} does not exist; that rule will not select anything.", file=sys.stderr)
                             continue
                         with open(p, encoding="utf-8") as fh:
                             s |= {m.lower() for m in MD5_RE.findall(fh.read())}
@@ -309,7 +309,7 @@ class Regla:
                 op = (lambda a, b: a >= b) if k == "tamano_min_mb" else (lambda a, b: a <= b)
                 self.chk.append(lambda c, lim=lim, op=op: c[I["tamano"]].isdigit() and op(int(c[I["tamano"]]), lim))
             else:
-                raise ValueError(f"Condición desconocida en reglas: '{k}'")
+                raise ValueError(f"Unknown condition in rules: '{k}'")
         self.d = d
 
     def cumple(self, c):
@@ -317,7 +317,7 @@ class Regla:
 
 
 class Reglas:
-    """Si 'incluir' está vacío: todo, salvo que haya reglas 'siempre' (entonces solo eso)."""
+    """If 'incluir' is empty: everything, unless there are 'siempre' rules (then only those)."""
     def __init__(self, fuente, base=None, permitir_archivos=True):
         if isinstance(fuente, dict):
             d = fuente
@@ -343,13 +343,13 @@ class Reglas:
 
 def cmd_ejemplo(a):
     if os.path.exists(a.salida) and not a.forzar:
-        sys.exit(f"{a.salida} ya existe (usa --forzar para sobrescribir)")
+        sys.exit(f"{a.salida} already exists (use --forzar to overwrite)")
     with open(a.salida, "w", encoding="utf-8") as fh:
         json.dump(REGLAS_EJEMPLO, fh, indent=2, ensure_ascii=False)
-    print(f"Escrito {a.salida}. Edítalo a tu gusto.")
+    print(f"Wrote {a.salida}. Edit it to your taste.")
 
 
-# ----------------------------------------------------------------------------- buscar
+# ----------------------------------------------------------------------------- search
 
 
 
@@ -357,7 +357,7 @@ def cmd_ejemplo(a):
 
 def cargar_torrents(ruta):
     if not ruta or not os.path.exists(ruta):
-        print("AVISO: sin torrents.json no puedo saber magnets ni seeders (usa --torrents).", file=sys.stderr)
+        print("WARNING: without torrents.json I can't know magnets or seeders (use --torrents).", file=sys.stderr)
         return {}
     op = gzip.open if ruta.endswith(".gz") else open
     with op(ruta, "rt", encoding="utf-8") as fh:
@@ -379,7 +379,7 @@ def cargar_torrents(ruta):
 
 
 
-# ----------------------------------------------------------------------------- plan rápido con SQL
+# ----------------------------------------------------------------------------- fast plan with SQL
 
 
 
@@ -394,7 +394,7 @@ def clave_de(nombre):
     return m.group(1).lower() if m else None
 
 
-# ----------------------------------------------------------------------------- inventario y resumen
+# ----------------------------------------------------------------------------- inventory and summary
 
 def cmd_inventario(a):
     en_disco = {}
@@ -404,7 +404,7 @@ def cmd_inventario(a):
             p = os.path.join(raiz, n)
             if k:
                 en_disco.setdefault(k, []).append(p)
-    print(f"{sum(len(v) for v in en_disco.values()):,} archivos reconocibles en {a.carpeta}. Buscando en el catálogo...")
+    print(f"{sum(len(v) for v in en_disco.values()):,} recognizable files. Looking them up in the catalog...")
     filas, vistos = [], set()
     for c in leer_catalogo(a.catalogo):
         ks = [c[I["md5"]]] + [x for x in c[I["aacids"]].split(",") if x]
@@ -417,7 +417,7 @@ def cmd_inventario(a):
     for k, ps in en_disco.items():
         if k not in vistos:
             for p in ps:
-                filas.append(["", "", "", "", "", "(sin metadatos)", os.path.getsize(p), k, p])
+                filas.append(["", "", "", "", "", "(no metadata)", os.path.getsize(p), k, p])
     por = {}
     for f in filas:
         e = por.setdefault(f[5], [0, 0]); e[0] += 1; e[1] += f[6]
@@ -427,7 +427,7 @@ def cmd_inventario(a):
         w = csv.writer(fh)
         w.writerow(["titulo", "autor", "anio", "idiomas", "formato", "tipo", "tamano", "md5", "ruta"])
         w.writerows(filas)
-    print(f"Inventario en {a.csv}")
+    print(f"Inventory saved to {a.csv}")
 
 
 
@@ -435,59 +435,90 @@ def cmd_inventario(a):
 # ----------------------------------------------------------------------------- CLI
 
 def _privado(nombre):
-    """Los comandos del servidor (preparar, buscar, plan, resumen) viven en la parte privada."""
+    """Server commands (preparar, buscar, plan, resumen) live in the private part."""
     try:
         return getattr(__import__("unburned_privado"), nombre)
     except ImportError:
-        sys.exit("Ese comando es del servidor del catálogo y no viene en el programa público. "
-                 "Usa la interfaz (Unburned.bat / unburned.sh).")
+        sys.exit("That command belongs to the catalog server and is not in the public program. "
+                 "Use the interface (Unburned.bat / unburned.sh).")
+
+
+LEGACY_CLI = {
+    "buscar": "search", "preparar": "prepare", "ejemplo": "example",
+    "resumen": "summary", "inventario": "inventory",
+    "--catalogo": "--catalog", "--autor": "--author", "--titulo": "--title",
+    "--editorial": "--publisher", "--serie": "--series", "--idioma": "--language",
+    "--formato": "--format", "--tipo": "--type", "--coleccion": "--collection",
+    "--guardar": "--save", "--origen": "--source", "--destino": "--output",
+    "--fecha-indice": "--index-date", "--forzar": "--force", "--puerto": "--port",
+    "--no-abrir": "--no-browser", "--reglas": "--rules", "--salida": "--output",
+    "--contenedores": "--packages", "--carpeta": "--folder",
+}
+
+
+def _cli_args(argv):
+    """Accept legacy option/subcommand names while exposing the English CLI."""
+    out = []
+    for arg in argv:
+        name, eq, value = arg.partition("=")
+        name = LEGACY_CLI.get(name, name)
+        out.append(name + eq + value)
+    return out
 
 
 def main():
     salida_utf8()
-    p = argparse.ArgumentParser(description="The Unburned (proyecto independiente): de los torrents públicos de libros, baja solo lo que te interesa.")
-    p.add_argument("--catalogo", default="catalogo", help="carpeta o archivo .tsv(.gz/.zst) del índice (por defecto ./catalogo)")
+    p = argparse.ArgumentParser(description="The Unburned (independent project): from public book torrents, downloads only what interests you.")
+    p.add_argument("--catalog", dest="catalogo", default="catalogo", metavar="FOLDER",
+                   help="folder or .tsv(.gz/.zst) file of the index (default ./catalogo)")
     s = p.add_subparsers(dest="cmd", required=True)
 
-    x = s.add_parser("buscar", help="buscar en el catálogo y guardar lo que te guste")
-    x.add_argument("texto", nargs="*", help="busca en título, autor, editorial y serie")
-    for k in ("autor", "titulo", "editorial", "serie", "isbn", "idioma", "formato", "tipo", "coleccion"):
-        x.add_argument("--" + k)
+    x = s.add_parser("search", help="search the catalog and save what you like")
+    x.add_argument("texto", nargs="*", metavar="TEXT", help="search title, author, publisher and series")
+    for dest, flag, meta in (("autor", "--author", "AUTHOR"), ("titulo", "--title", "TITLE"),
+                             ("editorial", "--publisher", "PUBLISHER"), ("serie", "--series", "SERIES"),
+                             ("isbn", "--isbn", "ISBN"), ("idioma", "--language", "LANGUAGE"),
+                             ("formato", "--format", "FORMAT"), ("tipo", "--type", "TYPE"),
+                             ("coleccion", "--collection", "COLLECTION")):
+        x.add_argument(flag, dest=dest, metavar=meta)
     x.add_argument("--max", type=int, default=50)
-    x.add_argument("--guardar", metavar="LISTA.txt", help="añadir los md5 encontrados a este archivo")
+    x.add_argument("--save", dest="guardar", metavar="LIST.txt", help="append the md5s found to this file")
     x.set_defaults(f=lambda a: _privado("cmd_buscar")(a))
 
-    x = s.add_parser("preparar", help="convertir el catálogo TSV en catalogo.db (búsquedas instantáneas)")
-    x.add_argument("origen", nargs="?", default="catalogo", help="carpeta con los .tsv/.tsv.zst")
-    x.add_argument("--destino", help="por defecto ORIGEN/catalogo.db")
-    x.add_argument("--cache-mb", type=int, default=1500, help="memoria para SQLite durante la carga")
-    x.add_argument("--fecha-indice", default="2026-02-08", help="fecha del volcado de origen")
-    x.add_argument("--forzar", action="store_true"); x.set_defaults(f=lambda a: _privado("cmd_preparar")(a))
+    x = s.add_parser("prepare", help="convert the TSV catalog into a searchable SQLite database")
+    x.add_argument("origen", nargs="?", default="catalogo", metavar="FOLDER", help="folder with the .tsv/.tsv.zst files")
+    x.add_argument("--output", dest="destino", metavar="FILE", help="defaults to FOLDER/catalogo.db")
+    x.add_argument("--cache-mb", type=int, default=1500, help="memory for SQLite during loading")
+    x.add_argument("--index-date", dest="fecha_indice", default="2026-02-08", metavar="DATE", help="date of the source dump")
+    x.add_argument("--force", dest="forzar", action="store_true"); x.set_defaults(f=lambda a: _privado("cmd_preparar")(a))
 
-    x = s.add_parser("gui", help="abrir la interfaz gráfica en el navegador")
-    x.add_argument("--puerto", type=int, default=8765)
-    x.add_argument("--no-abrir", action="store_true", help="no abrir el navegador")
+    x = s.add_parser("gui", help="open the graphical interface in the browser")
+    x.add_argument("--port", dest="puerto", type=int, default=8765, metavar="PORT")
+    x.add_argument("--no-browser", dest="no_abrir", action="store_true", help="do not open the browser")
     x.set_defaults(f=lambda a: __import__("unburned").iniciar(a.puerto, not a.no_abrir))
 
-    x = s.add_parser("ejemplo", help="crear reglas.json de ejemplo")
-    x.add_argument("salida", nargs="?", default="reglas.json"); x.add_argument("--forzar", action="store_true")
+    x = s.add_parser("example", help="create a sample reglas.json")
+    x.add_argument("salida", nargs="?", default="reglas.json", metavar="FILE")
+    x.add_argument("--force", dest="forzar", action="store_true")
     x.set_defaults(f=cmd_ejemplo)
 
-    x = s.add_parser("resumen", help="qué hay en el catálogo (o lo que cumple tus reglas)")
-    x.add_argument("--reglas"); x.add_argument("--top", type=int, default=15); x.set_defaults(f=lambda a: _privado("cmd_resumen")(a))
+    x = s.add_parser("summary", help="what is in the catalog (or what matches your rules)")
+    x.add_argument("--rules", dest="reglas", metavar="RULES"); x.add_argument("--top", type=int, default=15)
+    x.set_defaults(f=lambda a: _privado("cmd_resumen")(a))
 
-    x = s.add_parser("plan", help="calcular qué torrents y archivos bajar")
-    x.add_argument("--reglas", default="reglas.json")
-    x.add_argument("--torrents", default="torrents.json", help="torrents.json de Anna's Archive (.json o .json.gz)")
-    x.add_argument("--salida", "-o", default="plan.json")
-    x.add_argument("--csv", help="guardar también la lista de archivos elegidos")
-    x.add_argument("--contenedores", action="store_true", help="incluir paquetes .tar/.zip completos")
+    x = s.add_parser("plan", help="work out which torrents and files to download")
+    x.add_argument("--rules", dest="reglas", default="reglas.json", metavar="RULES")
+    x.add_argument("--torrents", default="torrents.json", help="Anna's Archive torrents.json (.json or .json.gz)")
+    x.add_argument("--output", "-o", dest="salida", default="plan.json", metavar="FILE")
+    x.add_argument("--csv", help="also save the list of chosen files")
+    x.add_argument("--packages", dest="contenedores", action="store_true", help="include whole .tar/.zip packages")
     x.set_defaults(f=lambda a: _privado("cmd_plan")(a))
 
-    x = s.add_parser("inventario", help="qué tengo ya en disco (CSV)")
-    x.add_argument("carpeta"); x.add_argument("--csv", default="inventario.csv"); x.set_defaults(f=cmd_inventario)
+    x = s.add_parser("inventory", help="what I already have on disk (CSV)")
+    x.add_argument("carpeta", metavar="FOLDER"); x.add_argument("--csv", default="inventario.csv")
+    x.set_defaults(f=cmd_inventario)
 
-    a = p.parse_args()
+    a = p.parse_args(_cli_args(sys.argv[1:]))
     try:
         a.f(a)
     except ValueError as e:

@@ -110,7 +110,7 @@ input:not([type=checkbox]):focus,select:focus{outline:none;border-color:var(--az
 input[type=checkbox]{accent-color:var(--azul);width:15px;height:15px;vertical-align:-2px}
 .enlace{background:none;border:0;color:var(--azul);cursor:pointer;padding:0;font-size:13px}
 .enlace:hover{text-decoration:underline}
-/* ayuda emergente: icono «?» con el texto en data-texto */
+/* tooltip: “?” icon showing the text in data-texto */
 .info{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--linea2);color:var(--suave);font-size:11.5px;font-weight:700;cursor:help;vertical-align:2px;margin-left:5px;border:1px solid var(--linea);position:relative;font-style:normal}
 .info:hover,.info:focus{background:var(--azul-claro);color:var(--azul);outline:none}
 .info::after{content:attr(data-texto);position:absolute;left:-10px;bottom:calc(100% + 8px);width:max-content;max-width:min(300px,76vw);background:#111827;color:#f9fafb;font-size:12.5px;font-weight:400;line-height:1.45;padding:8px 11px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.22);display:none;pointer-events:none;z-index:20;text-align:left;white-space:normal;letter-spacing:0}
@@ -201,7 +201,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .textodesc{white-space:pre-line;font-size:14.5px;color:#374151;max-height:280px;overflow:auto}
 .barra-prog{height:7px;background:#e5e7eb;border-radius:999px;overflow:hidden;min-width:90px}
 .barra-prog i{display:block;height:100%;background:var(--azul);border-radius:999px}
-/* otras páginas */
+/* other pages */
 .intro{margin:0 0 16px;max-width:760px}
 .seccion{margin-bottom:16px}
 .regla{border:1px solid var(--linea);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--raya)}
@@ -293,7 +293,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 #lec-marco{flex:1;border:0;background:#fff;width:100%}
 :root[data-tema="oscuro"] #lec-marco{background:#15171c}
 #lec-img{max-width:100%;max-height:100%;object-fit:contain;margin:auto}
-/* ---------- modo oscuro (automático o forzado con el botón) ---------- */
+/* ---------- dark mode (automatic or forced with the button) ---------- */
 :root[data-tema="oscuro"]{
   --fondo:#0f1115; --papel:#171a21; --tinta:#e5e7eb; --suave:#9ca3af; --tenue:#6b7280; --linea:#2a2f3a; --linea2:#1f232c;
   --azul:#60a5fa; --azul-osc:#3b82f6; --azul-claro:#1e293b; --verde:#4ade80; --verde-claro:#14301f; --rojo:#f87171; --rojo-claro:#3b1717;
@@ -313,7 +313,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 :root[data-tema="oscuro"] .modal{background:rgba(0,0,0,.65)}
 :root[data-tema="oscuro"] .log{background:#0b0d11;border:1px solid var(--linea)}
 :root[data-tema="oscuro"] .toast{background:#374151}
-/* si no cabe en una línea: logo y botones arriba, menú completo abajo (nunca los botones sueltos en otra línea) */
+/* if it doesn't fit on one line: logo and buttons on top, full menu below (never stray buttons on another line) */
 @media (max-width:1400px){.barra{flex-wrap:wrap;row-gap:6px} nav{order:3;width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:1.5s!important}}
 @media (max-width:820px){
@@ -333,10 +333,10 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .adoptar h3{margin:0 0 4px}.adop-item{margin-top:10px}.adop-item>.chip{margin-bottom:4px;display:inline-block}
 #motor table{margin-top:6px}
 #adoptar:empty{display:none}
-/* tablas de descargas: columnas fijas para que no bailen cuando cambian las velocidades */
+/* download tables: fixed columns so they don't jump when speeds change */
 table.fija{table-layout:fixed;width:100%}
 table.fija td,table.fija th{font-variant-numeric:tabular-nums;vertical-align:top}
-/* y alto fijo: cada dato en UNA línea (lo que no cabe se corta con «…» y se ve entero al pasar el ratón) */
+/* and fixed height: each fact on ONE line (whatever does not fit is cut with “…” and shown in full on hover) */
 table.fija td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:44px}
 table.fija td>div,table.fija td>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 table.fija td.num,table.fija th.num{white-space:nowrap}
@@ -345,7 +345,7 @@ table.fija th:nth-child(3),table.fija th:nth-child(4){width:9%}
 table.fija th:nth-child(5){width:10%}
 table.t-motor th:nth-child(6){width:13%}
 table.t-motor th:nth-child(6){width:11%}
-/* ajustes: secciones con identidad visual */
+/* settings: sections with visual identity */
 #p-ajustes{max-width:760px;margin:0 auto}
 .set-hero{display:flex;align-items:flex-start;gap:13px;margin:2px 0 14px}
 .set-hero-ico{width:42px;height:42px;border-radius:12px;background:var(--azul-claro);color:var(--azul);display:flex;align-items:center;justify-content:center;flex:none;border:1px solid var(--linea)}
@@ -502,7 +502,7 @@ table.t-motor th:nth-child(6){width:11%}
   color-scheme:dark;
 }
 
-/* fondo: campo de color suave y grano fino, fijos detrás de todo */
+/* background: soft color field and fine grain, fixed behind everything */
 html{background:var(--fondo);scroll-padding-top:96px}
 body{min-height:100dvh;background:transparent;letter-spacing:-.005em;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 body::before{content:"";position:fixed;inset:-25%;z-index:-2;pointer-events:none;
@@ -544,7 +544,7 @@ header{position:sticky;top:0;z-index:35;padding:10px 14px 0;background:transpare
 #language{width:auto;min-width:0;padding:7px 8px;font-size:12.5px;border-radius:999px;background:var(--gris-btn);border:1px solid var(--vidrio-borde-fino);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
 #language:focus{box-shadow:0 0 0 4px var(--anillo)}
 
-/* navegación de escritorio */
+/* desktop navigation */
 #nav{display:flex;align-items:center;gap:2px;order:0;width:auto;margin:0;padding:3px;border-radius:999px;
   background:rgba(125,145,185,.09);border:1px solid var(--vidrio-borde-fino);overflow:visible;flex-wrap:nowrap}
 :root[data-tema="oscuro"] #nav{background:rgba(255,255,255,.05)}
@@ -559,7 +559,7 @@ header{position:sticky;top:0;z-index:35;padding:10px 14px 0;background:transpare
 
 main{max-width:1320px;padding:20px 16px 90px}
 
-/* superficies de vidrio */
+/* glass surfaces */
 .caja,.set-actions,.gu-cifra,.gu-t,.torr,.gu-priv,.set-sub,.relay-panel,.adoptar,.regla,.vol-mode,.drive-row,.set-card{
   background:var(--vidrio);backdrop-filter:var(--vidrio-blur);-webkit-backdrop-filter:var(--vidrio-blur);
   border:1px solid var(--vidrio-borde);border-radius:20px;box-shadow:var(--vidrio-sombra-suave)}
@@ -572,7 +572,7 @@ main{max-width:1320px;padding:20px 16px 90px}
 .vol-mode.activo{border-color:var(--azul);box-shadow:0 0 0 4px var(--azul-claro),var(--vidrio-brillo)}
 .drive-row.actual{border-color:var(--azul);background:var(--azul-claro)}
 
-/* barra de búsqueda y pestañas */
+/* search bar and tabs */
 .busca{border-radius:999px;background:var(--vidrio-fuerte);border:1px solid var(--vidrio-borde);box-shadow:var(--vidrio-sombra);
   backdrop-filter:var(--vidrio-blur-fuerte);-webkit-backdrop-filter:var(--vidrio-blur-fuerte);padding:5px;gap:4px;align-items:center;overflow:hidden}
 .busca input{border-radius:999px;border:0;background:transparent;box-shadow:none;font-size:17px;padding:11px 16px 11px 44px}
@@ -583,7 +583,7 @@ main{max-width:1320px;padding:20px 16px 90px}
 .pestanas button{border-radius:999px;border:0;padding:7px 14px;margin:0;font-size:13.5px;color:var(--suave);border-bottom:0;transition:background .16s,color .16s,box-shadow .16s}
 .pestanas button.activo{background:var(--nav-activo);color:var(--azul);box-shadow:0 2px 8px rgba(38,56,110,.12);border-bottom-color:transparent}
 
-/* rejilla de resultados */
+/* results grid */
 .rejilla{grid-template-columns:220px 1fr;gap:26px}
 aside{padding:14px;border-radius:20px;background:var(--vidrio);border:1px solid var(--vidrio-borde);
   backdrop-filter:var(--vidrio-blur);-webkit-backdrop-filter:var(--vidrio-blur);box-shadow:var(--vidrio-sombra-suave);
@@ -635,7 +635,7 @@ input[type=checkbox]{accent-color:var(--azul)}
 .seg button.activo{background:linear-gradient(135deg,#4f8ff7,#2563eb);color:#fff;box-shadow:0 2px 8px rgba(37,99,235,.3)}
 .enlace{color:var(--azul);font-weight:600}
 
-/* estantería */
+/* shelf */
 .estante{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:24px 18px}
 .libro .tapa{border-radius:10px;box-shadow:0 8px 20px rgba(15,30,70,.18),inset 0 0 0 1px rgba(255,255,255,.25);
   transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s}
@@ -753,7 +753,70 @@ table.rayas tr:hover{background:var(--azul-claro)}
   .pestanas button{padding:9px 15px}
 }
 
-/* sin backdrop-filter: cristal más opaco, mismo orden */
+
+/* ---- PWA: skeletons, installed mode and title-bar overlays ---- */
+.esqueleto{display:block;position:relative;overflow:hidden;background:var(--linea2);border-radius:999px}
+.esqueleto::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:brillo 1.35s ease-in-out infinite}
+:root[data-tema="oscuro"] .esqueleto::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.09),transparent)}
+@keyframes brillo{to{transform:translateX(100%)}}
+.esq-lista{display:grid;gap:10px}
+.esq-fila{display:flex;gap:16px;padding:12px 14px;border:1px solid var(--vidrio-borde);border-radius:20px;background:var(--vidrio);
+  backdrop-filter:var(--vidrio-blur);-webkit-backdrop-filter:var(--vidrio-blur);box-shadow:var(--vidrio-sombra-suave)}
+.esq-tapa{flex:0 0 96px;width:96px;height:144px;border-radius:8px}
+.esq-cuerpo{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;padding:4px 0}
+.esq-linea{height:12px;width:100%}
+.esq-sec{width:38%;height:11px}
+.esq-tit{width:64%;height:20px}
+.esq-desc{width:92%}
+.esq-corta{width:64%}
+.esq-acc{flex:0 0 86px;display:flex;flex-direction:column;gap:7px;padding-top:4px}
+.esq-btn{height:32px}
+.esq-mis{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:24px 18px}
+.esq-libro{display:flex;flex-direction:column;gap:8px;min-width:0}
+.esq-libro .esq-tapa{width:100%;height:auto;aspect-ratio:2/3;flex:none}
+.esq-ficha{display:grid;grid-template-columns:1fr 220px;gap:28px}
+.esq-ficha-txt{display:flex;flex-direction:column;gap:12px;min-width:0}
+.esq-ficha-tapa{display:block;width:220px;height:330px;border-radius:8px}
+.esq-ficha-tit{width:74%;height:30px}
+.esq-ficha-sub{width:44%;height:14px}
+.esq-ficha-bloque{width:100%;max-width:330px;height:40px;margin:6px 0;border-radius:999px}
+.esq-ficha-desc{width:94%}
+@media (max-width:1100px){
+  .esq-ficha{grid-template-columns:1fr}
+  .esq-ficha-txt{order:2}
+  .esq-ficha > div:last-child{order:1}
+  .esq-ficha-tapa{width:min(220px,58vw);height:auto;aspect-ratio:2/3;margin:0 auto}
+}
+@media (max-width:820px){
+  .esq-fila{flex-wrap:wrap}
+  .esq-tapa{flex-basis:72px;width:72px;height:108px}
+  .esq-acc{flex:1 1 100%;flex-direction:row;padding-top:0}
+  .esq-acc .esq-btn{flex:1;height:34px}
+}
+@media (max-width:640px){
+  .esq-mis{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:20px 12px}
+}
+@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay){
+  .pie{display:none}
+  #set-pwa{display:none!important}
+  header{padding-top:4px}
+  .barra{padding:6px 10px 6px 12px}
+  main{padding-bottom:28px}
+}
+@media (display-mode: standalone) and (max-width:1100px), (display-mode: minimal-ui) and (max-width:1100px), (display-mode: window-controls-overlay) and (max-width:1100px){
+  header{padding:max(4px, env(safe-area-inset-top)) 10px 0}
+  .barra{padding:7px 10px 7px 12px}
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  main{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+}
+@media (display-mode: window-controls-overlay){
+  header{padding-top:env(titlebar-area-y, 0px);padding-left:env(titlebar-area-x, 0px);
+    padding-right:calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))}
+  .barra{max-width:none;width:auto;min-height:env(titlebar-area-height, 0px);-webkit-app-region:drag;app-region:drag}
+  .barra > *{-webkit-app-region:no-drag;app-region:no-drag}
+}
+
+/* no backdrop-filter: more opaque glass, same order */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   :root{--vidrio:rgba(255,255,255,.88);--vidrio-fuerte:rgba(255,255,255,.94);--papel:rgba(255,255,255,.88)}
   :root[data-tema="oscuro"]{--vidrio:rgba(18,25,44,.92);--vidrio-fuerte:rgba(20,28,50,.96);--papel:rgba(20,27,45,.92)}
@@ -789,15 +852,15 @@ table.rayas tr:hover{background:var(--azul-claro)}
   </nav>
   <div class="derecha">
     <div class="estado" id="estado"><span class="punto"></span>…</div>
-    <a class="pastilla local" id="estado-motor" href="#volunteer"><span class="punto"></span><span class="txt" data-t="motor.estado">Engine</span></a>
+    <a class="pastilla local" id="estado-motor" href="#volunteer"><span class="punto"></span><span class="txt" data-t="motor.estado">Built-in engine</span></a>
     <a class="icono-btn local" href="#settings" data-p="ajustes" data-tt="nav.ajustes" data-tip="nav.ajustes">⚙</a>
     <button class="icono-btn local" id="ayuda" type="button" data-tt="bv.ayuda">?</button>
     <button class="icono-btn" id="tema" type="button" data-tt="tema.etiqueta"></button>
     <button class="icono-btn instalar-btn oculto" id="instalar" type="button" data-tt="pwa.instalar" data-tip="pwa.instalar" aria-label="Install app"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/></svg></button>
-    <select id="language" title="Language / Idioma"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+    <select id="language" title="Language"><option value="en">English</option><option value="pt">Português</option></select>
   </div>
 </div></header>
-<div class="update-bar oculto" id="update-bar" role="status"><span id="update-text"></span> <button class="btn pri" id="update-go" type="button"></button> <a id="update-page" target="_blank" rel="noopener" data-t="up.page"></a> <button class="enlace" id="update-later" type="button" data-t="up.later"></button></div>
+<div class="update-bar oculto" id="update-bar" role="status"><span id="update-text"></span> <button class="btn pri" id="update-go" type="button"></button> <a id="update-page" target="_blank" rel="noopener" data-t="up.page">See what changes</a> <button class="enlace" id="update-later" type="button" data-t="up.later">Not now</button></div>
 
 <main>
 <!-- SEARCH & DOWNLOAD -->
@@ -805,9 +868,9 @@ table.rayas tr:hover{background:var(--azul-claro)}
   <div id="p1-search">
   <form class="busca" id="f-buscar">
     <input type="search" id="q" data-tp="buscar.ph" autocomplete="off">
-    <button class="btn pri" data-t="buscar.boton">Buscar</button>
+    <button class="btn pri" data-t="buscar.boton">Search</button>
   </form>
-  <div style="margin-top:6px"><button class="enlace" id="ver-avanzada" type="button" data-t="buscar.avanzada">Búsqueda avanzada</button></div>
+  <div style="margin-top:6px"><button class="enlace" id="ver-avanzada" type="button" data-t="buscar.avanzada">Advanced search</button></div>
   <div class="avanzada oculto" id="avanzada">
     <input type="text" id="a-autor" data-tp="campo.autor">
     <input type="text" id="a-titulo" data-tp="campo.titulo">
@@ -816,21 +879,21 @@ table.rayas tr:hover{background:var(--azul-claro)}
     <input type="text" id="a-isbn" data-tp="campo.isbn">
   </div>
   <div class="pestanas" id="pestanas">
-    <button type="button" data-pest="todo" class="activo" data-t="pest.todo">Todo</button>
-    <button type="button" data-pest="libros" data-t="pest.libros">Libros</button>
-    <button type="button" data-pest="articulos" data-t="pest.articulos">Artículos científicos</button>
-    <button type="button" data-pest="comics" data-t="pest.comics">Cómics y revistas</button>
+    <button type="button" data-pest="todo" class="activo" data-t="pest.todo">All</button>
+    <button type="button" data-pest="libros" data-t="pest.libros">Books</button>
+    <button type="button" data-pest="articulos" data-t="pest.articulos">Journal articles</button>
+    <button type="button" data-pest="comics" data-t="pest.comics">Comics & magazines</button>
   </div>
   <div class="rejilla">
     <aside>
-      <h4 data-t="buscar.orden">Ordenar</h4>
+      <h4 data-t="buscar.orden">Sort</h4>
       <select id="orden">
-        <option value="relevancia" data-t="orden.relevancia">Más relevantes</option><option value="seeders" data-t="orden.seeders">Más seeders</option>
-        <option value="seeders_asc" data-t="orden.seeders_asc">Menos seeders</option><option value="nuevos" data-t="orden.nuevos">Más nuevos</option>
-        <option value="antiguos" data-t="orden.antiguos">Más antiguos</option><option value="grandes" data-t="orden.grandes">Más grandes</option>
-        <option value="pequenos" data-t="orden.pequenos">Más pequeños</option></select>
-      <h4 data-t="buscar.vista">Mostrar</h4>
-      <select id="vista"><option value="lista" data-t="vista.lista">Lista</option><option value="tabla" data-t="vista.tabla">Tabla</option></select>
+        <option value="relevancia" data-t="orden.relevancia">Most relevant</option><option value="seeders" data-t="orden.seeders">Most seeders</option>
+        <option value="seeders_asc" data-t="orden.seeders_asc">Fewest seeders</option><option value="nuevos" data-t="orden.nuevos">Newest</option>
+        <option value="antiguos" data-t="orden.antiguos">Oldest</option><option value="grandes" data-t="orden.grandes">Largest</option>
+        <option value="pequenos" data-t="orden.pequenos">Smallest</option></select>
+      <h4 data-t="buscar.vista">Display</h4>
+      <select id="vista"><option value="lista" data-t="vista.lista">List</option><option value="tabla" data-t="vista.tabla">Table</option></select>
       <div id="facetas"></div>
     </aside>
     <div>
@@ -842,26 +905,26 @@ table.rayas tr:hover{background:var(--azul-claro)}
   </div>
   <div id="p1-library" class="oculto">
     <div class="mis-cab">
-      <h1 data-t="nav.mis">Mis libros</h1>
+      <h1 data-t="nav.mis">My books</h1>
       <input type="search" id="mis-filtro" data-tp="mis.filtro">
-      <select id="mis-origen"><option value="" data-t="mis.o.todo">Todo</option><option value="motor" data-t="mis.o.motor">Motor propio</option><option value="piezas" data-t="mis.o.piezas">Por piezas</option><option value="donado" data-t="mis.o.donado">Donados</option><option value="carpeta" data-t="mis.o.carpetas">Mis carpetas</option></select>
-      <select id="mis-motivo"><option value="" data-t="mis.m.todo">¿Por qué lo tengo?</option><option value="quiero" data-t="mis.m.quiero">Los que quise</option><option value="reglas" data-t="mis.m.reglas">Por mis reglas</option><option value="extra" data-t="mis.m.extra">Extras</option><option value="donado" data-t="mis.m.donado">Donados</option><option value="carpeta" data-t="mis.m.carpeta">Mis carpetas</option></select>
+      <select id="mis-origen"><option value="" data-t="mis.o.todo">Everything</option><option value="motor" data-t="mis.o.motor">Built-in engine</option><option value="piezas" data-t="mis.o.piezas">By pieces</option><option value="donado" data-t="mis.o.donado">Donated</option><option value="carpeta" data-t="mis.o.carpetas">My folders</option></select>
+      <select id="mis-motivo"><option value="" data-t="mis.m.todo">Why do I have it? (all)</option><option value="quiero" data-t="mis.m.quiero">The ones I wanted</option><option value="reglas" data-t="mis.m.reglas">From my rules</option><option value="extra" data-t="mis.m.extra">Extras (came in the pieces)</option><option value="donado" data-t="mis.m.donado">Donated (whole torrents)</option><option value="carpeta" data-t="mis.m.carpeta">My folders</option></select>
       <select id="mis-formato"></select>
-      <select id="mis-estado"><option value="" data-t="mis.e.todo">Cualquier estado</option><option value="listo" data-t="mis.e.listo">Listos</option><option value="bajando" data-t="mis.e.bajando">Bajando</option></select>
+      <select id="mis-estado"><option value="" data-t="mis.e.todo">Any state</option><option value="listo" data-t="mis.e.listo">Ready</option><option value="bajando" data-t="mis.e.bajando">Downloading</option></select>
       <div class="seg"><button type="button" data-vista-mis="estante" data-tt="mis.v.estante">▦</button><button type="button" data-vista-mis="lista" data-tt="mis.v.lista">☰</button></div>
     </div>
     <div class="mis-bar">
       <span class="gris peq" id="mis-resumen"></span>
       <span style="margin-left:auto"></span>
-      <button class="btn chico" id="mis-carpetas-btn" data-t="mis.carpetas">📁 Mis carpetas</button>
-      <button class="btn chico" id="mis-renombrar" data-t="mis.renombrar" data-tt="mis.renombrar.ayuda">Poner nombres legibles</button>
-      <button class="btn chico" id="mis-csv" data-t="mis.csv">Exportar CSV</button>
-      <button class="btn chico" id="mis-recargar" data-t="mis.actualizar">Actualizar</button>
+      <button class="btn chico" id="mis-carpetas-btn" data-t="mis.carpetas">📁 My folders</button>
+      <button class="btn chico" id="mis-renombrar" data-t="mis.renombrar" data-tt="mis.renombrar.ayuda">Use readable names</button>
+      <button class="btn chico" id="mis-csv" data-t="mis.csv">Export CSV</button>
+      <button class="btn chico" id="mis-recargar" data-t="mis.actualizar">Refresh</button>
     </div>
     <div class="caja oculto" id="mis-carpetas">
-      <p class="gris peq" style="margin-top:0" data-t="mis.carpetas.ayuda"></p>
+      <p class="gris peq" style="margin-top:0" data-t="mis.carpetas.ayuda">Add the folders where you already keep books (your usual library) and they will show up here next to what you download with Unburned.</p>
       <div id="mis-carpetas-lista"></div>
-      <div class="busca" style="margin-top:8px"><input type="text" id="mis-carpeta-nueva" data-tp="inv.ph"><button class="btn pri" id="mis-carpeta-add" data-t="mis.carpeta.add">Añadir</button></div>
+      <div class="busca" style="margin-top:8px"><input type="text" id="mis-carpeta-nueva" data-tp="inv.ph"><button class="btn pri" id="mis-carpeta-add" data-t="mis.carpeta.add">Add</button></div>
     </div>
     <div id="mis-avisos"></div>
     <div id="mis-lista"></div>
@@ -879,24 +942,24 @@ table.rayas tr:hover{background:var(--azul-claro)}
     <span style="margin-left:auto"></span>
     <button class="btn chico" id="lec-ant">◀</button><span id="lec-pos" class="peq gris"></span><button class="btn chico" id="lec-sig">▶</button>
     <span class="lec-tam"><button class="btn chico" id="lec-menos">A−</button><button class="btn chico" id="lec-mas">A+</button></span>
-    <button class="btn chico" id="lec-externo" data-t="mis.abrir_con">Abrir con…</button>
-    <a class="btn chico" id="lec-guardar" download data-t="mis.guardar">Guardar en este equipo</a>
-    <button class="btn chico" id="lec-carpeta" data-t="mis.carpeta">Mostrar en carpeta</button>
+    <button class="btn chico" id="lec-externo" data-t="mis.abrir_con">Open with…</button>
+    <a class="btn chico" id="lec-guardar" download data-t="mis.guardar">Save to this device</a>
+    <button class="btn chico" id="lec-carpeta" data-t="mis.carpeta">Show in folder</button>
   </div>
   <div class="lec-cuerpo"><iframe id="lec-marco" sandbox="" referrerpolicy="no-referrer"></iframe><img id="lec-img" class="oculto" alt=""></div>
 </div>
 
 <!-- ARCHIVE VOLUNTEER -->
 <section id="p-guardo" class="oculto">
-  <div class="gu-cab"><div><h1 data-t="nav.voluntario">Archivo voluntario</h1><p class="gris intro" data-t="vol.intro"></p></div>
-    <a class="btn oculto" id="gu-mapa-todo" href="#" target="_blank" rel="noopener" data-t="gu.mapa_todo">Mapa</a></div>
+  <div class="gu-cab"><div><h1 data-t="nav.voluntario">Archive volunteer</h1><p class="gris intro" data-t="vol.intro">Donate disk space to seed books from the archive and choose what kind of content you prefer to share.</p></div>
+    <a class="btn oculto" id="gu-mapa-todo" href="#" target="_blank" rel="noopener" data-t="gu.mapa_todo">Open the map of every torrent</a></div>
 
   <div class="caja seccion vol-step">
     <div class="vol-step-n">1</div>
-    <h2>💚 <span data-t="don.t">Dona espacio</span></h2>
-    <p class="gris peq" data-t="don.ayuda"></p>
+    <h2>💚 <span data-t="don.t">Donate space</span></h2>
+    <p class="gris peq" data-t="don.ayuda">Tell us how much disk you want to lend. The Unburned gives you the ~1 GB blocks that the fewest people keep from torrents about to be lost, or whole torrents if they fit, and downloads and shares them for you: nothing else to do, just keep it open. Everyone gets a different block, so together we cover everything.</p>
     <div class="vol-space">
-      <label class="peq"><span data-t="don.gb">GB que quieres donar</span><br><input type="number" id="don-gb" min="1" value="100" inputmode="numeric"></label>
+      <label class="peq"><span data-t="don.gb">GB to donate</span><br><input type="number" id="don-gb" min="1" value="100" inputmode="numeric"></label>
       <span class="gris peq" id="don-gb-hint"></span>
     </div>
     <div class="log oculto" id="log"></div>
@@ -904,38 +967,38 @@ table.rayas tr:hover{background:var(--azul-claro)}
 
   <div id="p-reglas" class="caja seccion vol-step">
     <div class="vol-step-n">2</div>
-    <h2 data-t="vol.wizard.t">Qué quieres compartir</h2>
-    <p class="gris peq" data-t="vol.wizard.intro"></p>
+    <h2 data-t="vol.wizard.t">What do you want to share?</h2>
+    <p class="gris peq" data-t="vol.wizard.intro">Choose how we fill that space for you.</p>
     <div class="vol-modes" role="radiogroup">
       <button type="button" class="vol-mode activo" data-mod="auto" role="radio" aria-checked="true">
-        <b data-t="vol.wizard.auto">Elegir por mí</b>
-        <span data-t="vol.wizard.auto.p"></span>
+        <b data-t="vol.wizard.auto">Pick for me</b>
+        <span data-t="vol.wizard.auto.p">We find the torrents that need seeders most and fill your space with them.</span>
       </button>
       <button type="button" class="vol-mode" data-mod="custom" role="radio" aria-checked="false">
-        <b data-t="vol.wizard.custom">Quiero elegir</b>
-        <span data-t="vol.wizard.custom.p"></span>
+        <b data-t="vol.wizard.custom">Let me choose</b>
+        <span data-t="vol.wizard.custom.p">Tell us preferred authors, genres or languages and we prioritize books that match.</span>
       </button>
     </div>
     <div id="vol-custom" class="vol-custom oculto">
-      <label class="vol-field"><span data-t="vol.wizard.authors">Autores preferidos</span>
+      <label class="vol-field"><span data-t="vol.wizard.authors">Preferred authors</span>
         <input type="text" id="vol-authors" autocomplete="off" data-tp="vol.wizard.authors.ph"></label>
-      <div class="vol-field"><span data-t="vol.wizard.genres">Géneros preferidos</span>
+      <div class="vol-field"><span data-t="vol.wizard.genres">Preferred genres</span>
         <div id="vol-genres" class="vol-chips"></div></div>
-      <div class="vol-field"><span data-t="vol.wizard.langs">Idiomas preferidos</span>
+      <div class="vol-field"><span data-t="vol.wizard.langs">Preferred languages</span>
         <div id="vol-langs" class="vol-chips"></div></div>
-      <p class="gris peq" style="margin:0" data-t="vol.wizard.any"></p>
+      <p class="gris peq" style="margin:0" data-t="vol.wizard.any">We prioritize books matching any of your choices. If you pick none, we pick for you.</p>
     </div>
     <label class="vol-nsfw"><input type="checkbox" id="vol-no-adult">
-      <span data-t="vol.wizard.noadult">Excluir colecciones adultas o explícitas (NSFW)</span></label>
-    <p class="gris peq" data-t="vol.wizard.noadult.p"></p>
+      <span data-t="vol.wizard.noadult">Leave out adult or explicit collections (NSFW)</span></label>
+    <p class="gris peq" data-t="vol.wizard.noadult.p">We won't share books from clearly adult, erotic or explicit collections.</p>
     <div class="vol-start-row">
-      <button class="btn pri" id="vol-start" data-t="vol.wizard.start">Empezar a compartir</button>
+      <button class="btn pri" id="vol-start" data-t="vol.wizard.start">Start sharing</button>
       <span id="vol-msg" class="peq gris"></span>
     </div>
   </div>
 
   <div class="caja seccion">
-    <h2><span data-t="vol.motor">Lo que estás compartiendo</span><span class="info" tabindex="0" data-tip="tip.motor">?</span></h2>
+    <h2><span data-t="vol.motor">What you are sharing</span><span class="info" tabindex="0" data-tip="tip.motor">?</span></h2>
     <div id="motor"><div class="gris peq">…</div></div>
   </div>
 
@@ -945,35 +1008,35 @@ table.rayas tr:hover{background:var(--azul-claro)}
 </section>
 
 <section id="p-descargas" class="oculto">
-  <div class="gu-cab"><div><h1 data-t="nav.downloads">Descargas</h1><p class="gris intro" data-t="dl.intro"></p></div></div>
+  <div class="gu-cab"><div><h1 data-t="nav.downloads">Downloads</h1><p class="gris intro" data-t="dl.intro">Here you can see what Unburned is downloading and sharing for you, split between your own books and what you donate to the archive volunteer.</p></div></div>
   <div id="dl-cifras" class="gu-cifras"></div>
   <div id="dl-msg" class="aviso oculto"></div>
   <div class="caja seccion dl-grupo" id="dl-mios">
     <div class="dl-grupo-cab">
-      <div><h2 data-t="dl.g.mios">📚 Tus libros</h2><p class="gris peq" data-t="dl.g.mios.p"></p></div>
+      <div><h2 data-t="dl.g.mios">📚 Your books</h2><p class="gris peq" data-t="dl.g.mios.p">Books you're downloading or keeping for yourself.</p></div>
     </div>
-    <p class="gris peq oculto" id="dl-mios-vacio" data-t="dl.g.mios.vacio"></p>
+    <p class="gris peq oculto" id="dl-mios-vacio" data-t="dl.g.mios.vacio">You have no books downloading or sharing right now.</p>
     <div id="dl-mios-bajando-caja">
-      <h3 class="dl-sub" data-t="dl.bajando">Descargando</h3>
+      <h3 class="dl-sub" data-t="dl.bajando">Downloading</h3>
       <div id="dl-mios-bajando" class="gu-lista"></div>
     </div>
     <div id="dl-mios-compartiendo-caja">
-      <h3 class="dl-sub" data-t="dl.compartiendo">Compartiendo</h3>
+      <h3 class="dl-sub" data-t="dl.compartiendo">Sharing</h3>
       <div id="dl-mios-compartiendo" class="gu-lista"></div>
     </div>
   </div>
   <div class="caja seccion dl-grupo" id="dl-vol">
     <div class="dl-grupo-cab">
-      <div><h2 data-t="dl.g.vol">💚 Archivo voluntario</h2><p class="gris peq" data-t="dl.g.vol.p"></p></div>
-      <a class="btn chico local" href="#volunteer" data-t="dl.g.vol.ir">Ir a Archivo voluntario</a>
+      <div><h2 data-t="dl.g.vol">💚 Archive volunteer</h2><p class="gris peq" data-t="dl.g.vol.p">Space you donate: archive torrents Unburned downloads and shares for you.</p></div>
+      <a class="btn chico local" href="#volunteer" data-t="dl.g.vol.ir">Go to Archive volunteer</a>
     </div>
-    <p class="gris peq oculto" id="dl-vol-vacio" data-t="dl.g.vol.vacio"></p>
+    <p class="gris peq oculto" id="dl-vol-vacio" data-t="dl.g.vol.vacio">You aren't seeding anything from the archive volunteer right now.</p>
     <div id="dl-vol-bajando-caja">
-      <h3 class="dl-sub" data-t="dl.bajando">Descargando</h3>
+      <h3 class="dl-sub" data-t="dl.bajando">Downloading</h3>
       <div id="dl-vol-bajando" class="gu-lista"></div>
     </div>
     <div id="dl-vol-compartiendo-caja">
-      <h3 class="dl-sub" data-t="dl.compartiendo">Compartiendo</h3>
+      <h3 class="dl-sub" data-t="dl.compartiendo">Sharing</h3>
       <div id="dl-vol-compartiendo" class="gu-lista"></div>
     </div>
   </div>
@@ -983,15 +1046,15 @@ table.rayas tr:hover{background:var(--azul-claro)}
   <div class="set-hero">
     <div class="set-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></div>
     <div>
-      <h1 data-t="nav.ajustes">Ajustes</h1>
-      <p class="gris intro"><span data-t="aj.intro"></span> <button class="enlace local" id="aj-guia" type="button" data-t="aj.guia">Ver la guía rápida</button></p>
+      <h1 data-t="nav.ajustes">Settings</h1>
+      <p class="gris intro"><span data-t="aj.intro">Unburned already works as it is: here you choose where your books are saved and how they are downloaded.</span> <button class="enlace local" id="aj-guia" type="button" data-t="aj.guia">Open the quick guide</button></p>
     </div>
   </div>
 
   <div class="set-actions">
-    <span class="gris peq" data-t="set.acciones.p"></span>
+    <span class="gris peq" data-t="set.acciones.p">Changes in every section are saved together.</span>
     <div class="botonera">
-      <button class="btn pri" id="c-guardar" data-t="aj.guardar">Guardar</button>
+      <button class="btn pri" id="c-guardar" data-t="aj.guardar">Save</button>
       <span id="c-msg" class="peq gris" role="status"></span>
     </div>
   </div>
@@ -1000,71 +1063,71 @@ table.rayas tr:hover{background:var(--azul-claro)}
     <div class="caja set-card" id="set-download">
       <div class="set-head">
         <div class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg></div>
-        <div><h2 data-t="set.download.t">Descargas</h2><p class="gris peq" data-t="set.download.p"></p></div>
+        <div><h2 data-t="set.download.t">Downloads</h2><p class="gris peq" data-t="set.download.p">Unburned downloads and shares by itself, with nothing else to install.</p></div>
       </div>
       <div class="set-sub" id="drive-panel">
         <div class="set-subhead">
           <div class="set-mini-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h.01M11 15h.01"/><circle cx="16.5" cy="15" r="1"/></svg></div>
           <div style="flex:1;min-width:0">
-            <h3 data-t="set.drives.t">Discos externos</h3>
-            <p class="gris peq" data-t="set.drives.p"></p>
+            <h3 data-t="set.drives.t">External drives</h3>
+            <p class="gris peq" data-t="set.drives.p">Drives connected to the machine show up here; pick one to save downloads onto it.</p>
           </div>
-          <button class="btn chico" id="drives-refresh" type="button" data-t="set.drives.reload">Buscar de nuevo</button>
+          <button class="btn chico" id="drives-refresh" type="button" data-t="set.drives.reload">Scan again</button>
         </div>
-        <div id="drives-list" class="drives-list"><p class="gris peq" data-t="set.drives.cargando" style="margin:0"></p></div>
+        <div id="drives-list" class="drives-list"><p class="gris peq" data-t="set.drives.cargando" style="margin:0">Looking for external drives…</p></div>
       </div>
     </div>
 
     <div class="caja set-card" id="set-files">
       <div class="set-head">
         <div class="set-ico green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></div>
-        <div><h2 data-t="set.files.t">Carpetas y archivos</h2><p class="gris peq" data-t="set.files.p"></p></div>
+        <div><h2 data-t="set.files.t">Files & folders</h2><p class="gris peq" data-t="set.files.p">Where books are saved and how they are organized.</p></div>
       </div>
-      <label class="campo" style="margin-top:0"><span data-t="aj.l.carpeta">Carpeta de descarga</span><input type="text" id="c-folder" data-tp="aj.carpeta"></label>
-      <label class="peq check"><input type="checkbox" id="c-readable_names"> <span data-t="aj.nombres"></span></label>
-      <label class="peq check"><input type="checkbox" id="c-pieces"> <span><span data-t="aj.piezas"></span><span class="info" tabindex="0" data-tip="tip.motor">?</span></span></label>
-      <label class="peq check"><input type="checkbox" id="c-extras"> <span data-t="aj.extras"></span></label>
-      <label class="peq check"><input type="checkbox" id="c-share_stats"> <span><span data-t="aj.stats"></span><span class="info" tabindex="0" data-tip="tip.stats">?</span></span></label>
-      <label class="campo"><span data-t="aj.l.carpeta_piezas">Carpeta para los libros por piezas</span><input type="text" id="c-pieces_folder" data-tp="aj.carpeta_piezas"></label>
+      <label class="campo" style="margin-top:0"><span data-t="aj.l.carpeta">Download folder</span><input type="text" id="c-folder" data-tp="aj.carpeta"></label>
+      <label class="peq check"><input type="checkbox" id="c-readable_names"> <span data-t="aj.nombres">Use readable names (“Author - Title”) for what you download</span></label>
+      <label class="peq check"><input type="checkbox" id="c-pieces"> <span><span data-t="aj.piezas">Download books that live inside .tar/.zip packages by pieces (recommended)</span><span class="info" tabindex="0" data-tip="tip.motor">?</span></span></label>
+      <label class="peq check"><input type="checkbox" id="c-extras"> <span data-t="aj.extras">Also keep the books that come complete inside those pieces (“Extras” folder)</span></label>
+      <label class="peq check"><input type="checkbox" id="c-share_stats"> <span><span data-t="aj.stats">Send anonymous stats (how much you share and which pieces you keep, for the map and the census)</span><span class="info" tabindex="0" data-tip="tip.stats">?</span></span></label>
+      <label class="campo"><span data-t="aj.l.carpeta_piezas">Folder for books by pieces</span><input type="text" id="c-pieces_folder" data-tp="aj.carpeta_piezas"></label>
     </div>
 
     <div class="caja set-card" id="set-server">
       <div class="set-head">
         <div class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
-        <div><h2 data-t="set.server.t">Servidor del catálogo</h2><p class="gris peq" data-t="aj.servidor.ayuda"></p></div>
+        <div><h2 data-t="set.server.t">Catalog server</h2><p class="gris peq" data-t="aj.servidor.ayuda">You usually don't need to change this.</p></div>
       </div>
       <input type="text" id="c-server" data-tip="aj.servidor">
-      <label class="campo" style="margin-top:8px"><span data-t="aj.l.servidor_clave">Clave del servidor</span><input type="password" id="c-server_key" autocomplete="off"></label>
-      <label class="campo" style="margin-top:8px"><span data-t="aj.l.sitio">Sitio web (opcional)</span><input type="text" id="c-site" placeholder="https://…" spellcheck="false"><small class="gris peq" data-t="aj.sitio.ayuda"></small></label>
+      <label class="campo" style="margin-top:8px"><span data-t="aj.l.servidor_clave">Server key (only if it has one)</span><input type="password" id="c-server_key" autocomplete="off"></label>
+      <label class="campo" style="margin-top:8px"><span data-t="aj.l.sitio">Website (optional)</span><input type="text" id="c-site" placeholder="https://…" spellcheck="false"><small class="gris peq" data-t="aj.sitio.ayuda">Your own site with map/community (optional). Empty = no external links.</small></label>
     </div>
 
     <div class="caja local set-card" id="set-catalog">
       <div class="set-head">
         <div class="set-ico amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4"/><path d="M4.9 19.1a10 10 0 0 1 0-14.2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2"/></svg></div>
-        <div><h2 data-t="cat.t"></h2><p class="gris peq" data-t="cat.ayuda"></p></div>
+        <div><h2 data-t="cat.t">Decentralized catalog</h2><p class="gris peq" data-t="cat.ayuda">With trusted publishers, the catalog is announced on Nostr relays and downloaded as a signed torrent; if that fails, the HTTP server is used.</p></div>
       </div>
-      <label class="campo" style="margin-top:0"><span data-t="cat.fuente"></span>
-        <select id="c-catalog_source"><option value="nostr" data-t="cat.opcion.nostr"></option><option value="http" data-t="cat.opcion.http"></option></select></label>
-      <label class="campo"><span data-t="cat.shards"></span><textarea id="c-catalog_shards" rows="2" spellcheck="false" data-tp="cat.shards.ayuda" placeholder="es, en"></textarea></label>
-      <label class="campo"><span data-t="cat.relays"></span><textarea id="c-catalog_relays" rows="3" spellcheck="false" data-tp="cat.relays.ayuda"></textarea></label>
-      <label class="campo"><span data-t="cat.bootstrap"></span><textarea id="c-catalog_bootstrap" rows="2" spellcheck="false" data-tp="cat.bootstrap.ayuda" placeholder="data/catalogs/bootstrap"></textarea></label>
-      <label class="peq check"><input type="checkbox" id="c-catalog_nip65"> <span data-t="cat.nip65"></span></label>
-      <label class="campo"><span data-t="cat.trackers"></span><textarea id="c-catalog_trackers" rows="2" spellcheck="false" data-tp="cat.trackers.ayuda" placeholder="udp://tracker.example:80"></textarea></label>
-      <label class="campo"><span data-t="cat.dht_nodes"></span><textarea id="c-catalog_dht_nodes" rows="2" spellcheck="false" data-tp="cat.dht_nodes.ayuda" placeholder="router.example:6881"></textarea></label>
+      <label class="campo" style="margin-top:0"><span data-t="cat.fuente">Catalog source</span>
+        <select id="c-catalog_source"><option value="nostr" data-t="cat.opcion.nostr">Nostr + torrent (recommended)</option><option value="http" data-t="cat.opcion.http">HTTP only (catalog server)</option></select></label>
+      <label class="campo"><span data-t="cat.shards">Catalog languages or collections (shards)</span><textarea id="c-catalog_shards" rows="2" spellcheck="false" data-tp="cat.shards.ayuda" placeholder="es, en"></textarea></label>
+      <label class="campo"><span data-t="cat.relays">Nostr relays (one per line)</span><textarea id="c-catalog_relays" rows="3" spellcheck="false" data-tp="cat.relays.ayuda"></textarea></label>
+      <label class="campo"><span data-t="cat.bootstrap">Local bootstrap (signed snapshot)</span><textarea id="c-catalog_bootstrap" rows="2" spellcheck="false" data-tp="cat.bootstrap.ayuda" placeholder="data/catalogs/bootstrap"></textarea></label>
+      <label class="peq check"><input type="checkbox" id="c-catalog_nip65"> <span data-t="cat.nip65">Discover trusted publishers' NIP-65 relays</span></label>
+      <label class="campo"><span data-t="cat.trackers">Optional trackers for catalog torrents</span><textarea id="c-catalog_trackers" rows="2" spellcheck="false" data-tp="cat.trackers.ayuda" placeholder="udp://tracker.example:80"></textarea></label>
+      <label class="campo"><span data-t="cat.dht_nodes">Optional DHT nodes (host:port)</span><textarea id="c-catalog_dht_nodes" rows="2" spellcheck="false" data-tp="cat.dht_nodes.ayuda" placeholder="router.example:6881"></textarea></label>
       <div id="cat-relay-status" class="relay-panel" aria-live="polite"></div>
-      <h4 data-t="cat.pubs"></h4>
-      <p class="gris peq" style="margin-top:0" data-t="cat.pubs.ayuda"></p>
+      <h4 data-t="cat.pubs">Trusted publishers</h4>
+      <p class="gris peq" style="margin-top:0" data-t="cat.pubs.ayuda">Only catalogs signed by these keys are accepted. The first one in the list with a valid snapshot is used.</p>
       <div id="cat-pubs"></div>
-      <h4 data-t="cat.disc"></h4>
-      <p class="gris peq" style="margin-top:0" data-t="cat.disc.ayuda"></p>
-      <div class="botonera" style="margin-bottom:8px"><button class="btn" id="cat-discover" type="button" data-t="cat.disc.btn"></button> <span id="cat-disc-msg" class="peq gris" role="status"></span></div>
+      <h4 data-t="cat.disc">Discovered publishers</h4>
+      <p class="gris peq" style="margin-top:0" data-t="cat.disc.ayuda">Public announcements found on relays. They are not trusted until you click Trust.</p>
+      <div class="botonera" style="margin-bottom:8px"><button class="btn" id="cat-discover" type="button" data-t="cat.disc.btn">Discover publishers</button> <span id="cat-disc-msg" class="peq gris" role="status"></span></div>
       <div id="cat-discovered"></div>
       <div class="cols2">
-        <label class="campo"><span data-t="cat.pub.npub"></span><input type="text" id="cat-npub" placeholder="npub1…" spellcheck="false"></label>
-        <label class="campo"><span data-t="cat.pub.label"></span><input type="text" id="cat-label"></label>
+        <label class="campo"><span data-t="cat.pub.npub">Publisher npub</span><input type="text" id="cat-npub" placeholder="npub1…" spellcheck="false"></label>
+        <label class="campo"><span data-t="cat.pub.label">Name (optional)</span><input type="text" id="cat-label"></label>
       </div>
-      <div class="botonera" style="margin-bottom:12px"><button class="btn" id="cat-add" type="button" data-t="cat.add"></button></div>
-      <div class="botonera"><button class="btn pri" id="cat-check" type="button" data-t="cat.check"></button> <span id="cat-msg" class="peq gris" role="status"></span></div>
+      <div class="botonera" style="margin-bottom:12px"><button class="btn" id="cat-add" type="button" data-t="cat.add">Add publisher</button></div>
+      <div class="botonera"><button class="btn pri" id="cat-check" type="button" data-t="cat.check">Check now</button> <span id="cat-msg" class="peq gris" role="status"></span></div>
       <p class="peq" id="cat-status" style="overflow-wrap:anywhere"></p>
       <p class="peq gris" id="cat-last"></p>
     </div>
@@ -1072,17 +1135,17 @@ table.rayas tr:hover{background:var(--azul-claro)}
     <div class="caja local oculto set-card" id="aj-fondo">
       <div class="set-head">
         <div class="set-ico green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg></div>
-        <div><h2 data-t="fon.t"></h2><p class="gris peq" data-t="fon.p"></p></div>
+        <div><h2 data-t="fon.t">Background</h2><p class="gris peq" data-t="fon.p">Unburned shares your books only while it is open. This way it can keep going without getting in your way.</p></div>
       </div>
-      <label class="peq check"><input type="checkbox" id="fon-auto"> <span data-t="fon.auto"></span></label>
-      <p class="gris peq oculto" id="fon-ya" data-t="fon.ya"></p>
-      <div class="botonera"><button class="btn" id="fon-ocultar" type="button" data-t="fon.ocultar"></button> <button class="btn" id="fon-salir" type="button" data-t="fon.salir"></button> <span id="fon-msg" class="peq gris" role="status"></span></div>
+      <label class="peq check"><input type="checkbox" id="fon-auto"> <span data-t="fon.auto">Open it when the computer starts (no window)</span></label>
+      <p class="gris peq oculto" id="fon-ya" data-t="fon.ya">It is running in the background, with no window. To come back to this page, open Unburned again.</p>
+      <div class="botonera"><button class="btn" id="fon-ocultar" type="button" data-t="fon.ocultar">Keep it in the background</button> <button class="btn" id="fon-salir" type="button" data-t="fon.salir">Quit the app</button> <span id="fon-msg" class="peq gris" role="status"></span></div>
     </div>
 
     <div class="caja local set-card" id="set-pwa">
       <div class="set-head">
         <div class="set-ico green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 7v6"/><path d="m9.5 10.5 2.5 2.5 2.5-2.5"/></svg></div>
-        <div><h2 data-t="pwa.t">App</h2><p class="gris peq" data-t="pwa.p"></p></div>
+        <div><h2 data-t="pwa.t">App</h2><p class="gris peq" data-t="pwa.p">Install it as an app: it opens in its own window and the interface is kept so it opens without a connection.</p></div>
       </div>
       <p class="gris peq" id="pwa-estado" style="margin:0 0 8px"></p>
       <div class="botonera" style="margin-top:0;padding-top:0;border:0"><button class="btn pri instalar-btn oculto" type="button" data-t="pwa.instalar.btn">Install on this device</button></div>
@@ -1091,61 +1154,61 @@ table.rayas tr:hover{background:var(--azul-claro)}
     <div class="caja local set-card" id="set-update">
       <div class="set-head">
         <div class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L3 9"/><path d="M4 13a8 8 0 0 0 14.6 4.5L21 15"/><path d="M3 4v5h5"/><path d="M21 20v-5h-5"/></svg></div>
-        <div><h2 data-t="up.t"></h2><p class="gris peq" data-t="set.update.p"></p></div>
+        <div><h2 data-t="up.t">Updates</h2><p class="gris peq" data-t="set.update.p">Keep Unburned up to date.</p></div>
       </div>
       <p class="gris peq" style="margin-top:0" id="up-now"></p>
-      <label class="peq check"><input type="checkbox" id="c-check_updates"> <span data-t="up.auto"></span></label>
-      <div class="botonera"><button class="btn" id="up-check" type="button" data-t="up.check"></button> <span id="up-msg" class="peq gris" role="status"></span></div>
+      <label class="peq check"><input type="checkbox" id="c-check_updates"> <span data-t="up.auto">Tell me when there is a new version (it only asks the configured repository, with no data about you)</span></label>
+      <div class="botonera"><button class="btn" id="up-check" type="button" data-t="up.check">Check now</button> <span id="up-msg" class="peq gris" role="status"></span></div>
     </div>
 
     <div class="caja local set-card" id="aj-com"></div>
   </div>
 </section>
 </main>
-<footer class="pie"><p data-th="pie.gracias"></p><p data-th="pie.aviso"></p><p class="oculto" id="pie-apoyo"><a href="#" id="abrir-apoyo">💜 <span data-t="apoyo.enlace">Apoya a Unburned</span></a></p></footer>
+<footer class="pie"><p data-th="pie.gracias"></p><p data-th="pie.aviso"></p><p class="oculto" id="pie-apoyo"><a href="#" id="abrir-apoyo">💜 <span data-t="apoyo.enlace">Support Unburned</span></a></p></footer>
 
-<!-- APOYAR AL PROYECTO (dinero; aparte de «Dona espacio») -->
+<!-- SUPPORT THE PROJECT (money; separate from “Donate space”) -->
 <div id="apoyo" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="apoyo-titulo">
   <div class="modal-caja">
     <button class="x modal-x" id="apoyo-cerrar" type="button" data-tt="bv.cerrar">×</button>
-    <h2 id="apoyo-titulo">💜 <span data-t="apoyo.titulo">Apoya a Unburned</span></h2>
-    <p class="gris" data-t="apoyo.intro"></p>
+    <h2 id="apoyo-titulo">💜 <span data-t="apoyo.titulo">Support Unburned</span></h2>
+    <p class="gris" data-t="apoyo.intro">Unburned is free and has no ads. The catalog and cover servers cost money every month: if it helps you and you can, any contribution keeps it running.</p>
     <div id="apoyo-lista"></div>
-    <p class="gris peq" data-t="apoyo.nota"></p>
+    <p class="gris peq" data-t="apoyo.nota">Seeding is support too: keep Unburned open and try “Donate space”. We will never ask for card details or passwords.</p>
   </div>
 </div>
 
-<!-- BIENVENIDA / GUÍA RÁPIDA -->
+<!-- WELCOME / QUICK GUIDE -->
 <div id="bienvenida" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="bv-titulo">
   <div class="modal-caja">
     <button class="x modal-x" id="bv-cerrar" type="button" data-tt="bv.cerrar">×</button>
     <span class="logo"><i></i></span>
-    <h2 id="bv-titulo" data-t="bv.titulo">¡Hola! Te damos la bienvenida</h2>
-    <p class="gris" style="margin:0" data-t="bv.intro"></p>
+    <h2 id="bv-titulo" data-t="bv.titulo">Hi! Welcome to The Unburned</h2>
+    <p class="gris" style="margin:0" data-t="bv.intro">Here you search for books, mark the ones you want, and Unburned downloads only those. That simple:</p>
     <ol class="pasos">
-      <li class="hecho"><span class="paso-n">1</span><div><b data-t="bv.p1.t"></b><p data-th="bv.p1"></p></div></li>
-      <li><span class="paso-n">2</span><div><b data-t="bv.p2.t"></b><p data-th="bv.p2"></p><span id="bv-motor"></span></div></li>
-      <li><span class="paso-n">3</span><div><b data-t="bv.p3.t"></b><p data-th="bv.p3"></p></div></li>
+      <li class="hecho"><span class="paso-n">1</span><div><b data-t="bv.p1.t">Nothing to install</b><p data-th="bv.p1"></p></div></li>
+      <li><span class="paso-n">2</span><div><b data-t="bv.p2.t">Your books go to your folder</b><p data-th="bv.p2"></p><span id="bv-motor"></span></div></li>
+      <li><span class="paso-n">3</span><div><b data-t="bv.p3.t">Search and download</b><p data-th="bv.p3"></p></div></li>
     </ol>
     <div class="modal-pie">
-      <button class="btn" id="bv-ajustes" type="button" data-t="bv.ajustes">Ir a Ajustes</button>
-      <button class="btn pri" id="bv-buscar" type="button" data-t="bv.buscar">Empezar a buscar</button>
+      <button class="btn" id="bv-ajustes" type="button" data-t="bv.ajustes">Go to Settings</button>
+      <button class="btn pri" id="bv-buscar" type="button" data-t="bv.buscar">Start searching</button>
     </div>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<!-- COMPROBACIÓN DE PERSONA (Cloudflare Turnstile) -->
+<!-- HUMAN CHECK (Cloudflare Turnstile) -->
 <div id="humano" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="humano-titulo">
   <div class="modal-caja" style="max-width:500px;text-align:center">
     <button class="x modal-x" id="humano-x" type="button" data-tt="humano.cerrar">×</button>
-    <h2 id="humano-titulo" data-t="humano.titulo">Comprobación de persona</h2>
-    <p class="gris" data-t="humano.texto"></p>
+    <h2 id="humano-titulo" data-t="humano.titulo">Human check</h2>
+    <p class="gris" data-t="humano.texto">The catalog asks for a quick check to confirm you're a person. Complete it below to search.</p>
     <div id="humano-ts" style="min-height:70px;display:flex;justify-content:center"></div>
     <p id="humano-error" class="peq oculto" style="color:var(--rojo)" role="alert"></p>
     <div class="modal-pie" style="justify-content:center">
-      <button class="btn pri oculto" id="humano-otra" type="button" data-t="humano.reintentar"></button>
-      <button class="btn" id="humano-cerrar" type="button" data-t="humano.cerrar"></button>
+      <button class="btn pri oculto" id="humano-otra" type="button" data-t="humano.reintentar">Try again</button>
+      <button class="btn" id="humano-cerrar" type="button" data-t="humano.cerrar">Close</button>
     </div>
   </div>
 </div>
@@ -1153,82 +1216,6 @@ table.rayas tr:hover{background:var(--azul-claro)}
 <script>
 /* ================================================================ idiomas */
 const TXT = {
-es: {
-  "gu.c.bytes":"guardados para la biblioteca","gu.c.torrents":"torrents","gu.c.piezas":"piezas verificadas","gu.c.subido":"subido a otras personas","gu.priv.anon":"En el mapa sales como «anonymous»: nadie sabe que estas piezas son tuyas.","gu.priv.con":"En el mapa sales como «{a}» junto a tus piezas.","gu.off.t":"No sales en el mapa: el programa no manda qué guardas.","gu.off.p":"Si quieres que el mapa cuente tus piezas, puedes encenderlo. Sales como «anonymous».","gu.off.b":"Contar mis piezas en el mapa","gu.off.o":"Listo: tus piezas saldrán en el mapa (máx. 30 min).","gu.priv.nota":"Se manda con un id al azar; nunca tu nombre. Lo apagas en Ajustes.","gu.priv.ck":"Mostrar mi apodo","gu.priv.cuenta":"Para mostrar un apodo, crea uno en Ajustes","gu.nada2":"Cada libro que bajas trae al menos una pieza de su torrent, y la compartes mientras el programa está abierto.","gu.buscar":"Buscar libros","gu.franja":"Dónde están tus piezas dentro del torrent","gu.pie":"{n} de {t} piezas ({p}) · {b}","gu.subido":"subido: {b}","gu.se.raro":"⚠ {n} seeder hoy: tu copia importa mucho","gu.se.pocos":"{n} seeders hoy: en riesgo","gu.se.bien":"{n} seeders hoy","co.nuevo":"Soy nuevo","co.nuevo.p":"Elige un apodo: es lo único que verán los demás.","co.ya":"Ya tengo cuenta","co.ya.p":"Pega el token que guardaste en otra computadora.","co.privado":"Sin correo ni contraseña. El token se guarda solo en esta computadora: con él entras desde otra.","co.conectado":"Conectado a la comunidad","co.op.rank":"Aparecer en el tablero de guardianes","co.op.mapa":"Aparecer en el mapa de torrents","co.token":"Tu token (para usar tu cuenta en otra computadora)","nav.guardo":"Lo que guardo","gu.intro":"Cada libro que bajas trae piezas de un torrent de la biblioteca, y mientras The Unburned está abierto las compartes: eso ayuda a que no se pierdan. Aquí ves qué piezas guardas y dónde están en el mapa.","gu.cargando":"Revisando tus piezas…","gu.resumen":"Guardas piezas de {n} torrent(s): {b} para la biblioteca.","gu.como":"Por defecto sales como «anonymous» en el mapa. Para que aparezca tu apodo, actívalo en Ajustes → Comunidad.","gu.mapa_todo":"Abrir el mapa de todos los torrents","gu.nada":"Todavía no guardas piezas. Baja un libro o dona espacio y aparecerán aquí.","gu.th1":"Torrent","gu.th2":"Con","gu.th3":"Piezas","gu.th4":"Tamaño","gu.motor":"Motor de piezas","gu.ver":"Ver en el mapa","gu.apodo":"Mostrar mi apodo en el mapa de torrents (si no, «anonymous»)","gu.apodo_on":"Tu apodo saldrá en el mapa (máx. 30 min). Para eso se encendió el envío de estadísticas.","gu.apodo_off":"En el mapa saldrás como «anonymous».","nav.buscar":"Buscar","nav.voluntario":"Archivo voluntario","nav.downloads":"Descargas","nav.listas":"Mis listas","nav.reglas":"Reglas","nav.descargar":"Descargar","nav.mis":"Mis libros","nav.inventario":"Lo que tengo","nav.ajustes":"Ajustes",
-  "p1.search":"Buscar","p1.library":"Mi biblioteca","btn.descargar":"Descargar","btn.bajando":"Bajando…","btn.en_biblioteca":"En tu biblioteca","btn.sembrar_autor":"Sembrar todo de este autor","aviso.descargando":"Descargando: lo verás en tu biblioteca.",
-  "vol.intro":"Dona espacio de tu disco para sembrar libros del archivo y elige qué contenidos prefieres compartir.","vol.motor":"Lo que estás compartiendo","vol.rules":"Qué quieres compartir","vol.rules.ayuda":"Usa estas reglas para elegir qué libros ocupan el espacio que donas.",
-  "estado.archivos":"{n} archivos en el catálogo","estado.sin":"sin conexión con el servidor","estado.conectando":"conectando…",
-  "buscar.ph":"Título, autor, ISBN, DOI, editorial, saga…","buscar.boton":"Buscar","buscar.avanzada":"Búsqueda avanzada","buscar.orden":"Ordenar","buscar.vista":"Mostrar",
-  "campo.autor":"Autor","campo.titulo":"Título","campo.serie":"Saga / edición","campo.editorial":"Editorial","campo.isbn":"ISBN o md5",
-  "pest.todo":"Todo","pest.libros":"Libros","pest.articulos":"Artículos científicos","pest.comics":"Cómics y revistas",
-  "orden.relevancia":"Más relevantes","orden.seeders":"Más seeders","orden.seeders_asc":"Menos seeders","orden.nuevos":"Más nuevos","orden.antiguos":"Más antiguos","orden.grandes":"Más grandes","orden.pequenos":"Más pequeños",
-  "vista.lista":"Lista","vista.tabla":"Tabla",
-  "faceta.tipo":"Contenido","faceta.formato":"Formato","faceta.idioma":"Idioma",
-  "buscar.inicio.t":"Busca en {n} archivos","buscar.inicio":"Libros, artículos, cómics, revistas… Marca lo que quieres y Unburned baja solo eso.",
-  "buscar.buscando":"Buscando…","buscar.sin":"No encontramos nada. Prueba con menos palabras, otra ortografía o quita filtros.","buscar.cuenta":"{n} resultados · {ms} ms",
-  "sin_titulo":"(sin título)","chip.no_torrent":"no está en torrents","chip.paquete":"solo en paquete .tar/.zip",
-  "btn.quiero":"+ Quiero","btn.quiero.on":"✓ Quiero","btn.no":"No","btn.no.on":"✕ No","btn.autor":"Autor ▾","btn.todo_autor":"Todo de este autor","btn.nada_autor":"Nada de este autor",
-  "aviso.quitado":"Quitado de tu lista","aviso.quiero":"Añadido a «Quiero»","aviso.no":"Añadido a «No quiero»","aviso.regla_todo":"Regla añadida: todo de {a}","aviso.regla_nada":"Regla añadida: nada de {a}",
-  "tabla.titulo":"Título","tabla.autor":"Autor","tabla.editorial":"Editorial","tabla.anio":"Año","tabla.idioma":"Idioma","tabla.formato":"Formato","tabla.tamano":"Tamaño","tabla.tipo":"Contenido",
-  "com.titulo":"Comunidad","com.no_disp":"Los comentarios no están disponibles ahora mismo.","com.verificado":"verificado por {n}","com.mod":"mod","com.editado":"editado","com.pendiente":"en revisión","com.pendiente_p":"Tu comentario quedó en revisión por un moderador.",
-  "com.util":"útil","com.editar":"Editar","com.borrar":"Borrar","com.marcar":"Reportar comentario","com.marcar_p":"¿Qué tiene de malo este comentario?","com.algo_mal":"¿Algo mal con este archivo?","com.vacio":"Nadie ha comentado todavía. ¿Qué tal está este libro?",
-  "com.escribe":"Escribe un comentario: calidad, edición, traducción, si le falta algo…","com.publicar":"Publicar","com.como":"Comentas como {apodo}","com.ver_token":"mi token","com.foro":"foro","com.salir":"salir",
-  "com.token_p":"Este token ES tu apodo: no hay correo ni contraseña. Guárdalo: con él entras en la comunidad o en otra computadora. No lo compartas.","com.copiar":"Copiar token","com.copiado":"Token copiado","com.hola":"¡Listo! Ya eres parte de la comunidad.",
-  "com.unirse.t":"Únete para comentar y reportar","com.unirse.p":"Sin correo ni contraseña: eliges un apodo y te damos un token secreto que se guarda solo en esta computadora.","com.apodo":"apodo","com.crear":"Crear apodo","com.usar":"Ya tengo token",
-  "com.nota":"Cuéntanos qué está mal (opcional):","com.gracias":"¡Gracias! Ayuda a todos.",
-  "com.rep.broken":"No abre / dañado","com.rep.wrong_book":"No es este libro","com.rep.bad_metadata":"Datos mal","com.rep.duplicate":"Duplicado","com.rep.bad_quality":"Mala calidad","com.rep.malware":"Peligroso",
-  "ficha.volver":"← Volver","ficha.desc":"Descripción","ficha.datos":"Datos","ficha.editorial":"Editorial","ficha.edicion":"Edición / saga","ficha.otros_tit":"Otros títulos","ficha.otros_aut":"Otros autores",
-  "ficha.nombre":"Nombre original","ficha.anadido":"Añadido","ficha.colecciones":"Colecciones","ficha.problemas":"Problemas","ficha.ids":"Identificadores","ficha.clas":"Clasificaciones",
-  "ficha.torrents":"Torrents donde está","ficha.torrent":"Torrent","ficha.seeders":"Seeders","ficha.tam_t":"Tamaño del torrent","ficha.sin_t":"No está en ningún torrent.","ficha.paquete":"paquete","ficha.obsoleto":"obsoleto","cargando":"Cargando…",
-  "listas.ayuda":"Lo que marcas con «Quiero» se baja siempre. Lo que marcas con «No» no se baja nunca, aunque lo pida alguna regla.","listas.quiero":"Quiero","listas.no":"No quiero","listas.vacia":"Vacía por ahora. Busca un libro y pulsa «+ Quiero» o «No».","quitar":"Quitar",
-  "reglas.ayuda":"Para elegir en bloque: «todo de este autor», «ficción en español», «nada de cómics»… Dentro de una regla se cumplen <b>todas</b> las condiciones; entre reglas basta con <b>una</b>. No distingue mayúsculas ni acentos; separa varios valores con comas.",
-  "reglas.incluir":"Incluir","reglas.excluir":"Excluir","reglas.siempre":"Siempre","reglas.incluir.ayuda":"Se baja lo que cumpla alguna de estas reglas.","reglas.excluir.ayuda":"Nunca se baja lo que cumpla alguna de estas reglas.",
-  "reglas.siempre.ayuda":"Se baja aunque una regla de excluir lo descarte. (Tu lista «Quiero» cuenta como «siempre».)","reglas.nueva":"+ Nueva regla","reglas.guardar":"Guardar reglas","reglas.guardadas":"Reglas guardadas",
-  "reglas.ninguna":"Ninguna.","reglas.mas":"+ condición","reglas.borrar":"Borrar regla","reglas.quitar_cond":"Quitar condición",
-  "c.tipo":"Contenido","c.idioma":"Idioma","c.formato":"Formato","c.autor":"Autor contiene","c.titulo":"Título contiene","c.serie":"Saga / edición contiene","c.editorial":"Editorial contiene","c.texto":"Palabras (en cualquier campo)",
-  "c.isbn":"ISBN","c.coleccion":"Colección","c.torrent":"Ruta del torrent contiene","c.anio_min":"Año desde","c.anio_max":"Año hasta","c.tamano_min_mb":"Tamaño mínimo (MB)","c.tamano_max_mb":"Tamaño máximo (MB)","c.md5":"md5 concretos",
-  "desc.paso1":"1. Calcular qué hace falta","desc.contenedores":"Incluir también paquetes .tar/.zip completos (zlib antiguo, scihub…), aunque traigan cosas que no elegiste","desc.calcular":"Calcular plan",
-  "desc.resumen":"Tienes {q} en «Quiero», {n} en «No quiero» y {r} reglas.","desc.paso2":"2. Descargar",
-  "desc.paso2.ayuda":"Unburned baja solo tus archivos, aunque el torrent traiga miles más, y los deja en tu carpeta. Al terminar los sigue <b>compartiendo</b> mientras esté abierto.",
-  "desc.primeros":"Empezar solo con los primeros","desc.primeros2":"torrents (vacío = todos)","desc.enviar":"Descargar","desc.parar":"Parar","desc.paso3":"3. Descargando y compartiendo",
-  "plan.archivos":"Archivos","plan.bajar":"Vas a bajar","sem.boton":"Compartir completo","sem.tit":"¿Compartir este torrent completo?","sem.baja":"Se bajan y se guardan en tu disco","sem.hoy":"seeders hoy","sem.si":"Sí, bajar {b}","sem.no":"Cancelar","sem.ver":"Ver cómo va","sem.cerrar":"Cerrar","sem.va":"Bajándolo completo: {p} %","sem.ya":"Ya lo compartes completo","q.donado":"Torrent completo que compartes","mis.revisando":"Revisando tus libros: {a} de {b}. Mientras, ya puedes usarlos.","mis.donando":"{n} archivos más vienen en torrents completos que estás bajando. Salen aquí cuando terminan.","sem.nota":"Compartir el torrent completo guarda todos sus libros, no solo este. Los que tienen menos seeders son los que más lo necesitan.","sem.ayuda.critico":"Solo una persona lo mantiene vivo: contigo, deja de depender de ella. En el tablero de guardianes cada GB vale ×10.","sem.ayuda.riesgo":"Está en riesgo: un seeder más lo hace mucho más seguro. Cada GB vale ×4 en el tablero.","sem.ayuda.pocos":"Tiene pocos seeders: ayudas a que baje más rápido para todos. Cada GB vale ×1.","sem.ayuda.bien":"Ya está bien compartido. Tu espacio ayuda más en uno más raro (Descargar → Adoptar).","sem.ayuda.?":"No sabemos cuántos seeders tiene ahora.","sem.ok":"Añadido: Unburned baja el torrent completo y lo comparte. ¡Gracias!","sem.ok_ya":"Ya lo tenías: ahora se baja el torrent completo. ¡Gracias!","sem.et.critico":"🔥 crítico","sem.et.riesgo":"⚠ en riesgo","sem.et.pocos":"pocos seeders","sem.et.bien":"bien compartido","q.real":"con piezas completas baja {b}","plan.libros_pesan":"los libros pesan {b}","plan.piezas_ayuda":"BitTorrent baja piezas completas (de 256 KB a 16 MB), así que se baja algo más que los libros: un poco de los archivos vecinos. Es un máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Te ahorras",
-  "plan.paquetes":"{n} archivos ({b}) solo están dentro de paquetes .tar/.zip en {t} torrents y no se pueden bajar sueltos. Marca la casilla de arriba si los quieres igual (se baja el paquete entero).",
-  "plan.paq_incl":"⚠ Incluye {t} paquetes completos que pesan {b} en total, solo para {n} libros que elegiste. Revisa que de verdad los quieres.","plan.confirmar_paq":"⚠ OJO: de esto, {b} son paquetes .tar/.zip completos ({t} torrents). ¿Seguro que quieres bajarlos enteros?",
-  "plan.sin_t":"{n} archivos que elegiste no están en ningún torrent.","plan.del":"Plan del {f}.","plan.coleccion":"Colección","plan.primero":"Primero calcula el plan.",
-  "plan.confirmar":"Se bajarán {b} de hasta {t} torrents. ¿Seguimos?","parando":"Parando…","en_marcha":"en marcha…",
-  "q.progreso":"Progreso","q.compartido":"Compartido",
-
-  "e.downloading":"bajando","e.stalledDL":"esperando fuentes","e.metaDL":"pidiendo lista","e.uploading":"compartiendo","e.stalledUP":"compartiendo","e.pausedDL":"parado","e.pausedUP":"completo (parado)",
-  "e.stoppedDL":"parado","e.stoppedUP":"completo (parado)","e.queuedDL":"en cola","e.queuedUP":"en cola","e.checkingDL":"comprobando","e.checkingUP":"comprobando","e.forcedDL":"bajando","e.forcedUP":"compartiendo","e.error":"error","e.missingFiles":"faltan archivos",
-  "mis.o.todo":"Todo","mis.o.carpetas":"Mis carpetas","mis.e.todo":"Cualquier estado","mis.e.listo":"Listos","mis.e.bajando":"Bajando","mis.f.todo":"Todos los formatos","mis.v.estante":"Estantería","mis.v.lista":"Lista","mis.carpetas":"📁 Mis carpetas","mis.carpetas.ayuda":"Añade las carpetas donde ya tienes libros (tu biblioteca de siempre) y aparecerán aquí junto a lo que bajas con Unburned.","mis.carpetas.ninguna":"Ninguna carpeta añadida.","mis.carpeta.add":"Añadir","mis.csv":"Exportar CSV","mis.leer":"Leer","mis.abrir_con":"Abrir con…",
-  "mis.filtro":"Filtrar por título, autor…","mis.renombrar":"Poner nombres legibles","mis.renombrar.ayuda":"Cambia los nombres tipo md5 por «Autor - Título». Sigues compartiendo igual.","mis.actualizar":"Actualizar",
-  "mis.resumen":"{n} libros ({b}) · {l} completos · {f} bajando. Mientras Unburned esté abierto, los compartes.","mis.vacio":"Tu estante está vacío por ahora. Busca un libro en <a href=\"#search\">Buscar</a> y pulsa «Descargar» para añadirlo. También puedes añadir las carpetas donde ya tienes libros.",
-  "mis.error":"No pude leer tus descargas.","mis.listo":"listo","mis.bajando":"bajando {p}%","mis.abrir":"Abrir","mis.carpeta":"Mostrar en carpeta","mis.max":"Mostrando 500 de {n}; usa el filtro.","mis.nada":"Nada coincide con el filtro.","mis.renombrando":"Renombrando…","listo":"Listo",
-  "inv.ayuda":"Revisa una carpeta (por ejemplo la de descargas) y te dice qué es cada archivo.","inv.ph":"Carpeta, p. ej. D:\\Torrents","inv.revisar":"Revisar","inv.total":"{n} archivos","inv.csv":"Lista completa en {c} (se abre con Excel).",
-  "aj.servidor":"Servidor del catálogo",
-  "aj.carpeta":"vacío = carpeta «Unburned» en tu carpeta personal","aj.nombres":"Poner nombres legibles («Autor - Título») a lo que bajas","aj.guardar":"Guardar",
-  "fon.t":"Segundo plano","fon.p":"Unburned comparte tus libros solo mientras está abierto. Así puede seguir sin estorbarte.","fon.auto":"Abrirlo solo al encender la computadora (sin ventana)","fon.ocultar":"Dejarlo en segundo plano","fon.salir":"Cerrar el programa","fon.ya":"Está en segundo plano, sin ventana. Para volver a esta página, abre Unburned otra vez.","fon.pasando":"Pasando a segundo plano…","fon.listo":"Listo: ya no hace falta la ventana negra.","fon.cerrado":"Programa cerrado. Dejó de bajar y compartir. Ya puedes cerrar esta pestaña.","fon.ok":"Guardado.","fon.no":"No volvió a abrir. Ábrelo otra vez con doble clic.",
-  "aj.guardado":"Guardado.","aj.no_guardado":"No se pudo guardar: {e}",
-  "sin_servidor":"No conecto con el servidor del catálogo.","revisar_ajustes":"Revisar ajustes",
-
-  "bv.ayuda":"Guía rápida","bv.cerrar":"Cerrar","bv.titulo":"¡Hola! Te damos la bienvenida a The Unburned","bv.intro":"Aquí buscas libros, marcas los que quieres y Unburned baja solo esos. Así de simple:",
-  "bv.p1.t":"No hay nada que instalar","bv.p1":"Unburned baja y comparte por sí solo.",
-  "bv.p2.t":"Tus libros van a tu carpeta","bv.p2":"Se guardan en esta carpeta, que puedes cambiar en <b>Ajustes</b>. Deja el programa abierto para seguir compartiéndolos.",
-  "bv.p3.t":"Busca y descarga","bv.p3":"Busca un libro y pulsa <b>Descargar</b>: se añade a tu biblioteca y lo compartes mientras la app está abierta.",
-  "bv.ajustes":"Ir a Ajustes","bv.buscar":"Empezar a buscar",
-  "inicio.p1":"Busca","inicio.p2":"Marca «+ Quiero»","inicio.p3":"Descarga y comparte","inicio.ejemplos":"Prueba con:",
-  "ir.buscar":"Ir a buscar","ir.descargar":"Ir a Descargar","ir.ajustes":"Ir a Ajustes",
-  "desc.intro":"Aquí conviertes tus listas y reglas en descargas reales. Ve paso por paso: nada se baja hasta el paso 2.",
-  "tip.plan":"El plan es la lista de lo que hace falta: qué torrents y qué archivos dentro de cada uno. Calcularlo no baja nada todavía.",
-  "tip.paquete":"Algunos archivos antiguos solo vienen dentro de un paquete grande (.tar o .zip) con miles de libros. No se pueden bajar sueltos: habría que bajar el paquete entero.",
-  "tip.enviar":"Unburned baja solo los archivos que elegiste. Puedes cerrar esta página, pero deja el programa abierto: si lo cierras, sigue donde iba al volver a abrirlo.",
-  "tip.compartir":"Compartir (seeding) quiere decir que, mientras Unburned esté abierto, otras personas pueden bajar de ti los libros que ya tienes. Así los libros siguen disponibles para todos.",
-
-  "aj.intro":"Unburned ya funciona así como está: aquí eliges dónde se guardan tus libros y cómo se bajan.","aj.guia":"Ver la guía rápida",
-  "aj.l.carpeta":"Carpeta de descarga","aj.servidor.ayuda":"Normalmente no hace falta cambiarlo.",
-  "t.book_nonfiction":"📘 Libro (no ficción)","t.book_fiction":"📕 Libro (ficción)","t.book_unknown":"📗 Libro (desconocido)","t.book_comic":"💬 Cómic","t.magazine":"📰 Revista",
-  "t.standards_document":"📝 Norma técnica","t.musical_score":"🎶 Partitura","t.journal_article":"🔬 Artículo científico","t.audiobook":"🎧 Audiolibro","t.other":"🤨 Otro","t.":"❓ Sin clasificar",
-},
 en: {
   "gu.c.bytes":"kept for the library","gu.c.torrents":"torrents","gu.c.piezas":"verified pieces","gu.c.subido":"uploaded to others","gu.priv.anon":"On the map you show up as “anonymous”: nobody knows these pieces are yours.","gu.priv.con":"On the map you show up as “{a}” next to your pieces.","gu.off.t":"You are not on the map: the app does not send what you keep.","gu.off.p":"If you want the map to count your pieces, you can turn it on. You show up as “anonymous”.","gu.off.b":"Count my pieces on the map","gu.off.o":"Done: your pieces will show on the map (30 min at most).","gu.priv.nota":"It is sent with a random id, never your name. Turn it off in Settings.","gu.priv.ck":"Show my nickname","gu.priv.cuenta":"To show a nickname, create one in Settings","gu.nada2":"Every book you download brings at least one piece of its torrent, and you share it while the app is open.","gu.buscar":"Search books","gu.franja":"Where your pieces sit inside the torrent","gu.pie":"{n} of {t} pieces ({p}) · {b}","gu.subido":"uploaded: {b}","gu.se.raro":"⚠ {n} seeder today: your copy matters a lot","gu.se.pocos":"{n} seeders today: at risk","gu.se.bien":"{n} seeders today","co.nuevo":"I'm new","co.nuevo.p":"Pick a nickname: it's all others will see.","co.ya":"I already have an account","co.ya.p":"Paste the token you saved on another computer.","co.privado":"No email, no password. The token is stored only on this computer: use it to sign in from another one.","co.conectado":"Connected to the community","co.op.rank":"Show me on the guardians board","co.op.mapa":"Show me on the torrent map","co.token":"Your token (to use your account on another computer)","nav.guardo":"What I keep","gu.intro":"Every book you download brings pieces of a library torrent, and while The Unburned is open you share them: that helps keep them from being lost. Here you see which pieces you keep and where they are on the map.","gu.cargando":"Checking your pieces…","gu.resumen":"You keep pieces of {n} torrent(s): {b} for the library.","gu.como":"By default you show up as “anonymous” on the map. To show your nickname, turn it on in Settings → Community.","gu.mapa_todo":"Open the map of every torrent","gu.nada":"You don't keep any pieces yet. Download a book or donate space and they will show up here.","gu.th1":"Torrent","gu.th2":"Via","gu.th3":"Pieces","gu.th4":"Size","gu.motor":"Piece engine","gu.ver":"See on the map","gu.apodo":"Show my nickname on the torrent map (otherwise “anonymous”)","gu.apodo_on":"Your nickname will show on the map (30 min at most). Sending stats was turned on for that.","gu.apodo_off":"You will show up as “anonymous” on the map.","nav.buscar":"Search","nav.voluntario":"Archive volunteer","nav.downloads":"Downloads","nav.listas":"My lists","nav.reglas":"Rules","nav.descargar":"Download","nav.mis":"My books","nav.inventario":"What I have","nav.ajustes":"Settings",
   "p1.search":"Search","p1.library":"My library","btn.descargar":"Download","btn.bajando":"Downloading…","btn.en_biblioteca":"In your library","btn.sembrar_autor":"Seed everything by this author","aviso.descargando":"Downloading: you'll see it in your library.",
@@ -1382,22 +1369,6 @@ pt: {
   "t.standards_document":"📝 Norma técnica","t.musical_score":"🎶 Partitura","t.journal_article":"🔬 Artigo científico","t.audiobook":"🎧 Audiolivro","t.other":"🤨 Outro","t.":"❓ Sem classificação",
 },
 };
-Object.assign(TXT.es, {
-  "plan.piezas":"{n} libros ({b}) viven dentro de paquetes .tar/.zip: el motor de Unburned bajará solo sus piezas (no el paquete entero).",
-  "plan.sin_pos":"{n} libros dentro de paquetes no tienen posición conocida y se quedan fuera ({b}).",
-  "adop.t":"¿Le echas la mano a un torrent casi muerto?","adop.ayuda":"Estos libros, de tamaño parecido a lo que vas a bajar, viven en torrents con muy pocos seeders. Si los bajas y los compartes, ayudas a que no se pierdan. Es opcional.",
-  "adop.seeders":"⚠ {s} seeders en su torrent","adop.otros":"Ver otros","adop.nada":"Ahorita no hay sugerencias.",
-  "don.t":"Dona espacio","don.ayuda":"Dinos cuánto disco quieres prestar. The Unburned te da los bloques (de ~1 GB) que menos gente guarda de los torrents a punto de perderse, o torrents completos si caben, y los baja y comparte por ti: no tienes que hacer nada más, solo dejarlo abierto. Cada persona recibe un bloque distinto, así entre muchos se cubre todo.",
-  "don.gb":"GB que quieres donar","don.boton":"Elegir y empezar","don.confirmar":"Unburned bajará y compartirá hasta {g} GB de torrents en riesgo, empezando por los que tienen menos seeders. ¿Seguir?",
-  "motor.t":"Libros de dentro de paquetes (motor de piezas)","motor.vacio":"Nada por ahora. Cuando un libro venga dentro de un paquete, aparecerá aquí.",
-  "motor.sin_lt":"Para bajar libros de dentro de paquetes falta libtorrent: abre una terminal y escribe «pip install libtorrent».",
-  "motor.resumen":"Se guardan en {c}. Has compartido {b} desde estos paquetes.","motor.libros":"{l} de {n} listos","motor.extras":"+{x} extras",
-  "motor.metadatos":"buscando el torrent…","motor.quitar":"Quitar","motor.quitar.conf":"¿Quitar este paquete del motor? Se borran sus piezas (los libros ya extraídos se quedan).",
-  "mis.o.piezas":"Por piezas","mis.o.donado":"Donados","mis.extra":"Extra",
-  "aj.stats":"Enviar estadísticas anónimas (cuánto compartes y qué piezas guardas, para el mapa y el censo)","tip.stats":"Viene apagado. Si lo enciendes, se manda un id al azar, cuánto compartes, qué piezas de torrent tienes, la huella (md5) de tus archivos que coinciden con el catálogo y las portadas que le falten. Nunca tu nombre, y tu IP no se guarda (solo un hash para contar visitas). Si lo apagas, no se manda nada más y tus piezas salen del mapa en 3 días como máximo.","aj.piezas":"Bajar por piezas los libros que están dentro de paquetes .tar/.zip (recomendado)","aj.extras":"Guardar también los libros que vienen completos en esas piezas (carpeta «Extras»)",
-  "aj.l.carpeta_piezas":"Carpeta para los libros por piezas","aj.carpeta_piezas":"vacío = «Unburned» dentro de tu carpeta de descarga","aj.l.servidor_clave":"Clave del servidor (solo si tiene)",
-  "tip.motor":"Algunos libros solo existen dentro de paquetes enormes. El motor de Unburned pide solo las piezas del torrent donde está tu libro, lo saca, comprueba que esté bien y sigue compartiendo esas piezas mientras Unburned esté abierto."
-});
 Object.assign(TXT.en, {
   "plan.piezas":"{n} books ({b}) live inside .tar/.zip packages: Unburned's engine will download only their pieces (not the whole package).",
   "plan.sin_pos":"{n} books inside packages have no known position and are left out ({b}).",
@@ -1429,28 +1400,6 @@ Object.assign(TXT.pt, {
   "aj.stats":"Enviar estatísticas anônimas (quanto você compartilha e quais peças guarda, para o mapa e o censo)","tip.stats":"Vem desligado. Se você ligar, envia um id aleatório, quanto você compartilha, quais peças de torrent tem, a impressão (md5) dos seus arquivos que conferem com o catálogo e as capas que faltarem. Nunca seu nome, e seu IP não é guardado (só um hash para contar visitas). Se desligar, nada mais é enviado e suas peças saem do mapa em no máximo 3 dias.","aj.piezas":"Baixar por peças os livros que estão dentro de pacotes .tar/.zip (recomendado)","aj.extras":"Guardar também os livros que vêm completos nessas peças (pasta «Extras»)",
   "aj.l.carpeta_piezas":"Pasta para os livros por peças","aj.carpeta_piezas":"vazio = «Unburned» dentro da sua pasta de download","aj.l.servidor_clave":"Chave do servidor (só se tiver)",
   "tip.motor":"Alguns livros só existem dentro de pacotes enormes. O motor do Unburned pede só as peças do torrent onde está o seu livro, extrai, confere e continua compartilhando essas peças enquanto o Unburned estiver aberto."
-});
-Object.assign(TXT.es, {
-  "don.gb_hint":"Solo el espacio que quieres prestar. Nada se baja hasta que elijas abajo qué compartir y pulses empezar.",
-  "vol.wizard.t":"¿Qué quieres compartir?",
-  "vol.wizard.intro":"Elige cómo llenamos ese espacio por ti.",
-  "vol.wizard.auto":"Elegir por mí",
-  "vol.wizard.auto.p":"Buscamos los torrents que más necesitan seeders y llenamos tu espacio con ellos.",
-  "vol.wizard.custom":"Quiero elegir",
-  "vol.wizard.custom.p":"Dinos autores, géneros o idiomas que prefieras y priorizamos libros que encajen.",
-  "vol.wizard.authors":"Autores preferidos",
-  "vol.wizard.authors.ph":"Asimov, Le Guin… (separados por comas)",
-  "vol.wizard.genres":"Géneros preferidos",
-  "vol.wizard.langs":"Idiomas preferidos",
-  "vol.wizard.any":"Priorizamos libros que encajen en cualquiera de tus elecciones. Si no eliges nada, elegimos por ti.",
-  "vol.wizard.start":"Empezar a compartir",
-  "vol.wizard.starting":"Guardando preferencias y buscando torrents…",
-  "vol.wizard.saved":"Listo: buscando y compartiendo.",
-  "vol.wizard.noadult":"Excluir colecciones adultas o explícitas (NSFW)",
-  "vol.wizard.noadult.p":"No compartiremos libros de colecciones claramente adultas, eróticas o explícitas.",
-  "genero.ciencia_ficcion":"Ciencia ficción","genero.fantasia":"Fantasía","genero.misterio":"Misterio","genero.romance":"Romance",
-  "genero.terror":"Terror","genero.historia":"Historia","genero.filosofia":"Filosofía","genero.ciencia":"Ciencia",
-  "genero.poesia":"Poesía","genero.comic":"Cómic / manga","genero.infantil":"Infantil / juvenil","genero.biografia":"Biografía"
 });
 Object.assign(TXT.en, {
   "don.gb_hint":"Just the space you want to lend. Nothing is downloaded until you choose what to share below and press start.",
@@ -1496,47 +1445,28 @@ Object.assign(TXT.pt, {
   "genero.terror":"Terror","genero.historia":"História","genero.filosofia":"Filosofia","genero.ciencia":"Ciência",
   "genero.poesia":"Poesia","genero.comic":"Quadrinhos / mangá","genero.infantil":"Infantil / juvenil","genero.biografia":"Biografia"
 });
-Object.assign(TXT.es, {"plan.calculando":"Calculando…","plan.espera":"El servidor está buscando tus libros entre millones de registros; puede tardar un poco."});
 Object.assign(TXT.en, {"plan.calculando":"Calculating…","plan.espera":"The server is looking for your books among millions of records; it may take a moment."});
 Object.assign(TXT.pt, {"plan.calculando":"Calculando…","plan.espera":"O servidor está procurando seus livros entre milhões de registros; pode demorar um pouco."});
-Object.assign(TXT.es, {"humano.titulo":"Comprobación de persona","humano.texto":"El catálogo pide una comprobación rápida para confirmar que eres una persona. Complétala abajo para buscar.","humano.error":"No se pudo completar la comprobación. Revisa tu conexión o bloqueador de scripts e inténtalo de nuevo.","humano.sin_clave":"Este servidor de catálogo pide una comprobación de persona, pero no hay ninguna clave de Turnstile configurada (turnstile_key / UNBURNED_TURNSTILE_KEY).","humano.reintentar":"Reintentar","humano.cerrar":"Cerrar","humano.cancelado":"Comprobación cancelada."});
 Object.assign(TXT.en, {"humano.titulo":"Human check","humano.texto":"The catalog asks for a quick check to confirm you're a person. Complete it below to search.","humano.error":"The check could not be completed. Check your connection or script blocker and try again.","humano.sin_clave":"This catalog server asks for a human check, but no Turnstile site key is configured (turnstile_key / UNBURNED_TURNSTILE_KEY).","humano.reintentar":"Try again","humano.cerrar":"Close","humano.cancelado":"Check cancelled."});
 Object.assign(TXT.pt, {"humano.titulo":"Verificação de pessoa","humano.texto":"O catálogo pede uma verificação rápida para confirmar que você é uma pessoa. Conclua-a abaixo para buscar.","humano.error":"Não foi possível concluir a verificação. Verifique sua conexão ou bloqueador de scripts e tente de novo.","humano.sin_clave":"Este servidor de catálogo pede uma verificação de pessoa, mas nenhuma chave do Turnstile está configurada (turnstile_key / UNBURNED_TURNSTILE_KEY).","humano.reintentar":"Tentar de novo","humano.cerrar":"Fechar","humano.cancelado":"Verificação cancelada."});
-Object.assign(TXT.es, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (solo las piezas de tus libros)","motor.paquete":"el paquete entero pesa {p}","motor.registro":"Registro","motor.quitar_todo":"Quitar todo","motor.quitar_todo.conf":"¿Quitar los {n} torrents del motor?\n\nSe borran las piezas prestadas (los libros ya extraídos se quedan)."});
 Object.assign(TXT.en, {"motor.pares":"{s} seeders · {p} connected","motor.bajado":"{a} of {b} (only the pieces with your books)","motor.paquete":"the whole package is {p}","motor.registro":"Log","motor.quitar_todo":"Remove all","motor.quitar_todo.conf":"Remove all {n} torrents from the engine?\n\nBorrowed pieces are deleted (extracted books stay)."});
 Object.assign(TXT.pt, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (só as peças dos seus livros)","motor.paquete":"o pacote inteiro tem {p}","motor.registro":"Registro","motor.quitar_todo":"Remover tudo","motor.quitar_todo.conf":"Remover todos os {n} torrents do motor?\n\nAs peças emprestadas são apagadas (os livros extraídos ficam)."});
-Object.assign(TXT.es, {"apoyo.pedir":"Ya guardas {n} libros. ¿Te sirve Unburned? Ayuda a pagar los servidores del catálogo.","apoyo.luego":"Ahora no",
-  "com.ranking":"Mostrarme en el tablero de guardianes (comparte qué torrents siembras, no qué libros)","com.ranking_on":"Saldrás en el tablero en tu próximo latido (máx. 30 min).","com.ranking_off":"Ya no sales en el tablero.","com.guardianes":"guardianes",
-  "apoyo.enlace":"Apoya a Unburned","apoyo.titulo":"Apoya a Unburned","apoyo.intro":"Unburned es gratis y no tiene anuncios. Los servidores del catálogo y las portadas cuestan dinero cada mes: si te sirve y puedes, cualquier aporte ayuda a que siga en pie.","apoyo.nota":"Compartir también es apoyar: deja Unburned abierto y prueba «Dona espacio». Nunca te pediremos datos de tarjeta ni contraseñas.","apoyo.copiar":"Copiar","apoyo.copiado":"Copiado"});
 Object.assign(TXT.en, {"apoyo.pedir":"You're keeping {n} books. Is Unburned useful to you? Help pay for the catalog servers.","apoyo.luego":"Not now",
   "com.ranking":"Show me on the guardians board (shares which torrents you seed, not which books)","com.ranking_on":"You'll appear on the board at your next check-in (30 min max).","com.ranking_off":"You're no longer on the board.","com.guardianes":"guardians",
   "apoyo.enlace":"Support Unburned","apoyo.titulo":"Support Unburned","apoyo.intro":"Unburned is free and has no ads. The catalog and cover servers cost money every month: if it helps you and you can, any contribution keeps it running.","apoyo.nota":"Seeding is support too: keep Unburned open and try “Donate space”. We will never ask for card details or passwords.","apoyo.copiar":"Copy","apoyo.copiado":"Copied"});
 Object.assign(TXT.pt, {"apoyo.pedir":"Você já guarda {n} livros. O Unburned te ajuda? Ajude a pagar os servidores do catálogo.","apoyo.luego":"Agora não",
   "com.ranking":"Mostrar-me no quadro de guardiões (compartilha quais torrents você semeia, não quais livros)","com.ranking_on":"Você aparecerá no quadro no próximo sinal (máx. 30 min).","com.ranking_off":"Você não aparece mais no quadro.","com.guardianes":"guardiões",
   "apoyo.enlace":"Apoie o Unburned","apoyo.titulo":"Apoie o Unburned","apoyo.intro":"O Unburned é grátis e sem anúncios. Os servidores do catálogo e das capas custam dinheiro todo mês: se ele te ajuda e você pode, qualquer contribuição ajuda a mantê-lo de pé.","apoyo.nota":"Compartilhar também é apoiar: deixe o Unburned aberto e experimente «Doar espaço». Nunca pediremos dados de cartão nem senhas.","apoyo.copiar":"Copiar","apoyo.copiado":"Copiado"});
-TXT.es["plan.viejo"] = "⚠ Cambiaste tus reglas o listas después de calcular este plan. Pulsa «Calcular plan» otra vez antes de enviar.";
 TXT.en["plan.viejo"] = "⚠ You changed your rules or lists after calculating this plan. Press “Calculate plan” again before sending.";
 TXT.pt["plan.viejo"] = "⚠ Você mudou suas regras ou listas depois de calcular este plano. Clique em «Calcular plano» de novo antes de enviar.";
-Object.assign(TXT.es, {"mis.m.todo":"¿Por qué lo tengo? (todo)","mis.m.quiero":"Los que quise","mis.m.reglas":"Por mis reglas","mis.m.extra":"Extras (venían en las piezas)","mis.m.donado":"Donados (torrents completos)","mis.m.carpeta":"Mis carpetas"});
 Object.assign(TXT.en, {"mis.m.todo":"Why do I have it? (all)","mis.m.quiero":"The ones I wanted","mis.m.reglas":"From my rules","mis.m.extra":"Extras (came in the pieces)","mis.m.donado":"Donated (whole torrents)","mis.m.carpeta":"My folders"});
 Object.assign(TXT.pt, {"mis.m.todo":"Por que eu tenho? (tudo)","mis.m.quiero":"Os que eu quis","mis.m.reglas":"Pelas minhas regras","mis.m.extra":"Extras (vieram nas peças)","mis.m.donado":"Doados (torrents inteiros)","mis.m.carpeta":"Minhas pastas"});
-TXT.es["pie.gracias"] = "📚 <b>Gracias</b> a Anna's Archive, Library Genesis, Z-Library, Sci-Hub y a toda la gente que siembra: su trabajo y los datos que hicieron públicos hacen posible Unburned.";
-Object.assign(TXT.es, {"up.t": "Actualizaciones", "up.have": "Tienes la versión {v}.", "up.auto": "Avisarme cuando haya una versión nueva (solo se le pregunta al repositorio configurado, sin datos tuyos)", "up.off": "Las comprobaciones de actualización están desactivadas: no hay repositorio configurado.", "up.check": "Buscar ahora", "up.latest": "Ya tienes la más nueva.", "up.new": "Hay una versión nueva: {v} (tienes la {c}).", "up.go": "Actualizar", "up.page": "Ver qué cambia", "up.get": "Descargarla", "up.later": "Ahora no", "up.doing": "Actualizando… el programa se cierra y se abre solo. No cierres esta página.", "up.fail": "No se pudo actualizar: {e}", "up.slow": "Está tardando. Abre Unburned.exe otra vez y recarga esta página.", "up.busy": "Primero deja que termine la tarea de Descargar."});
 Object.assign(TXT.en, {"up.t": "Updates", "up.have": "You have version {v}.", "up.auto": "Tell me when there is a new version (it only asks the configured repository, with no data about you)", "up.off": "Update checks are off: no repository is configured.", "up.check": "Check now", "up.latest": "You have the latest version.", "up.new": "There is a new version: {v} (you have {c}).", "up.go": "Update", "up.page": "See what changes", "up.get": "Download it", "up.later": "Not now", "up.doing": "Updating… the app closes and opens again by itself. Keep this page open.", "up.fail": "Could not update: {e}", "up.slow": "It is taking long. Open Unburned.exe again and reload this page.", "up.busy": "Let the Download task finish first."});
-Object.assign(TXT.es, {"bus.seeders.l":"Seeders:","bus.seeders.n":"{n} seeders","bus.seeders.ayuda":"Seeders del torrent al que pertenece este libro (según los trackers). Más seeders suele significar una descarga más rápida y fiable."});
 Object.assign(TXT.en, {"bus.seeders.l":"Seeders:","bus.seeders.n":"{n} seeders","bus.seeders.ayuda":"Seeders on the torrent this book belongs to (from tracker scrape). More seeders usually means faster, more reliable downloads."});
 Object.assign(TXT.pt, {"bus.seeders.l":"Seeders:","bus.seeders.n":"{n} seeders","bus.seeders.ayuda":"Seeders do torrent ao qual este livro pertence (segundo os trackers). Mais seeders costuma significar downloads mais rápidos e confiáveis."});
 Object.assign(TXT.pt, {"up.t": "Atualizações", "up.have": "Você tem a versão {v}.", "up.auto": "Avisar quando houver uma versão nova (só pergunta ao repositório configurado, sem dados seus)", "up.off": "As verificações de atualização estão desativadas: nenhum repositório configurado.", "up.check": "Procurar agora", "up.latest": "Você já tem a mais nova.", "up.new": "Há uma versão nova: {v} (você tem a {c}).", "up.go": "Atualizar", "up.page": "Ver o que muda", "up.get": "Baixar", "up.later": "Agora não", "up.doing": "Atualizando… o programa fecha e abre sozinho. Não feche esta página.", "up.fail": "Não foi possível atualizar: {e}", "up.slow": "Está demorando. Abra o Unburned.exe de novo e recarregue esta página.", "up.busy": "Espere a tarefa de Baixar terminar."});
-TXT.es["mis.guardar"] = "Guardar en este equipo";
 TXT.en["mis.guardar"] = "Save to this device";
 TXT.pt["mis.guardar"] = "Salvar neste aparelho";
-Object.assign(TXT.es, {"plan.part": "Tu plan es enorme: {t} libros ({b}). Abajo ves la parte de ahora, con {n}.",
-  "plan.part2": "Dale «Descargar» una sola vez: las demás partes siguen solas, empezando por los torrents más cerca de perderse.",
-  "plan.part_paq": "{n} libros van dentro de paquetes con demasiados libros elegidos para sacarlos uno por uno. Marca la casilla de paquetes si los quieres.",
-  "plan.confirm_big": "Son {n} libros en total ({b}).\n\nSe van bajando por partes, solos, hasta terminar o hasta que a tu disco le quede un 5 % libre. ¿Empezar?",
-  "auto.on": "Bajando tu plan, parte por parte", "auto.full": "Tu disco está casi lleno: el plan sigue solo en cuanto haya espacio",
-  "auto.done": "Ya se mandó a bajar todo tu plan", "auto.stopped": "Plan detenido: no se piden más partes",
-  "auto.n": "{n} de {t} libros enviados a descargar", "auto.stop": "No pedir más partes", "auto.go": "Seguir"});
 Object.assign(TXT.en, {"plan.part": "Your plan is huge: {t} books ({b}). Below is the current part, with {n}.",
   "plan.part2": "Press “Download” just once: the other parts follow by themselves, starting with the torrents closest to disappearing.",
   "plan.part_paq": "{n} books are inside packages with too many chosen books to take them one by one. Tick the packages box if you want them.",
@@ -1551,63 +1481,13 @@ Object.assign(TXT.pt, {"plan.part": "Seu plano é enorme: {t} livros ({b}). Abai
   "auto.on": "Baixando seu plano, parte por parte", "auto.full": "Seu disco está quase cheio: o plano continua sozinho quando houver espaço",
   "auto.done": "Todo o seu plano já foi enviado para baixar", "auto.stopped": "Plano parado: não serão pedidas mais partes",
   "auto.n": "{n} de {t} livros enviados para baixar", "auto.stop": "Não pedir mais partes", "auto.go": "Continuar"});
-TXT.es["gu.act"] = "Todavía estoy preparando tu biblioteca: la lista se completa sola en unos minutos.";
 TXT.en["gu.act"] = "Still preparing your library: the list fills in by itself in a few minutes.";
 TXT.pt["gu.act"] = "Ainda estou preparando sua biblioteca: a lista se completa sozinha em alguns minutos.";
-TXT.es["pie.aviso"] = "Unburned es un proyecto independiente de la comunidad. No forma parte de esas bibliotecas ni habla en su nombre. No aloja libros: cada quien baja y comparte por BitTorrent bajo su propia responsabilidad.";
 TXT.en["pie.gracias"] = "📚 <b>Thanks</b> to Anna's Archive, Library Genesis, Z-Library, Sci-Hub and everyone who seeds: their work and the data they made public make Unburned possible.";
 TXT.en["pie.aviso"] = "Unburned is an independent community project. It is not part of those libraries and does not speak for them. It hosts no books: everyone downloads and shares over BitTorrent at their own responsibility.";
 TXT.pt["pie.gracias"] = "📚 <b>Obrigado</b> ao Anna's Archive, Library Genesis, Z-Library, Sci-Hub e a todos que semeiam: o trabalho deles e os dados que tornaram públicos fazem o Unburned possível.";
 TXT.pt["pie.aviso"] = "Unburned é um projeto independente da comunidade. Não faz parte dessas bibliotecas nem fala em nome delas. Não hospeda livros: cada um baixa e compartilha por BitTorrent sob sua própria responsabilidade.";
-/* Textos del motor propio. «m:clave» sustituye a «clave» mientras se baje con él (ver t()). */
-Object.assign(TXT.es, {
-  "m:buscar.inicio":"Libros, artículos, cómics, revistas… Marca lo que quieres y Unburned baja solo eso.",
-  "m:desc.paso2":"2. Descargar",
-  "m:desc.paso2.ayuda":"Unburned baja solo tus archivos, aunque el torrent traiga miles más, y los deja en tu carpeta. Al terminar los sigue <b>compartiendo</b> mientras esté abierto.",
-  "m:desc.enviar":"Descargar",
-  "m:plan.confirmar":"Se bajarán {b} de hasta {t} torrents. ¿Seguimos?",
-  "m:tip.enviar":"Unburned baja solo los archivos que elegiste. Puedes cerrar esta página, pero deja el programa abierto: si lo cierras, sigue donde iba al volver a abrirlo.",
-  "m:tip.compartir":"Compartir (seeding) quiere decir que, mientras Unburned esté abierto, otras personas pueden bajar de ti los libros que ya tienes. Así los libros siguen disponibles para todos.",
-  "m:mis.carpetas.ayuda":"Añade las carpetas donde ya tienes libros (tu biblioteca de siempre) y aparecerán aquí junto a lo que bajas.",
-  "m:mis.renombrar.ayuda":"Cambia los nombres tipo md5 por «Autor - Título». Sigues compartiendo igual.",
-  "m:mis.resumen":"{n} libros ({b}) · {l} completos · {f} bajando. Mientras Unburned esté abierto, los compartes.",
-  "m:inv.ayuda":"Revisa una carpeta (por ejemplo la de descargas) y te dice qué es cada archivo.",
-  "m:aj.carpeta":"vacío = carpeta «Unburned» en tu carpeta personal",
-  "m:aj.nombres":"Poner nombres legibles («Autor - Título») a lo que bajas",
-  "m:aj.intro":"Unburned ya funciona así como está: aquí eliges dónde se guardan tus libros y cómo se bajan.",
-
-  "m:bv.intro":"Aquí buscas libros, marcas los que quieres y Unburned baja solo esos. Así de simple:",
-  "m:bv.p1.t":"No hay nada que instalar",
-  "m:bv.p1":"Unburned baja y comparte por sí solo.",
-  "m:bv.p2.t":"Tus libros van a tu carpeta",
-  "m:bv.p2":"Se guardan en esta carpeta, que puedes cambiar en <b>Ajustes</b>. Deja el programa abierto para seguir compartiéndolos.",
-  "m:sem.ok":"Añadido: Unburned baja el torrent completo y lo comparte. ¡Gracias!",
-  "m:sem.ok_ya":"Ya lo tenías: ahora se baja el torrent completo. ¡Gracias!",
-  "m:don.ayuda":"Dinos cuánto disco quieres prestar. The Unburned te da los bloques (de ~1 GB) que menos gente guarda de los torrents a punto de perderse, o torrents completos si caben, y los baja y comparte por ti: no tienes que hacer nada más, solo dejarlo abierto. Cada persona recibe un bloque distinto, así entre muchos se cubre todo.",
-  "m:don.boton":"Elegir y empezar",
-  "m:don.confirmar":"Unburned bajará y compartirá hasta {g} GB de torrents en riesgo, empezando por los que tienen menos seeders. ¿Seguir?",
-  "m:motor.t":"Tus descargas",
-  "m:motor.vacio":"Todavía no compartes nada. Cuando empieces abajo, tus torrents aparecerán aquí.",
-  "m:motor.sin_lt":"Para bajar falta libtorrent: abre una terminal y escribe «pip install libtorrent».",
-  "m:motor.resumen":"Se guardan en {c}. Has compartido {b} con otras personas.",
-  "m:motor.bajado":"{a} de {b} (solo las piezas de lo que elegiste)",
-  "m:motor.paquete":"el torrent entero pesa {p}",
-  "m:tip.motor":"El motor de Unburned pide solo las piezas del torrent donde están tus libros, comprueba que estén bien y las sigue compartiendo mientras Unburned esté abierto.",
-  "m:gu.motor":"Motor propio",
-  "mis.o.motor":"Motor propio",
-  "motor.bloques":"bloques donados: {n}",
-  "motor.lista":"pidiendo la lista de archivos",
-  "motor.quitar.libros":"¿Quitar «{n}»?\n\nTus libros NO se borran: se quedan en tu disco y en Mis libros. Se deja de compartir y lo que estaba a medias se descarta.",
-  "motor.quitar.donado":"¿Dejar de donar «{n}»?\n\nSe borra de tu disco lo que guardabas de ese torrent.",
-
-
-
-
-
-
-
-
-  });
+/* Engine texts. "m:key" replaces "key" while using the built-in engine (see t()). */
 Object.assign(TXT.en, {
   "m:buscar.inicio":"Books, papers, comics, magazines… Mark what you want and Unburned downloads only that.",
   "m:desc.paso2":"2. Download",
@@ -1704,56 +1584,6 @@ Object.assign(TXT.pt, {
 
 
   });
-Object.assign(TXT.es, {
-  "cat.t":"Catálogo descentralizado",
-  "cat.ayuda":"Con editores de confianza, el catálogo se anuncia en relays Nostr y se baja como torrent firmado; si falla, se usa el servidor HTTP.",
-  "cat.fuente":"Fuente del catálogo",
-  "cat.opcion.nostr":"Nostr + torrent (recomendado)",
-  "cat.opcion.http":"Solo HTTP (servidor del catálogo)",
-  "cat.shards":"Idiomas o colecciones (shards) del catálogo",
-  "cat.shards.ayuda":"Lista separada por comas (p. ej. es, en). Vacío = descargar todos los shards. Solo se bajan y verifican los shards elegidos.",
-  "cat.relays":"Relays Nostr (uno por línea)",
-  "cat.relays.ayuda":"Vacío = usa los relays públicos vivos por defecto. Con fuente HTTP no se consultan.",
-  "cat.pubs":"Editores de confianza",
-  "cat.pubs.ayuda":"Solo se aceptan catálogos firmados por estas claves. Se usa el primero de la lista con un snapshot válido.",
-  "cat.pubs.vacio":"No hay editores de confianza: se usa el servidor HTTP de siempre.",
-  "cat.pub.npub":"npub del editor",
-  "cat.pub.label":"Nombre (opcional)",
-  "cat.add":"Añadir editor",
-  "cat.quitar":"Quitar",
-  "cat.pub.falta":"Escribe un npub o una clave pública de 64 hex.",
-  "cat.pub.malo":"Ese npub o clave pública no es válido.",
-  "cat.pub.dup":"Ese editor ya está en la lista.",
-  "cat.pub.no":"No se pudo añadir: revisa el npub.",
-  "cat.pub.sin_nombre":"Editor",
-  "cat.pub.detalle":"secuencia {seq} · {fecha} · origen: {fuente}",
-  "cat.pub.sin":"sin snapshot aceptado",
-  "cat.pub.quitado":"Editor eliminado de confianza.",
-  "cat.pub.sigue":"El editor sigue en la lista de confianza (revisa la configuración o el entorno).",
-  "cat.disc":"Editores descubiertos",
-  "cat.disc.ayuda":"Anuncios públicos encontrados en los relays. No se confía en ellos hasta que pulses Confiar.",
-  "cat.disc.btn":"Buscar editores",
-  "cat.disc.buscando":"Buscando anuncios en los relays…",
-  "cat.disc.vacio":"No se ha encontrado ningún anuncio de catálogo.",
-  "cat.disc.resumen":"{n} editores encontrados",
-  "cat.disc.confiar":"Confiar",
-  "cat.disc.confiado":"Editor añadido a confianza.",
-  "cat.disc.detalle":"secuencia {seq} · {fecha} · {files} archivos · {size}",
-  "cat.check":"Comprobar ahora",
-  "cat.comprobando":"Comprobando relays y catálogo…",
-  "cat.activo":"Catálogo activo: {label} · secuencia {seq} · {fecha} · origen: {fuente} · sembrando: {seed}",
-  "cat.activo.no":"No hay catálogo firmado activo. Se usa el servidor HTTP (o falta configurar editores).",
-  "cat.ultimo":"Última comprobación: {fecha}",
-  "cat.ultimo.never":"Todavía no se ha comprobado.",
-  "cat.resultado":"Resultado: {e}",
-  "cat.error":"No se pudo comprobar: {e}",
-  "cat.listo":"Comprobación terminada.",
-  "cat.al_dia":"Ya tienes el último catálogo válido.",
-  "cat.si":"sí",
-  "cat.no":"no",
-  "cat.fuente.torrent":"torrent",
-  "cat.fuente.http":"HTTP"
-});
 Object.assign(TXT.en, {
   "cat.t":"Decentralized catalog",
   "cat.ayuda":"With trusted publishers, the catalog is announced on Nostr relays and downloaded as a signed torrent; if that fails, the HTTP server is used.",
@@ -1854,39 +1684,6 @@ Object.assign(TXT.pt, {
   "cat.fuente.torrent":"torrent",
   "cat.fuente.http":"HTTP"
 });
-Object.assign(TXT.es, {
-  "set.acciones.p":"Los cambios de todas las secciones se guardan a la vez.",
-  "set.download.t":"Descargas",
-  "set.download.p":"Unburned baja y comparte por sí solo, sin instalar nada más.",
-  "set.drives.t":"Discos externos",
-  "set.drives.p":"Si conectas un disco a la máquina, aparece aquí; elige uno para guardar las descargas en él.",
-  "set.drives.reload":"Buscar de nuevo",
-  "set.drives.cargando":"Buscando discos externos…",
-  "set.drives.ninguno":"No hay discos externos conectados.",
-  "set.drives.error":"No se pudieron leer los discos: {e}",
-  "set.drives.solo_lectura":"Solo lectura",
-  "set.drives.usar":"Usar este disco",
-  "set.drives.en_uso":"En uso",
-  "set.drives.destino":"Descargas y piezas en {p}",
-  "set.drives.carpeta_falta":"La carpeta actual no está disponible ({p}).",
-  "set.files.t":"Archivos y carpetas",
-  "set.files.p":"Dónde se guardan los libros y cómo se organizan.",
-  "set.server.t":"Servidor del catálogo",
-  "set.update.p":"Mantén Unburned al día.",
-  "aj.l.sitio":"Sitio web (opcional)",
-  "aj.sitio.ayuda":"Web propia con mapa/comunidad (opcional). Vacío = sin enlaces externos.",
-  "cat.relays.estado":"Estado de los relays",
-  "cat.relays.ninguno":"No hay relays configurados.",
-  "cat.relays.sin_usar":"El catálogo usa solo HTTP; estos relays no se consultan.",
-  "cat.relay.resumen":"{ok} de {n} conectados",
-  "cat.relay.sin_revisar":"Sin comprobar todavía",
-  "cat.relay.ok":"Conectado",
-  "cat.relay.warn":"Con avisos",
-  "cat.relay.mal":"Sin conexión",
-  "cat.relay.sin":"Sin comprobar",
-  "cat.relay.http":"No usado (HTTP)",
-  "cat.relay.ultimo":"Comprobado: {fecha}"
-});
 Object.assign(TXT.en, {
   "com.local":"Community is served locally through signed Nostr events and relays (no central server required).",
   "cat.bootstrap":"Local bootstrap (signed snapshot)",
@@ -1969,22 +1766,6 @@ Object.assign(TXT.pt, {
   "cat.relay.http":"Não usado (HTTP)",
   "cat.relay.ultimo":"Verificado: {fecha}"
 });
-Object.assign(TXT.es, {
-  "com.local":"La comunidad funciona en local mediante eventos Nostr firmados y relays (sin servidor central).",
-  "cat.bootstrap":"Arranque local (snapshot firmado)",
-  "cat.bootstrap.ayuda":"Carpetas o manifests firmados que se activan al arrancar sin esperar a relays. Por defecto data/catalogs/bootstrap.",
-  "cat.nip65":"Descubrir relays NIP-65 de los editores de confianza",
-  "cat.trackers":"Trackers opcionales para torrents del catálogo",
-  "cat.trackers.ayuda":"Uno por línea o separados por comas. No cambian el infohash; solo ayudan a encontrar pares.",
-  "cat.dht_nodes":"Nodos DHT opcionales (host:puerto)",
-  "cat.dht_nodes.ayuda":"Bootstrap DHT extra para torrents del catálogo. Vacío = DHT público del motor.",
-  "m:set.download.t":"Descargas",
-  "m:set.download.p":"Unburned descarga y comparte por sí solo: aquí eliges dónde se guardan tus libros y cómo se bajan.",
-  "m:gu.act":"Todavía estoy revisando tus libros: la lista se completa sola en unos minutos.",
-  "m:bv.p1":"Unburned descarga y comparte por sí solo, sin instalar nada más. Deja el programa abierto para seguir compartiendo.",
-  "motor.estado":"Motor propio",
-  "motor.estado.tt":"Todo listo: tus libros se guardan en {c}. Unburned baja y comparte por sí solo."
-});
 Object.assign(TXT.en, {
   "m:set.download.t":"Downloads",
   "m:set.download.p":"Unburned downloads and shares by itself: here you choose where your books are saved and how they are downloaded.",
@@ -2000,38 +1781,6 @@ Object.assign(TXT.pt, {
   "m:bv.p1":"O Unburned baixa e compartilha sozinho, sem instalar mais nada. Deixe o programa aberto para continuar compartilhando.",
   "motor.estado":"Motor próprio",
   "motor.estado.tt":"Tudo pronto: seus livros ficam em {c}. O Unburned baixa e compartilha sozinho."
-});
-Object.assign(TXT.es, {
-  "dl.intro":"Aquí ves lo que Unburned baja y comparte por ti, separado entre tus libros y lo que donas al archivo voluntario.",
-  "dl.bajando":"Descargando",
-  "dl.compartiendo":"Compartiendo",
-  "dl.g.mios":"📚 Tus libros",
-  "dl.g.mios.p":"Libros que estás bajando o guardando para ti.",
-  "dl.g.mios.vacio":"No tienes libros bajando ni compartiendo ahora mismo.",
-  "dl.g.vol":"💚 Archivo voluntario",
-  "dl.g.vol.p":"Espacio que donas: torrents del archivo que Unburned baja y comparte por ti.",
-  "dl.g.vol.vacio":"No estás sembrando nada del archivo voluntario ahora mismo.",
-  "dl.g.vol.ir":"Ir a Archivo voluntario",
-  "tema.etiqueta":"Tema",
-  "dl.c.bajando":"descargas activas",
-  "dl.c.compartiendo":"archivos compartidos",
-  "dl.c.bajada":"velocidad de bajada",
-  "dl.c.subido":"subido en total",
-  "dl.vacio.bajando":"No hay descargas activas ahora mismo.",
-  "dl.vacio.compartiendo":"Todavía no compartes ningún archivo. Cuando baje un libro o dones espacio, aparecerá aquí.",
-  "dl.t.archivo":"archivo",
-  "dl.t.libro":"libro",
-  "dl.t.torrent":"torrent",
-  "dl.de":"en",
-  "dl.bajada":"↓ {v}/s",
-  "dl.semilla":"{n} seeders · {m} pares",
-  "dl.subido":"↑ {v}",
-  "dl.error":"error",
-  "dl.fallo":"falló: {e}",
-  "dl.pct":"{p} %",
-  "dl.sembrando":"compartiendo",
-  "dl.parcial":"{a} de {b}",
-  "dl.bloques":"{n} bloques"
 });
 Object.assign(TXT.en, {
   "dl.intro":"Here you can see what Unburned is downloading and sharing for you, split between your own books and what you donate to the archive volunteer.",
@@ -2097,17 +1846,6 @@ Object.assign(TXT.pt, {
   "dl.parcial":"{a} de {b}",
   "dl.bloques":"{n} blocos"
 });
-Object.assign(TXT.es, {
-  "nav.buscar.c":"Buscar","nav.biblioteca.c":"Biblioteca","nav.voluntario.c":"Archivo","nav.downloads.c":"Descargas",
-  "pwa.t":"Aplicación",
-  "pwa.p":"Instálala como app: se abre en su propia ventana y la interfaz queda guardada para abrirse aunque no haya conexión.",
-  "pwa.instalar":"Instalar app","pwa.instalar.btn":"Instalar en este dispositivo",
-  "pwa.instalada":"Ya está instalada: ábrela desde tu escritorio o pantalla de inicio.",
-  "pwa.disponible":"Puedes instalarla como app en este dispositivo.",
-  "pwa.no_disp":"Este navegador no ofrece instalación automática. Puedes añadir la página a tu pantalla de inicio desde el menú del navegador.",
-  "pwa.ios":"En iPhone/iPad: pulsa Compartir y luego «Añadir a pantalla de inicio».",
-  "pwa.listo":"Instalada. Ya puedes abrirla como una app."
-});
 Object.assign(TXT.en, {
   "nav.buscar.c":"Search","nav.biblioteca.c":"Library","nav.voluntario.c":"Archive","nav.downloads.c":"Downloads",
   "pwa.t":"App",
@@ -2130,11 +1868,11 @@ Object.assign(TXT.pt, {
   "pwa.ios":"No iPhone/iPad: toque em Compartilhar e depois “Adicionar à Tela de Início”.",
   "pwa.listo":"Instalado. Agora você pode abri-lo como um app."
 });
-const LOCALES = {es:"es", en:"en", pt:"pt-BR"};
+const LOCALES = {en:"en", pt:"pt-BR"};
 let LANG = localStorage.getItem("language") || "en";  // English by default
 if (!TXT[LANG]) LANG = "en";
 function t(k, v) {
-  let s = TXT[LANG]["m:" + k] ?? TXT[LANG][k] ?? TXT.es[k] ?? k;
+  let s = TXT[LANG]["m:" + k] ?? TXT[LANG][k] ?? TXT.en[k] ?? k;
   if (v) for (const [a, b] of Object.entries(v)) s = s.split("{" + a + "}").join(b);
   return s;
 }
@@ -2165,162 +1903,148 @@ const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "
 let INFO = {local:false}, LISTAS = {quiero:{}, no_quiero:{}}, REGLAS = {incluir:[], excluir:[], siempre:[], excluir_adultos:false};
 let ultimaBusqueda = null, tSondeo = null, PESTANA = "todo";
 
-/* Mensajes que llegan del programa (siempre en español): se traducen aquí al idioma elegido. */
+/* Messages from the program and catalog server (English) are translated to the selected language. */
 const MSG = [
-  ["^Calcular plan$", "Calculate plan", "Calcular plano"],
-  ["^Descargar libro$", "Download book", "Baixar livro"],
-  ["^Descargar libros$", "Download books", "Baixar livros"],
-  ["^sin servidor configurado$", "no server configured", "servidor não configurado"],
-  ["^Hace falta usuario y contraseña\.$", "A username and password are required.", "É preciso usuário e senha."],
-  ["^petición de otra página$", "request from another page", "pedido de outra página"],
-  ["^ya comprobando$", "already checking", "já verificando"],
-  ["^md5 inválido$", "invalid md5", "md5 inválido"],
-  ["^magnet inválido$", "invalid magnet", "magnet inválido"],
-  ["^No encontré un torrent para este libro\.$", "I didn't find a torrent for this book.", "Não encontrei um torrent para este livro."],
-  ["^Solo en Windows y abierto en tu propia computadora\.$", "Only on Windows and open on your own computer.", "Só no Windows e aberto no seu próprio computador."],
-  ["^sin catálogo local activo$", "no active local catalog", "sem catálogo local ativo"],
-  ["^fuente configurada: solo HTTP$", "configured source: HTTP only", "fonte configurada: só HTTP"],
-  ["^sin fuentes de arranque$", "no bootstrap sources", "sem fontes de arranque"],
-  ["^sin snapshots válidos$", "no valid snapshots", "sem snapshots válidos"],
-  ["^snapshot ya aceptado$", "snapshot already accepted", "snapshot já aceito"],
-  ["^sin editores de confianza$", "no trusted publishers", "sem editores confiáveis"],
-  ["^sin anuncio en los relays$", "no announcement on the relays", "sem anúncio nos relays"],
-  ["^anuncio antiguo \(rollback rechazado\)$", "old announcement (rollback rejected)", "anúncio antigo (rollback rejeitado)"],
-  ["^ningún snapshot válido$", "no valid snapshot", "nenhum snapshot válido"],
-  ["^El motor de Unburned bajará solo lo elegido a (.+)\\.$", "Unburned's engine will download only what you picked to $1.", "O motor do Unburned vai baixar só o escolhido para $1."],
-  ["^Listos: ([\\d.,]+)\\. Sin lista de archivos todavía: ([\\d.,]+) \\(el motor los sigue buscando solo\\)\\.$", "Ready: $1. Still without a file list: $2 (the engine keeps looking for them by itself).", "Prontos: $1. Ainda sem lista de arquivos: $2 (o motor continua procurando sozinho)."],
-  ["^Se baja en segundo plano y después se sigue compartiendo mientras Unburned esté abierto\\.$", "It downloads in the background and then keeps being shared while Unburned is open.", "Baixa em segundo plano e depois continua sendo compartilhado enquanto o Unburned estiver aberto."],
-  ["^En tu disco solo quedan (.+) para prestar: uso eso\\.$", "Your disk only has $1 left to lend: I'll use that.", "No seu disco só restam $1 para emprestar: uso isso."],
-  ["^Listo\\. Los baja y comparte el motor de Unburned \\(los completos, en (.+)\\) mientras lo tengas abierto\\. ¡Gracias!$", "Done. Unburned's engine downloads and shares them (the whole ones, in $1) while it's open. Thank you!", "Pronto. O motor do Unburned baixa e compartilha (os completos, em $1) enquanto estiver aberto. Obrigado!"],
-  ["^Te tocan (\\d+) pedazo\\(s\\), (.+) en total, de los torrents con menos seeders:$", "You get $1 piece(s), $2 in total, from the torrents with fewest seeders:", "Você recebe $1 pedaço(s), $2 no total, dos torrents com menos seeders:"],
-  ["^  (.+) · completo · (.+) · (\\d+) seeders$", "  $1 · whole · $2 · $3 seeders", "  $1 · inteiro · $2 · $3 seeders"],
-  ["^  (.+) · bloque (\\d+) de (\\d+) · (.+) · (\\d+) seeders$", "  $1 · block $2 of $3 · $4 · $5 seeders", "  $1 · bloco $2 de $3 · $4 · $5 seeders"],
-  ["^No puedo escribir en la carpeta (.+)\\. Elige otra en Ajustes\\.$", "I can't write to the folder $1. Choose another one in Settings.", "Não consigo escrever na pasta $1. Escolha outra em Ajustes."],
-  ["^No cabe en (.+): hacen falta (.+) y quedan (.+) libres\\.$", "It doesn't fit in $1: $2 needed, $3 free.", "Não cabe em $1: são necessários $2 e restam $3 livres."],
-  ["^Listo: (.+)$", "Ready: $1", "Pronto: $1"],
-  ["^Torrent completo: (.+)$", "Whole torrent ready: $1", "Torrent completo: $1"],
-  ["^  ! (.+): viene así en el torrent, pero no es igual al del catálogo\\.$", "  ! $1: that's how it comes in the torrent, but it doesn't match the catalog's.", "  ! $1: vem assim no torrent, mas não é igual ao do catálogo."],
-  ["^(\\d+) libro\\(s\\) más venían completos en esas piezas: los guardo también como extras\\.$", "$1 more book(s) came whole in those pieces: I'm keeping them too, as extras.", "Mais $1 livro(s) vieram inteiros nessas peças: guardo também como extras."],
-  ["^(.+): borraste su carpeta, así que dejo de compartirlo\\.$", "$1: you deleted its folder, so I'm no longer sharing it.", "$1: você apagou a pasta, então deixo de compartilhar."],
-  ["^(.+): ya puedo seguir\\.$", "$1: I can continue now.", "$1: já posso continuar."],
-  ["^(.+): (.+)\\. Lo reintento cada 30 segundos\\.$", "$1: $2. Retrying every 30 seconds.", "$1: $2. Tento de novo a cada 30 segundos."],
-  ["^no queda espacio en el disco$", "the disk is full", "não há espaço no disco"],
-  ["^no tengo permiso para escribir en esa carpeta$", "no permission to write to that folder", "sem permissão para escrever nessa pasta"],
-  ["^falta un archivo o la carpeta$", "a file or the folder is missing", "falta um arquivo ou a pasta"],
-  ["^el disco no está listo$", "the disk isn't ready", "o disco não está pronto"],
-  ["^el disco está protegido contra escritura$", "the disk is write-protected", "o disco está protegido contra gravação"],
-  ["^error de disco (\\d+)$", "disk error $1", "erro de disco $1"],
-  ["^Donar espacio$", "Donate space", "Doar espaço"],
-  ["^Nombres legibles$", "Readable names", "Nomes legíveis"],
-  ["^Inventario$", "Inventory", "Inventário"],
-  ["^Enviando tus reglas al servidor\\.\\.\\.$", "Sending your rules to the server...", "Enviando suas regras ao servidor..."],
-  ["^  (.+?): ([\\d.,]+) registros revisados, ([\\d.,]+) elegidos$", "  $1: $2 records checked, $3 chosen", "  $1: $2 registros verificados, $3 escolhidos"],
-  ["^Plan listo: ([\\d.,]+) archivos, (.+?), ([\\d.,]+) torrents\\.$", "Plan ready: $1 files, $2, $3 torrents.", "Plano pronto: $1 arquivos, $2, $3 torrents."],
-  ["^No has elegido nada todavía: marca libros con «Quiero» o crea reglas\\.$", "You haven't chosen anything yet: mark books with “Want” or create rules.", "Você ainda não escolheu nada: marque livros com «Quero» ou crie regras."],
-  ["^Primero calcula el plan\\.$", "Calculate the plan first.", "Calcule o plano primeiro."],
-  ["^Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo\\.$", "Your rules or lists changed after you calculated the plan: calculate it again.", "Suas regras ou listas mudaram depois de calcular o plano: calcule de novo."],
-  ["^Motor de piezas: (\\d+) libro\\(s\\) de (\\d+) paquete\\(s\\)\\. Bajará solo sus piezas, los dejará en (.+) y compartirá esas piezas mientras Unburned esté abierto\\.$", "Piece engine: $1 book(s) from $2 package(s). It will download only their pieces, put them in $3 and share those pieces while Unburned is open.", "Motor de peças: $1 livro(s) de $2 pacote(s). Vai baixar só as peças, deixá-los em $3 e compartilhar essas peças enquanto o Unburned estiver aberto."],
-  ["^No pude poner nombres legibles: (.*)$", "Couldn't set readable names: $1", "Não consegui pôr nomes legíveis: $1"],
-  ["^  añadidos ([\\d.,]+) de ([\\d.,]+) torrents\\.\\.\\.$", "  added $1 of $2 torrents...", "  adicionados $1 de $2 torrents..."],
-  ["^Esperando la lista de archivos de ([\\d.,]+) torrents \\(puede tardar unos minutos\\)\\.\\.\\.$", "Waiting for the file list of $1 torrents (may take a few minutes)...", "Esperando a lista de arquivos de $1 torrents (pode levar alguns minutos)..."],
-  ["^  ! (.+): el libro no está dentro de este torrent \\(el catálogo de AA se equivoca a veces\\); no se baja nada de él\\.$", "  ! $1: the book is not inside this torrent (the catalog is sometimes wrong); nothing is downloaded from it.", "  ! $1: o livro não está neste torrent (o catálogo às vezes erra); nada é baixado dele."],
-  ["^  ok (.+): ([\\d.,]+) de ([\\d.,]+) archivos \\((.+)\\)$", "  ok $1: $2 of $3 files ($4)", "  ok $1: $2 de $3 arquivos ($4)"],
-  ["^Listos: ([\\d.,]+)\\. Sin lista de archivos todavía: ([\\d.,]+) \\(quedan parados; vuelve a lanzar la descarga más tarde y se completan\\)\\.$", "Ready: $1. Still without a file list: $2 (left paused; send again later and they will complete).", "Prontos: $1. Ainda sem lista de arquivos: $2 (ficam parados; envie de novo mais tarde e se completam)."],
-  ["^Listos: ([\\d.,]+)\\.$", "Ready: $1.", "Prontos: $1."],
-  ["^Ya donas (.+): no cabe nada más en (.+) GB\\.$", "You already donate $1: nothing else fits in $2 GB.", "Você já doa $1: não cabe mais nada em $2 GB."],
-  ["^No encontré torrents que quepan en ese espacio\\.$", "I didn't find torrents that fit in that space.", "Não encontrei torrents que caibam nesse espaço."],
-  ["^Voy a añadir (\\d+) torrent\\(s\\), (.+) en total, empezando por los que tienen menos seeders:$", "Adding $1 torrent(s), $2 in total, starting with the least seeded:", "Vou adicionar $1 torrent(s), $2 no total, começando pelos com menos seeders:"],
-  ["^([\\d.,]+) archivos reconocibles\\. Consultando el catálogo\\.\\.\\.$", "$1 recognizable files. Looking them up in the catalog...", "$1 arquivos reconhecíveis. Consultando o catálogo..."],
-  ["^  ([\\d.,]+) de ([\\d.,]+)$", "  $1 of $2", "  $1 de $2"],
-  ["^Inventario guardado en (.+)$", "Inventory saved to $1", "Inventário salvo em $1"],
-  ["^No existe la carpeta (.+)$", "Folder doesn't exist: $1", "A pasta não existe: $1"],
-  ["^  no pude renombrar (.+): error (\\d+)$", "  couldn't rename $1: error $2", "  não consegui renomear $1: erro $2"],
-  ["^Nombres legibles: (\\d+) renombrados, (\\d+) sin cambio\\.$", "Readable names: $1 renamed, $2 unchanged.", "Nomes legíveis: $1 renomeados, $2 sem mudança."],
-  ["^Listo \\(por piezas\\): (.+)$", "Ready (by pieces): $1", "Pronto (por peças): $1"],
-  ["^ERROR con (\\S+): (.*)$", "ERROR with $1: $2", "ERRO com $1: $2"],
-  ["^no pude buscar libros de regalo: (.*)$", "couldn't look for extra books: $1", "não consegui buscar livros extras: $1"],
-  ["^(\\d+) libro\\(s\\) más venían completos en esas piezas: van a la carpeta «Extras»\\.$", "$1 more book(s) came whole in those pieces: they go to the “Extras” folder.", "Mais $1 livro(s) vieram inteiros nessas peças: vão para a pasta «Extras»."],
-  ["^motor de piezas: (.*)$", "piece engine: $1", "motor de peças: $1"],
-  ["^ya hay una tarea en marcha: (.+)$", "a task is already running: $1", "já há uma tarefa em andamento: $1"],
-  ["^Para bajar libros de dentro de paquetes falta libtorrent: abre una terminal y ejecuta «pip install libtorrent»\\.$", "To get books from inside packages you need libtorrent: open a terminal and run “pip install libtorrent”.", "Para baixar livros de dentro de pacotes falta o libtorrent: abra um terminal e rode «pip install libtorrent»."],
-  ["^Ese libro no está \\(¿sigue bajando o lo moviste\\?\\)\\.$", "That book isn't there (still downloading, or did you move it?).", "Esse livro não está lá (ainda baixando ou você o moveu?)."],
-  ["^Ese archivo no es de tus libros\\.$", "That file isn't one of your books.", "Esse arquivo não é dos seus livros."],
-  ["^El archivo todavía no está en disco \\(¿sigue bajando\\?\\)\\.$", "The file isn't on disk yet (still downloading?).", "O arquivo ainda não está no disco (ainda baixando?)."],
-  ["^Por seguridad solo abro formatos de libro; usa «Mostrar en carpeta»\\.$", "For safety I only open book formats; use “Show in folder”.", "Por segurança só abro formatos de livro; use «Mostrar na pasta»."],
-  ["^servidor: (.*)$", "server: $1", "servidor: $1"],
-  ["^no puedo conectar con (\\S+) \\(no respondió a tiempo\\)$", "can't connect to $1 (it didn't answer in time)", "não consigo conectar a $1 (não respondeu a tempo)"],
-  ["^no puedo conectar con (\\S+) \\(no existe esa dirección\\)$", "can't connect to $1 (that address doesn't exist)", "não consigo conectar a $1 (esse endereço não existe)"],
-  ["^no puedo conectar con (\\S+) \\(se cortó la conexión\\)$", "can't connect to $1 (the connection was cut)", "não consigo conectar a $1 (a conexão caiu)"],
-  ["^no puedo conectar con (\\S+) \\(nadie escucha en esa dirección\\)$", "can't connect to $1 (nothing is listening at that address)", "não consigo conectar a $1 (ninguém escuta nesse endereço)"],
-  ["^no puedo conectar con (\\S+) \\(falló la conexión segura \\(https\\)\\)$", "can't connect to $1 (the secure connection (https) failed)", "não consigo conectar a $1 (a conexão segura (https) falhou)"],
-  ["^no puedo conectar con (\\S+) \\((.*)\\)$", "can't connect to $1 ($2)", "não consigo conectar a $1 ($2)"],
-  ["^(\\S+) respondió (\\d+)$", "$1 answered $2", "$1 respondeu $2"],
-  ["^ERROR: (.*)$", "ERROR: $1", "ERRO: $1"],
-  ["^Motor de piezas encendido\\.$", "Piece engine on.", "Motor de peças ligado."],
-  ["^Falta libtorrent: instala con «pip install libtorrent»\\.$", "libtorrent is missing: install it with “pip install libtorrent”.", "Falta o libtorrent: instale com «pip install libtorrent»."],
-  ["^sin magnet: (.+)$", "no magnet: $1", "sem magnet: $1"],
-  ["^en cola$", "queued", "na fila"],
-  ["^calculando$", "calculating", "calculando"],
-  ["^listo$", "ready", "pronto"],
-  ["^No encuentro la carpeta (.+)$", "Can't find the folder $1", "Não encontro a pasta $1"],
-  ["^Hay más de ([\\d.,]+) archivos en tus carpetas; muestro los primeros\\.$", "There are more than $1 files in your folders; showing the first ones.", "Há mais de $1 arquivos nas suas pastas; mostro os primeiros."],
-  ["^Sin conexión con el catálogo: algunos libros salen sin título\\.$", "No connection to the catalog: some books show without a title.", "Sem conexão com o catálogo: alguns livros aparecem sem título."],
-  ["^sin portada$", "no cover", "sem capa"],
-  ["^formato no soportado$", "unsupported format", "formato não suportado"],
-  ["^no está en el libro$", "not in the book", "não está no livro"],
-  ["^ruta desconocida$", "unknown route", "rota desconhecida"],
-  ["^no encontrado$", "not found", "não encontrado"],
-  ["^trabajo desconocido o caducado$", "unknown or expired job", "trabalho desconhecido ou expirado"],
-  ["^petición demasiado grande$", "request too large", "pedido grande demais"],
-  ["^el servidor está calculando muchos planes ahora mismo: inténtalo en unos minutos$", "the server is calculating many plans right now: try again in a few minutes", "o servidor está calculando muitos planos agora: tente em alguns minutos"],
-  ["^demasiadas peticiones seguidas: espera un momento$", "too many requests in a row: wait a moment", "muitos pedidos seguidos: espere um momento"],
-  ["^este servidor pide clave: ponla en Ajustes → Clave del servidor$", "this server needs a key: set it in Settings → Server key", "este servidor pede chave: coloque em Ajustes → Chave do servidor"],
-  ["^cada regla debe ser un objeto \\{condición: valor\\}$", "each rule must be an object {condition: value}", "cada regra deve ser um objeto {condição: valor}"],
-  ["^md5_archivo no se admite aquí; manda la lista en 'md5'$", "md5_archivo isn't allowed here; send the list in 'md5'", "md5_archivo não é aceito aqui; mande a lista em 'md5'"],
-  ["^Condición desconocida en reglas: '(.+)'$", "Unknown condition in rules: '$1'", "Condição desconhecida nas regras: '$1'"],
-  ["^Seguir el plan$", "Next part of the plan", "Próxima parte do plano"],
-  ["^  (.+) · (.+) · (\\d+) seeders$", "  $1 · $2 · $3 seeders", "  $1 · $2 · $3 seeders"],
-].map(([p, en, pt]) => [new RegExp(p), {en, pt}]);
-// Mensajes que ya llegan en inglés (servidor del catálogo): se traducen a es/pt. [regex, es, pt]
-const MSG_EN = [
-  [/^too many requests in a row: wait a moment$/, "demasiadas peticiones seguidas: espera un momento", "muitas requisições seguidas: espere um pouco"],
-  [/^this server needs a key: set it in Settings → Server key$/, "este servidor pide clave: ponla en Ajustes → Clave del servidor", "este servidor pede chave: coloque em Ajustes → Chave do servidor"],
-  [/^no cover$/, "sin portada", "sem capa"],
-  [/^not found$/, "no encontrado", "não encontrado"],
-  [/^unknown or expired job$/, "trabajo desconocido o caducado", "trabalho desconhecido ou expirado"],
-  [/^unknown route$/, "ruta desconocida", "rota desconhecida"],
-  [/^request too large$/, "petición demasiado grande", "requisição grande demais"],
-  [/^the server is calculating many plans right now: try again in a few minutes$/, "el servidor está calculando muchos planes ahora mismo: inténtalo en unos minutos", "o servidor está calculando muitos planos agora: tente em alguns minutos"],
-];
-function trMsg(linea) {
-  linea = String(linea ?? "");
-  if (LANG !== "en") for (const [re, es, pt] of MSG_EN) {
-    const m = linea.match(re);
-    if (m) return (LANG === "pt" ? pt : es).replace(/\$(\d)/g, (_, i) => trMsg(m[i] || ""));
-  }
-  if (LANG === "es") return linea;
-  const hora = linea.match(/^(\d\d:\d\d )(.*)$/s);  // el registro del motor lleva la hora delante
+  ["^Calculate plan$", {"pt":"Calcular plano"}],
+  ["^Download book$", {"pt":"Baixar livro"}],
+  ["^Download books$", {"pt":"Baixar livros"}],
+  ["^no server configured$", {"pt":"servidor não configurado"}],
+  ["^A username and password are required\\.$", {"pt":"É preciso usuário e senha."}],
+  ["^request from another page$", {"pt":"pedido de outra página"}],
+  ["^already checking$", {"pt":"já verificando"}],
+  ["^invalid md5$", {"pt":"md5 inválido"}],
+  ["^invalid magnet$", {"pt":"magnet inválido"}],
+  ["^I didn't find a torrent for this book\\.$", {"pt":"Não encontrei um torrent para este livro."}],
+  ["^Only on Windows and open on your own computer\\.$", {"pt":"Só no Windows e aberto no seu próprio computador."}],
+  ["^no active local catalog$", {"pt":"sem catálogo local ativo"}],
+  ["^configured source: HTTP only$", {"pt":"fonte configurada: só HTTP"}],
+  ["^no bootstrap sources$", {"pt":"sem fontes de arranque"}],
+  ["^no valid snapshots$", {"pt":"sem snapshots válidos"}],
+  ["^snapshot already accepted$", {"pt":"snapshot já aceito"}],
+  ["^no trusted publishers$", {"pt":"sem editores confiáveis"}],
+  ["^no announcement on the relays$", {"pt":"sem anúncio nos relays"}],
+  ["^old announcement \\(rollback rejected\\)$", {"pt":"anúncio antigo (rollback rejeitado)"}],
+  ["^no valid snapshot$", {"pt":"nenhum snapshot válido"}],
+  ["^Unburned's engine will download only what you picked to (.*)\\.$", {"pt":"O motor do Unburned vai baixar só o escolhido para $1."}],
+  ["^Ready: (.*?)\\. Still without a file list: (.*) \\(the engine keeps looking for them by itself\\)\\.$", {"pt":"Prontos: $1. Ainda sem lista de arquivos: $2 (o motor continua procurando sozinho)."}],
+  ["^It downloads in the background and then keeps being shared while Unburned is open\\.$", {"pt":"Baixa em segundo plano e depois continua sendo compartilhado enquanto o Unburned estiver aberto."}],
+  ["^Your disk only has (.*) left to lend: I'll use that\\.$", {"pt":"No seu disco só restam $1 para emprestar: uso isso."}],
+  ["^Done\\. Unburned's engine downloads and shares them \\(the whole ones, in (.*)\\) while it's open\\. Thank you!$", {"pt":"Pronto. O motor do Unburned baixa e compartilha (os completos, em $1) enquanto estiver aberto. Obrigado!"}],
+  ["^You get (.*?) piece\\(s\\), (.*) in total, from the torrents with fewest seeders:$", {"pt":"Você recebe $1 pedaço(s), $2 no total, dos torrents com menos seeders:"}],
+  ["^  (.*?) · whole · (.*?) · (.*) seeders$", {"pt":"  $1 · inteiro · $2 · $3 seeders"}],
+  ["^  (.*?) · block (.*?) of (.*?) · (.*?) · (.*) seeders$", {"pt":"  $1 · bloco $2 de $3 · $4 · $5 seeders"}],
+  ["^I can't write to the folder (.*)\\. Choose another one in Settings\\.$", {"pt":"Não consigo escrever na pasta $1. Escolha outra em Ajustes."}],
+  ["^It doesn't fit in (.*?): (.*?) needed, (.*) free\\.$", {"pt":"Não cabe em $1: são necessários $2 e restam $3 livres."}],
+  ["^Ready: (.*)$", {"pt":"Pronto: $1"}],
+  ["^Whole torrent ready: (.*)$", {"pt":"Torrent completo: $1"}],
+  ["^  ! (.*): that's how it comes in the torrent, but it doesn't match the catalog's\\.$", {"pt":"  ! $1: vem assim no torrent, mas não é igual ao do catálogo."}],
+  ["^(.*) more book\\(s\\) came whole in those pieces: I'm keeping them too, as extras\\.$", {"pt":"Mais $1 livro(s) vieram inteiros nessas peças: guardo também como extras."}],
+  ["^(.*): you deleted its folder, so I'm no longer sharing it\\.$", {"pt":"$1: você apagou a pasta, então deixo de compartilhar."}],
+  ["^(.*): I can continue now\\.$", {"pt":"$1: já posso continuar."}],
+  ["^(.*?): (.*)\\. Retrying every 30 seconds\\.$", {"pt":"$1: $2. Tento de novo a cada 30 segundos."}],
+  ["^the disk is full$", {"pt":"não há espaço no disco"}],
+  ["^no permission to write to that folder$", {"pt":"sem permissão para escrever nessa pasta"}],
+  ["^a file or the folder is missing$", {"pt":"falta um arquivo ou a pasta"}],
+  ["^the disk isn't ready$", {"pt":"o disco não está pronto"}],
+  ["^the disk is write-protected$", {"pt":"o disco está protegido contra gravação"}],
+  ["^disk error (.*)$", {"pt":"erro de disco $1"}],
+  ["^Donate space$", {"pt":"Doar espaço"}],
+  ["^Readable names$", {"pt":"Nomes legíveis"}],
+  ["^Inventory$", {"pt":"Inventário"}],
+  ["^Sending your rules to the server\\.\\.\\.$", {"pt":"Enviando suas regras ao servidor..."}],
+  ["^  (.*?): (.*?) records checked, (.*) chosen$", {"pt":"  $1: $2 registros verificados, $3 escolhidos"}],
+  ["^Plan ready: (.*?) files, (.*?), (.*) torrents\\.$", {"pt":"Plano pronto: $1 arquivos, $2, $3 torrents."}],
+  ["^You haven't chosen anything yet: mark books with “Want” or create rules\\.$", {"pt":"Você ainda não escolheu nada: marque livros com «Quero» ou crie regras."}],
+  ["^Calculate the plan first\\.$", {"pt":"Calcule o plano primeiro."}],
+  ["^Your rules or lists changed after you calculated the plan: calculate it again\\.$", {"pt":"Suas regras ou listas mudaram depois de calcular o plano: calcule de novo."}],
+  ["^Piece engine: (.*?) book\\(s\\) from (.*?) package\\(s\\)\\. It will download only their pieces, put them in (.*) and share those pieces while Unburned is open\\.$", {"pt":"Motor de peças: $1 livro(s) de $2 pacote(s). Vai baixar só as peças, deixá-los em $3 e compartilhar essas peças enquanto o Unburned estiver aberto."}],
+  ["^Couldn't set readable names: (.*)$", {"pt":"Não consegui pôr nomes legíveis: $1"}],
+  ["^  added (.*?) of (.*) torrents\\.\\.\\.$", {"pt":"  adicionados $1 de $2 torrents..."}],
+  ["^Waiting for the file list of (.*) torrents \\(may take a few minutes\\)\\.\\.\\.$", {"pt":"Esperando a lista de arquivos de $1 torrents (pode levar alguns minutos)..."}],
+  ["^  ! (.*): the book is not inside this torrent \\(the catalog is sometimes wrong\\); nothing is downloaded from it\\.$", {"pt":"  ! $1: o livro não está neste torrent (o catálogo às vezes erra); nada é baixado dele."}],
+  ["^  ok (.*?): (.*?) of (.*?) files \\((.*)\\)$", {"pt":"  ok $1: $2 de $3 arquivos ($4)"}],
+  ["^Ready: (.*?)\\. Still without a file list: (.*) \\(left paused; send again later and they will complete\\)\\.$", {"pt":"Prontos: $1. Ainda sem lista de arquivos: $2 (ficam parados; envie de novo mais tarde e se completam)."}],
+  ["^Ready: (.*)\\.$", {"pt":"Prontos: $1."}],
+  ["^You already donate (.*?): nothing else fits in (.*) GB\\.$", {"pt":"Você já doa $1: não cabe mais nada em $2 GB."}],
+  ["^I didn't find torrents that fit in that space\\.$", {"pt":"Não encontrei torrents que caibam nesse espaço."}],
+  ["^Adding (.*?) torrent\\(s\\), (.*) in total, starting with the least seeded:$", {"pt":"Vou adicionar $1 torrent(s), $2 no total, começando pelos com menos seeders:"}],
+  ["^(.*) recognizable files\\. Looking them up in the catalog\\.\\.\\.$", {"pt":"$1 arquivos reconhecíveis. Consultando o catálogo..."}],
+  ["^  (.*?) of (.*)$", {"pt":"  $1 de $2"}],
+  ["^Inventory saved to (.*)$", {"pt":"Inventário salvo em $1"}],
+  ["^Folder doesn't exist: (.*)$", {"pt":"A pasta não existe: $1"}],
+  ["^  couldn't rename (.*?): error (.*)$", {"pt":"  não consegui renomear $1: erro $2"}],
+  ["^Readable names: (.*?) renamed, (.*) unchanged\\.$", {"pt":"Nomes legíveis: $1 renomeados, $2 sem mudança."}],
+  ["^Ready \\(by pieces\\): (.*)$", {"pt":"Pronto (por peças): $1"}],
+  ["^ERROR with (.*?): (.*)$", {"pt":"ERRO com $1: $2"}],
+  ["^couldn't look for extra books: (.*)$", {"pt":"não consegui buscar livros extras: $1"}],
+  ["^(.*) more book\\(s\\) came whole in those pieces: they go to the “Extras” folder\\.$", {"pt":"Mais $1 livro(s) vieram inteiros nessas peças: vão para a pasta «Extras»."}],
+  ["^piece engine: (.*)$", {"pt":"motor de peças: $1"}],
+  ["^a task is already running: (.*)$", {"pt":"já há uma tarefa em andamento: $1"}],
+  ["^To get books from inside packages you need libtorrent: open a terminal and run “pip install libtorrent”\\.$", {"pt":"Para baixar livros de dentro de pacotes falta o libtorrent: abra um terminal e rode «pip install libtorrent»."}],
+  ["^That book isn't there \\(still downloading, or did you move it\\?\\)\\.$", {"pt":"Esse livro não está lá (ainda baixando ou você o moveu?)."}],
+  ["^That file isn't one of your books\\.$", {"pt":"Esse arquivo não é dos seus livros."}],
+  ["^The file isn't on disk yet \\(still downloading\\?\\)\\.$", {"pt":"O arquivo ainda não está no disco (ainda baixando?)."}],
+  ["^For safety I only open book formats; use “Show in folder”\\.$", {"pt":"Por segurança só abro formatos de livro; use «Mostrar na pasta»."}],
+  ["^server: (.*)$", {"pt":"servidor: $1"}],
+  ["^can't connect to (.*) \\(it didn't answer in time\\)$", {"pt":"não consigo conectar a $1 (não respondeu a tempo)"}],
+  ["^can't connect to (.*) \\(that address doesn't exist\\)$", {"pt":"não consigo conectar a $1 (esse endereço não existe)"}],
+  ["^can't connect to (.*) \\(the connection was cut\\)$", {"pt":"não consigo conectar a $1 (a conexão caiu)"}],
+  ["^can't connect to (.*) \\(nothing is listening at that address\\)$", {"pt":"não consigo conectar a $1 (ninguém escuta nesse endereço)"}],
+  ["^can't connect to (.*) \\(the secure connection \\(https\\) failed\\)$", {"pt":"não consigo conectar a $1 (a conexão segura (https) falhou)"}],
+  ["^can't connect to (.*?) \\((.*)\\)$", {"pt":"não consigo conectar a $1 ($2)"}],
+  ["^(.*?) answered (.*)$", {"pt":"$1 respondeu $2"}],
+  ["^ERROR: (.*)$", {"pt":"ERRO: $1"}],
+  ["^Piece engine on\\.$", {"pt":"Motor de peças ligado."}],
+  ["^libtorrent is missing: install it with “pip install libtorrent”\\.$", {"pt":"Falta o libtorrent: instale com «pip install libtorrent»."}],
+  ["^no magnet: (.*)$", {"pt":"sem magnet: $1"}],
+  ["^queued$", {"pt":"na fila"}],
+  ["^calculating$", {"pt":"calculando"}],
+  ["^ready$", {"pt":"pronto"}],
+  ["^Can't find the folder (.*)$", {"pt":"Não encontro a pasta $1"}],
+  ["^There are more than (.*) files in your folders; showing the first ones\\.$", {"pt":"Há mais de $1 arquivos nas suas pastas; mostro os primeiros."}],
+  ["^No connection to the catalog: some books show without a title\\.$", {"pt":"Sem conexão com o catálogo: alguns livros aparecem sem título."}],
+  ["^no cover$", {"pt":"sem capa"}],
+  ["^unsupported format$", {"pt":"formato não suportado"}],
+  ["^not in the book$", {"pt":"não está no livro"}],
+  ["^unknown route$", {"pt":"rota desconhecida"}],
+  ["^not found$", {"pt":"não encontrado"}],
+  ["^unknown or expired job$", {"pt":"trabalho desconhecido ou expirado"}],
+  ["^request too large$", {"pt":"pedido grande demais"}],
+  ["^the server is calculating many plans right now: try again in a few minutes$", {"pt":"o servidor está calculando muitos planos agora: tente em alguns minutos"}],
+  ["^too many requests in a row: wait a moment$", {"pt":"muitos pedidos seguidos: espere um momento"}],
+  ["^this server needs a key: set it in Settings → Server key$", {"pt":"este servidor pede chave: coloque em Ajustes → Chave do servidor"}],
+  ["^each rule must be an object \\{condition: value\\}$", {"pt":"cada regra deve ser um objeto {condição: valor}"}],
+  ["^md5_archivo isn't allowed here; send the list in 'md5'$", {"pt":"md5_archivo não é aceito aqui; mande a lista em 'md5'"}],
+  ["^Unknown condition in rules: '(.*)'$", {"pt":"Condição desconhecida nas regras: '$1'"}],
+  ["^Next part of the plan$", {"pt":"Próxima parte do plano"}],
+  ["^  (.*?) · (.*?) · (.*) seeders$", {"pt":"  $1 · $2 · $3 seeders"}],
+].map(([p, tr]) => [new RegExp(p), tr]);
+function trMsg(line) {
+  line = String(line ?? "");
+  const hora = line.match(/^(\d\d:\d\d )(.*)$/s);  // the engine log has the time in front
   if (hora) return hora[1] + trMsg(hora[2]);
-  for (const [re, tr] of MSG) {
-    const m = linea.match(re);
-    if (m && tr[LANG]) return tr[LANG].replace(/\$(\d)/g, (_, i) => trMsg(m[i] || ""));
+  if (LANG === "pt") for (const [re, tr] of MSG) {
+    const m = line.match(re);
+    if (m) return tr.pt.replace(/\$(\d)/g, (_, i) => trMsg(m[i] || ""));
   }
-  return linea;
+  return line;
 }
-const trLog = l => (l || []).map(trMsg).join("\n");
 async function api(ruta, cuerpo) {
   const r = await fetch(ruta, cuerpo === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
   const j = await r.json().catch(() => ({error: r.statusText || "?"}));
   if (!r.ok || j.error) throw new Error(trMsg(j.error || r.statusText));
   return j;
 }
-/* estado vacío amigable: icono, texto (HTML ya escapado) y botones opcionales */
+/* friendly empty state: icon, text (HTML already escaped) and optional buttons */
 const vacioHtml = (ico, html, botones) => `<div class="vacio"><div class="vacio-ico" aria-hidden="true">${ico}</div><div>${html}</div>${botones ? `<div class="botones">${botones}</div>` : ""}</div>`;
 const cargandoHtml = k => `<div class="vacio"><span class="girando" aria-hidden="true"></span>${esc(t(k))}</div>`;
+const esqueletoResultados = (k = "buscar.buscando", n = 4) => `<div class="esq-lista" role="status" aria-live="polite" aria-label="${esc(t(k))}">${Array.from({length: n}, () => `<div class="esq-fila" aria-hidden="true"><span class="esqueleto esq-tapa"></span><span class="esq-cuerpo"><span class="esqueleto esq-sec"></span><span class="esqueleto esq-tit"></span><span class="esqueleto esq-desc"></span><span class="esqueleto esq-desc esq-corta"></span></span><span class="esq-acc"><span class="esqueleto esq-btn"></span><span class="esqueleto esq-btn"></span></span></div>`).join("")}</div>`;
+const esqueletoBiblioteca = (k = "cargando") => `<div class="esq-mis" role="status" aria-live="polite" aria-label="${esc(t(k))}">${Array.from({length: 8}, () => `<div class="esq-libro" aria-hidden="true"><span class="esqueleto esq-tapa"></span><span class="esqueleto esq-linea"></span><span class="esqueleto esq-linea esq-corta"></span></div>`).join("")}</div>`;
+const esqueletoFicha = () => `<div class="esq-ficha" role="status" aria-live="polite" aria-label="${esc(t("cargando"))}"><div class="esq-ficha-txt" aria-hidden="true"><span class="esqueleto esq-linea esq-sec"></span><span class="esqueleto esq-ficha-tit"></span><span class="esqueleto esq-ficha-sub"></span><span class="esqueleto esq-ficha-sub esq-corta"></span><span class="esqueleto esq-ficha-bloque"></span><span class="esqueleto esq-ficha-desc"></span><span class="esqueleto esq-ficha-desc"></span><span class="esqueleto esq-ficha-desc esq-corta"></span></div><div aria-hidden="true"><span class="esqueleto esq-ficha-tapa"></span></div></div>`;
 function aviso(s) { const e = $("#toast"); e.textContent = s; e.classList.add("ver"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("ver"), 2800); }
 
-/* ================================================================ navegación */
-// Direcciones en inglés (son las mismas para todo el mundo); por dentro las páginas conservan su nombre.
+/* ================================================================ navigation */
+// Public routes are in English (same for everyone); internally pages keep their names.
 const RUTAS = {search: "buscar", library: "buscar", lists: "buscar", download: "buscar", rules: "guardo", keeping: "guardo", volunteer: "guardo", downloads: "descargas", settings: "ajustes", book: "libro"};
 function seleccionarP1(cual) {
   const bib = cual === "library";
@@ -2353,7 +2077,7 @@ function ir() {
 }
 window.addEventListener("hashchange", ir);
 
-/* marcas de descarga / biblioteca para los resultados */
+/* download / library marks for results */
 let MARCAS = {}, tMarcas = null;
 async function cargarMarcas() {
   try { MARCAS = await api("/api/library/md5") || {}; } catch (_) {}
@@ -2362,7 +2086,7 @@ async function cargarMarcas() {
   if (Object.values(MARCAS).some(v => v === "bajando")) tMarcas = setTimeout(() => { if (!$("#p-buscar").classList.contains("oculto")) cargarMarcas(); }, 2500);
 }
 
-/* ================================================================ búsqueda */
+/* ================================================================ search */
 const PESTANAS = {
   todo: [], articulos: ["journal_article"], comics: ["book_comic", "magazine"],
   libros: ["book_nonfiction", "book_fiction", "book_unknown", "audiobook"],
@@ -2471,7 +2195,7 @@ function pedirPase() {
 async function buscar(pagina, mantenerFacetas) {
   const p = parametros(pagina);
   if (![...p.keys()].some(k => !["orden","pagina","tipo"].includes(k))) return;
-  $("#resultados").innerHTML = cargandoHtml("buscar.buscando");
+  $("#resultados").innerHTML = esqueletoResultados("buscar.buscando");
   try {
     let r = null;
     for (let intento = 0; ; intento++) {
@@ -2515,7 +2239,7 @@ function pintarFacetas(r) {
   }).join("");
 }
 
-/* portadas: como AA, si no hay imagen se pinta una tapa de color con título y autor */
+/* covers: like AA, if there is no image, paint a colored cover with title and author */
 const PORTADA_BLOQUEADA = /\/\/(babel\.hathitrust\.org|images\.isbndb\.com)\//;
 function isbnPortada(l) {
   const xs = String(l.isbn13 || "").split(/[,;\s]+/).map(x => x.replace(/-/g, "").trim().toUpperCase()).filter(Boolean);
@@ -2523,13 +2247,13 @@ function isbnPortada(l) {
 }
 function fuentesPortada(l) {
   const f = [];
-  if (l._local) f.push(l._local);  // 1) portada incrustada en el propio archivo
-  // 2) cadena local: archivo incrustado, luego Open Library por ISBN, luego servidor opcional
+  if (l._local) f.push(l._local);  // 1) cover embedded in the file itself
+  // 2) local chain: embedded file, then Open Library by ISBN, then optional server
   if (INFO.local && INFO.covers && /^[0-9a-f]{32}$/.test(l.md5 || "")) f.push("/api/cover/" + l.md5);
-  // 3) Open Library como respaldo (aunque el catálogo no traiga isbn13)
+  // 3) Open Library as fallback (even if the catalog has no isbn13)
   const isbn = isbnPortada(l);
   if (isbn) f.push(INFO.local ? "/api/cover-isbn/" + encodeURIComponent(isbn) : "https://covers.openlibrary.org/b/isbn/" + encodeURIComponent(isbn) + "-M.jpg?default=false");
-  // 4) último recurso: la URL remota que traiga el catálogo, nunca antes de Open Library
+  // 4) last resort: the remote URL from the catalog, never before Open Library
   if (l.portada && !PORTADA_BLOQUEADA.test(l.portada)) f.push(INFO.local ? "/api/cover-proxy?u=" + encodeURIComponent(l.portada) : l.portada);
   return f;
 }
@@ -2574,7 +2298,7 @@ function filaAbajo(l) {
   return [...idiomas, (l.extension || "").toUpperCase(), l.tamano ? humano(l.tamano) : "", l.anio, nombreTipo(l.tipo), fuentes ? "🚀/" + fuentes : ""]
     .filter(Boolean).map(esc).join(" · ");
 }
-// Las rutas completas son feas: se enseña solo lo útil y la ruta entera queda en el title.
+// Full paths are ugly: show only the useful part and keep the full path in title.
 function partesRuta(r) { return String(r || "").split(/[\\/]+/).filter(Boolean); }
 function nombreArchivo(r) { const p = partesRuta(r); return p[p.length - 1] || ""; }
 function rutaCorta(r) {
@@ -2593,7 +2317,7 @@ function filaResultado(l) {
     <div class="abajo">${filaAbajo(l)}${chips(l)}<span class="seed-ins" data-md5="${esc(l.md5 || "")}">${seedInsHtml(l.md5)}</span><span class="comu-ins" data-md5="${esc(l.md5 || "")}"></span></div>
   </div>${botones(l)}</div>`;
 }
-/* 🌱 seeders del torrent del que forma parte cada resultado */
+/* 🌱 seeders of the torrent each result belongs to */
 const SEEDERS = {};
 function chipSeeders(n) {
   const num = typeof n === "number" && n > 0 ? Math.round(n) : null;
@@ -2624,7 +2348,7 @@ async function insigniasSeeders() {
     e.innerHTML = seedInsHtml(e.dataset.md5);
   }
 }
-/* ✔ verificado / ⚠ reportes / 💬 comentarios de la comunidad, en las listas de resultados */
+/* ✔ verified / ⚠ reports / 💬 community comments, in result lists */
 async function insigniasComunidad() {
   const els = [...document.querySelectorAll(".comu-ins[data-md5]:empty")].filter(e => /^[0-9a-f]{32}$/.test(e.dataset.md5));
   if (!els.length || !INFO.community) return;
@@ -2663,7 +2387,7 @@ $("#pestanas").onclick = e => {
 };
 $("#paginas").onclick = e => { const b = e.target.closest("[data-pag]"); if (b) { buscar(+b.dataset.pag, true); window.scrollTo(0, 0); } };
 
-/* acciones sobre libros (resultados, tabla y ficha) */
+/* book actions (results, table and detail page) */
 document.addEventListener("click", async e => {
   const menu = e.target.closest("[data-menu]");
   document.querySelectorAll(".menu .lista").forEach(l => { if (!menu || l !== menu.nextElementSibling) l.classList.add("oculto"); });
@@ -2707,13 +2431,13 @@ function repintarBotones() {
 
 /* ================================================================ ficha */
 async function verLibro(md5) {
-  $("#ficha").innerHTML = cargandoHtml("cargando");
+  $("#ficha").innerHTML = esqueletoFicha();
   try {
     if (INFO.local) { try { MARCAS = await api("/api/library/md5") || {}; } catch (_) {} }
     const l = await api("/api/book/" + md5), d = l.detalles || {};
     l.nombre_original = d.original_filename_best || "";
     if (!l.isbn13 && d.identifiers_unified && d.identifiers_unified.isbn) l.isbn13 = (d.identifiers_unified.isbn || []).join(",");
-    if (INFO.local && /^[0-9a-f]{32}$/.test(l.md5 || "")) l._local = "/api/my-cover/" + l.md5;  // si lo tienes: la portada grande del propio archivo
+    if (INFO.local && /^[0-9a-f]{32}$/.test(l.md5 || "")) l._local = "/api/my-cover/" + l.md5;  // if you have it: the large cover from the file itself
     const fila = (k, v) => v && String(v).trim() ? `<dt>${esc(t(k))}</dt><dd>${v}</dd>` : "";
     const lista = a => (a || []).filter(Boolean).map(esc).join("<br>");
     const ids = Object.entries(d.identifiers_unified || {}).filter(([k]) => k !== "aacid" && k !== "md5")
@@ -2747,7 +2471,7 @@ async function verLibro(md5) {
   } catch (e) { $("#ficha").innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
 }
 
-/* ================================================================ comunidad (comentarios y reportes de cada libro) */
+/* ================================================================ community (comments and reports for each book) */
 const TIPOS_REP = ["broken", "wrong_book", "bad_metadata", "duplicate", "bad_quality", "malware"];
 let YO = null;
 const fechaCorta = s => new Date(s * 1000).toLocaleDateString(LANG, {year: "numeric", month: "short", day: "numeric"});
@@ -2785,7 +2509,7 @@ async function pintarComunidad(md5) {
         <div id="com-token-caja" class="unirse oculto"><p class="gris" style="margin:0 0 6px">${esc(t("com.token_p"))}</p><code class="mono peq" style="word-break:break-all">${esc(YO.token)}</code>
         <div class="fila"><button class="btn" id="com-copiar">${esc(t("com.copiar"))}</button></div></div></div>` : unirse}`;
 }
-/* Compartir el torrent completo donde está un libro: cuánto pesa y cuánto ayuda */
+/* Share the full torrent where a book lives: how big it is and how much it helps */
 function ayudaDe(s) {
   s = s === "" || s == null ? null : +s;
   return s == null ? "?" : s <= 1 ? "critico" : s <= 3 ? "riesgo" : s <= 10 ? "pocos" : "bien";
@@ -2794,7 +2518,7 @@ function etiquetaAyuda(s) {
   const a = ayudaDe(s);
   return a === "?" ? "" : `<span class="chip ${a === "critico" ? "rojo" : a === "riesgo" ? "ambar" : a === "pocos" ? "" : "verde"}">${esc(t("sem.et." + a))}</span>`;
 }
-/* Ventana propia en vez de la del navegador (que se puede bloquear sin que te enteres) */
+/* Custom window instead of the browser's (which can be blocked without you noticing) */
 function ventana(html) {
   const v = document.createElement("div"); v.className = "modal"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true");
   v.innerHTML = `<div class="modal-caja">${html}</div>`;
@@ -2822,7 +2546,7 @@ document.addEventListener("click", ev => {
     } catch (err) { si.disabled = false; si.textContent = t("sem.si", {b: tam ? humano(tam) : ""}); const x = v.querySelector("[data-error]"); x.textContent = err.message; x.classList.remove("oculto"); }
   };
 });
-/* En la ficha: si ya compartes ese torrent completo, se ve cuánto lleva en vez del botón */
+/* On the detail page: if you already share that full torrent, show progress instead of the button */
 function sembradoEn(caja, p) {
   if (!caja) return;
   caja.querySelector(".torr-b").innerHTML = `<a class="torr-va" href="#download">💚 ${esc(p >= 1 ? t("sem.ya") : t("sem.va", {p: (p * 100).toFixed(1)}))}${p >= 1 ? "" : `<span class="barra-prog"><i style="width:${(p * 100).toFixed(1)}%"></i></span>`}</a>`;
@@ -2835,8 +2559,8 @@ async function marcarSembrados() {
   cajas.forEach(c => { if (c.dataset.torr in va) sembradoEn(c, va[c.dataset.torr]); });
 }
 
-/* La cuenta de la comunidad también en Ajustes: crear apodo, usar un token, verlo, ranking y salir */
-/* ================================================================ lo que guardo (piezas para la biblioteca) */
+/* Community account also in Settings: create nickname, use a token, view it, ranking and sign out */
+/* ================================================================ what I keep (pieces for the library) */
 function urlSitio(ruta) {
   const base = String((INFO && INFO.site) || "").trim().replace(/\/+$/, "");
   if (!/^https?:\/\//.test(base)) return "";
@@ -2905,7 +2629,7 @@ async function pintarGuardo() {
       <div class="gu-franja" title="${esc(t("gu.franja"))}">${x.rangos.slice(0, 400).map(([a, b]) => `<i style="left:${(100 * a / x.total).toFixed(3)}%;width:${(100 * (b - a + 1) / x.total).toFixed(3)}%"></i>`).join("")}</div>
       <div class="gu-pie"><span>${esc(t("gu.pie", {n: miles(x.tiene), t: miles(x.total), p: pct(x.tiene, x.total), b: humano(x.bytes)}))}</span><span>${esc(t("gu.subido", {b: humano(x.subido || 0)}))}</span></div>
     </div>`).join("");
-  // seeders de hoy de cada torrent (del censo diario): cuánto ayuda lo que guardas
+  // today's seeders for each torrent (from the daily census): how much your kept pieces help
   xs.slice(0, 40).forEach(async (x, k) => {
     try {
       const r = await api("/api/c/map/b/" + x.btih), se = r.seeders ?? null, el = $("#gu-se-" + k);
@@ -2916,7 +2640,7 @@ async function pintarGuardo() {
     } catch (_) { const el = $("#gu-se-" + k); if (el) el.remove(); }
   });
 }
-// la «?» de ayuda dentro de una casilla solo muestra la ayuda: no marca ni desmarca la casilla
+// the “?” help inside a checkbox only shows help: it does not check or uncheck the box
 document.addEventListener("click", ev => { const i = ev.target.closest(".info"); if (i && i.closest("label")) { ev.preventDefault(); i.focus(); } });
 document.addEventListener("change", async ev => {
   if (ev.target.id !== "aj-com-mapa" && ev.target.id !== "gu-mapa") return;
@@ -3079,8 +2803,8 @@ const CONDS = {
   anio_min: "", anio_max: "", tamano_min_mb: "", tamano_max_mb: "", md5: "",
 };
 const NUMERICAS = new Set(["anio_min","anio_max","tamano_min_mb","tamano_max_mb"]);
-/* El asistente del voluntario usa solo autores, géneros e idiomas visibles; cualquier otra regla
-   de inclusión que exista se conserva tal cual. Las reglas de excluir/siempre también se conservan. */
+/* The volunteer wizard only uses visible authors, genres and languages; any other inclusion
+   rule that exists stays as is. Exclude/always rules stay too. */
 const GEN_WIZARD = ["ciencia_ficcion","fantasia","misterio","romance","terror","historia","filosofia","ciencia","poesia","comic","infantil","biografia"];
 const LANG_WIZARD = ["es","en","fr","de","pt","it","ru","zh","ja","ar"];
 let VOL_MODE = localStorage.getItem("vol_mode") || "", VOL_GENRES = new Set(), VOL_LANGS = new Set(), VOL_EXTRA = [];
@@ -3212,7 +2936,7 @@ const LEGIBLE = new Set(["epub", "pdf", "cbz", "txt", "fb2", "html", "htm", "jpg
 let MIS_V = null, MIS_L = null, MIS_N = 120, tMis = 0;
 async function cargarMis(fresca) {
   clearTimeout(tMis);
-  if (!MIS.length) $("#mis-lista").innerHTML = cargandoHtml("cargando");
+  if (!MIS.length) $("#mis-lista").innerHTML = esqueletoBiblioteca();
   let r;
   try { r = await api("/api/library" + (fresca ? "?fresh=1" : "")); }
   catch (e) { if (!MIS.length) $("#mis-lista").innerHTML = `<div class="vacio">${esc(e.message)}<br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`; else aviso(e.message); return; }
@@ -3229,7 +2953,7 @@ async function cargarMis(fresca) {
   }
   if (r.revisando) seguirMis(r, Date.now());
 }
-/* La revisión sigue por detrás: se enseña el avance y al acabar se trae la lista nueva */
+/* Review continues in the background: show progress and fetch the fresh list when done */
 function seguirMis(r, t0) {
   const c = $("#mis-revisando");
   if (c && Date.now() - t0 > 2500 && r.total) { c.classList.remove("oculto"); c.textContent = t("mis.revisando", {a: miles(r.hechos), b: miles(r.total)}); }
@@ -3242,7 +2966,7 @@ function seguirMis(r, t0) {
     if (x.v !== MIS_V) cargarMis();
   }, 1000);
 }
-const enCamino = x => x.origen === "donado" && x.progreso < 1;  // de un torrent completo que aún baja
+const enCamino = x => x.origen === "donado" && x.progreso < 1;  // from a whole torrent that is still downloading
 function misFiltrados() {
   const q = norm($("#mis-filtro").value), o = $("#mis-origen").value, f = $("#mis-formato").value, e = $("#mis-estado").value, mo = $("#mis-motivo").value;
   return MIS.filter(x => (o || e === "bajando" || mo || !enCamino(x)) && (!q || (x._n ??= norm([x.archivo, x.libro?.titulo, x.libro?.autor, x.ruta].join(" "))).includes(q))
@@ -3296,7 +3020,7 @@ function pintarCarpetas() {
     `<div class="carpeta-fila">📁 <code>${esc(c)}</code><button class="x" data-quitar-carpeta="${esc(c)}" title="${esc(t("quitar"))}">×</button></div>`).join("")
     : `<p class="gris peq">${esc(t("mis.carpetas.ninguna"))}</p>`;
 }
-/* Con miles de libros no se pintan todos: salen más al bajar */
+/* With thousands of books not all are rendered: more appear as you scroll */
 let MIS_VISTOS = 0, tFiltro = 0;
 window.addEventListener("scroll", () => {
   if ($("#p1-library").classList.contains("oculto") || MIS_N >= MIS_VISTOS) return;
@@ -3372,7 +3096,7 @@ function pintarLector() {
     marco.classList.add("oculto"); img.classList.remove("oculto"); img.src = info.tipo === "imagen" ? "/file/" + id : parte(info.paginas[LEC.pos]);
   } else {
     img.classList.add("oculto"); marco.classList.remove("oculto");
-    // EPUB/TXT aislados (sin scripts); el visor de PDF del navegador no funciona aislado.
+    // isolated EPUB/TXT (no scripts); the browser PDF viewer does not work isolated.
     if (info.tipo === "pdf") marco.removeAttribute("sandbox"); else marco.setAttribute("sandbox", "");
     marco.src = info.tipo === "epub" ? parte(info.capitulos[LEC.pos]) + `?t=${LEC.tam}&o=${oscuro}` : "/file/" + id;
   }
@@ -3625,7 +3349,7 @@ $("#cat-check").onclick = async () => {
   } catch (e) { $("#cat-msg").textContent = t("cat.error", {e: e.message}); }
   await refrescarEstadoCatalogo();
 };
-// segundo plano y arranque con Windows
+// background mode and Windows startup
 async function verFondo() {
   const f = await api("/api/background").catch(() => null);
   $("#aj-fondo").classList.toggle("oculto", !(f && f.available)); if (!f) return;
@@ -3779,7 +3503,7 @@ $("#apoyo").onclick = e => { if (e.target.id === "apoyo") $("#apoyo").classList.
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-copiar]"); if (!b) return;
   const x = (INFO.support || []).filter(x => x.nombre && x.valor)[+b.dataset.copiar];
-  try { await navigator.clipboard.writeText(x.valor); b.textContent = t("apoyo.copiado"); } catch { /* sin portapapeles */ }
+  try { await navigator.clipboard.writeText(x.valor); b.textContent = t("apoyo.copiado"); } catch { /* no clipboard */ }
 });
 function abrirBienvenida() { api("/api/pieces").then(pintarEstadoMotor).catch(() => pintarEstadoMotor(null)); $("#bienvenida").classList.remove("oculto"); $("#bv-buscar").focus(); }
 function cerrarBienvenida(destino) {
@@ -3824,7 +3548,7 @@ async function iniciar() {
   pintarApoyo();
   document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));
   document.title = INFO.name || "The Unburned";
-  { const m = document.title.match(/^(.*?)\s*\((.+)\)$/);  // «Nombre (muestra)» -> nombre + etiqueta pequeña
+  { const m = document.title.match(/^(.*?)\s*\((.+)\)$/);  // “Name (sample)” -> name + small tag
     $("#nombre").innerHTML = m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(document.title); }
   pintarEstado();
   if (INFO.server_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(trMsg(INFO.server_error || ""))}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
@@ -3854,7 +3578,7 @@ mqOscuro.addEventListener("change", aplicarTema);
 aplicarTema();
 $("#vista").value = localStorage.getItem("vista") || "lista";
 
-/* ================================================================ PWA: instalación y service worker */
+/* ================================================================ PWA: installation and service worker */
 let PROMPT_INSTALAR = null;
 const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const pwaInstalada = () => matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: minimal-ui)").matches || navigator.standalone === true;

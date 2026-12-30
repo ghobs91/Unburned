@@ -6,7 +6,7 @@ RUN pip install --no-cache-dir libtorrent coincurve websockets certifi zstandard
  && mkdir -p /data /downloads \
  && chown unburned:unburned /data /downloads
 WORKDIR /app
-COPY unburned_nucleo.py unburned.py motor_piezas.py catalog_protocol.py nostr_discovery.py catalog_torrent.py comunidad_nostr.py ui.html ./
+COPY unburned_core.py unburned.py piece_engine.py catalog_protocol.py nostr_discovery.py catalog_torrent.py nostr_community.py ui.html ./
 COPY pwa ./pwa
 COPY tools ./tools
 USER unburned

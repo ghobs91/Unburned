@@ -1,14 +1,14 @@
 <p align="center"><img src="assets/banner.svg" alt="The Unburned: keep what you read, share what you keep" width="100%"></p>
 
 <p align="center">
-  <b>License:</b> AGPL-3.0-or-later · <b>Runs on:</b> Windows · Linux · macOS · Docker · <b>UI:</b> English · Español · Português
+  <b>License:</b> AGPL-3.0-or-later · <b>Runs on:</b> Windows · Linux · macOS · Docker · <b>UI:</b> English · Português
 </p>
 
 <p align="center">
   <a href="../../releases/latest"><b>⬇ Download</b></a> ·
   <a href="docs/DECENTRALIZED_CATALOG.md"><b>🗂️ Catalog</b></a> ·
   <a href="#-support-the-project"><b>💜 Support</b></a>
-  <br><sub><b>English</b> · <a href="README.es.md">Español</a></sub>
+  <br><sub><b>English</b></sub>
 </p>
 
 ---
@@ -72,7 +72,7 @@ central server. The forum/map links point to the website you configure, if you s
 ### 🔒 Yours, and private
 Your lists and settings stay on your computer. No accounts, no tracking, no ads. Anonymous stats are off
 until you turn them on in Settings. To show titles and covers, the app asks the catalog about your files by hash.
-English, Español and Português; light and dark.
+English and Portuguese; light and dark.
 
 </td>
 </tr>
@@ -154,7 +154,7 @@ drive** to save downloads to `Unburned` on that drive.
 
 ### 🌐 Website (optional)
 
-`sitio/` is a static website you can host yourself. Edit `sitio/config.js` to set your catalog API,
+`site/` is a static website you can host yourself. Edit `site/config.js` to set your catalog API,
 source repository URL, contact address and optional Turnstile site key; empty values hide those
 links. The app and website make no requests to any fixed project domain.
 
@@ -215,7 +215,7 @@ app behind the 💜 link, and on the site's Support section if its operator conf
 ## 📬 Contact
 
 Questions, press or security reports: open a private report with the maintainer of the forge hosting
-this repository, or use the contact address configured in `sitio/config.js`.
+this repository, or use the contact address configured in `site/config.js`.
 
 ## 📜 License
 

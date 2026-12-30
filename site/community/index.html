@@ -73,7 +73,7 @@ h2{font:700 22px/1.25 var(--serif);margin:0 0 4px}
 .reglas{font-size:14px;color:var(--suave)}.reglas li{margin-bottom:4px}
 .oculto{display:none!important}
 
-/* menú común a todas las páginas */
+/* common menu for every page */
 .barra nav.menu{display:flex;gap:18px;margin-left:auto;font-size:15px}
 .barra nav.menu a{color:var(--suave);white-space:nowrap}.barra nav.menu a:hover{color:var(--tinta);text-decoration:none}
 .barra nav.menu a.dl{color:var(--ambar2);font-weight:700}.barra nav.menu a.aqui{color:var(--tinta);box-shadow:inset 0 -2px 0 var(--ambar)}
@@ -84,7 +84,7 @@ h2{font:700 22px/1.25 var(--serif);margin:0 0 4px}
 .barra .marca{white-space:nowrap;flex-shrink:0}
 @media (min-width:1021px){.barra .marca span{display:none}}
 
-/* menú de arriba: idéntico en todas las páginas (no depende del ancho del contenido de cada una) */
+/* top navigation: identical on every page (independent of each page’s content width) */
 .barra{background:rgba(20,17,13,.9)}
 .barra>.ancho{max-width:1180px;padding:0 22px;height:62px;gap:22px}
 .barra .marca{font:700 19px var(--serif);gap:10px;color:var(--tinta)}
@@ -115,7 +115,7 @@ h2{font:700 22px/1.25 var(--serif);margin:0 0 4px}
     <a href="#" data-repo data-n="codigo">Code</a>
     <a href="../#download" data-n="descargar" class="dl">Download</a>
   </nav>
-  <select id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+  <select id="language" aria-label="Language"><option value="en">English</option><option value="pt">Português</option></select>
 </div></header>
 
 <div class="ancho rejilla">
@@ -161,24 +161,6 @@ const EN = {
   guardianes:"Guardians", avisos:"Replies for you", avisos_n:"{n} new replies", sin_avisos:"Nothing new. Replies to your threads and comments show up here.", en_libro:"on a book", en:"in",
 };
 const T = {
-es: {comunidad:"Comunidad", inicio:"Inicio", descargar:"Descargar", codigo:"Código", categorias:"Categorías", tu_cuenta:"Tú", reglas_t:"Reglas de la casa",
-  regla1:"Sé amable. Discute ideas, no personas.", regla2:"Nada de datos personales, tuyos ni de nadie.", regla3:"Nada de spam, anuncios ni enlaces a malware.", regla4:"Libros, lectura y mantenerlos vivos.",
-  todo:"Todo", "cat.general":"General", "cat.help":"Ayuda", "cat.requests":"Pedidos de libros", "cat.rescue":"Rescate de torrents", "cat.translations":"Traducciones", "cat.meta":"Anuncios",
-  "desc.general":"Habla de libros, lectura y preservación.", "desc.help":"Dudas del programa, Docker…", "desc.requests":"¿Buscas un libro o una edición? Pide aquí.",
-  "desc.rescue":"Torrents a punto de morir y quienes los adoptan.", "desc.translations":"Ayuda a traducir el programa y la página.", "desc.meta":"Noticias del proyecto.",
-  bienvenida:"Bienvenido a la comunidad", bienvenida_p:"Preguntas, ayuda, pedidos de libros y rescate de torrents. Sin correo ni contraseña: solo un apodo.",
-  personas:"personas", comentarios:"comentarios", reportes:"reportes de archivos", verificados:"archivos verificados",
-  nuevo:"Nuevo tema", titulo:"Título", texto:"Escribe…", publicar:"Publicar", responder:"Responder", respuestas:"respuestas", sin_hilos:"Todavía no hay temas aquí. ¡Abre el primero!",
-  por:"por", hace:"hace", editado:"editado", pendiente:"en revisión", pendiente_p:"Tu publicación quedó en revisión por un moderador.", cerrado:"cerrado", fijado:"fijado",
-  editar:"Editar", borrar:"Borrar", marcar:"Reportar", marcar_p:"¿Qué tiene de malo esta publicación?", gracias:"¡Gracias!", volver:"← Volver",
-  unirse:"Únete a la comunidad", unirse_p:"Sin correo ni contraseña. Elige un apodo y recibes un token secreto: ese token es tu acceso, guárdalo bien.",
-  apodo:"apodo", crear:"Crear apodo", calculando:"Comprobando que no eres un bot…", tengo:"Ya tengo un token (del programa)", usar:"Usar token",
-  hola:"¡Hola, {a}!", tu_token:"Tu token (es tu contraseña: no lo compartas)", mostrar:"Ver token", copiar:"Copiar", copiado:"Copiado", salir:"Salir",
-  ranking:"Mostrarme en el tablero de guardianes", borrar_cuenta:"Borrar mi apodo", borrar_cuenta_p:"¿Borrar tu apodo? Tus comentarios se borrarán. No se puede deshacer.",
-  necesitas:"Únete a la comunidad (a la izquierda) para publicar.", libro_t:"Libro", libro_p:"Comentarios y reportes de quienes bajaron este archivo.", abrir_app:"Abrir en el programa",
-  "rep.broken":"No abre / dañado","rep.wrong_book":"No es este libro","rep.bad_metadata":"Datos mal","rep.duplicate":"Duplicado","rep.bad_quality":"Mala calidad","rep.malware":"Peligroso",
-  verificado:"verificado por {n}", algo_mal:"¿Algo mal con este archivo?", sin_com:"Nadie ha comentado todavía.", nota:"Cuéntanos qué está mal (opcional):", mi_perfil:"Mi perfil",
-  guardianes:"Guardianes", avisos:"Respuestas para ti", avisos_n:"{n} respuestas nuevas", sin_avisos:"Nada nuevo. Aquí salen las respuestas a tus temas y comentarios.", en_libro:"en un libro", en:"en"},
 pt: {comunidad:"Comunidade", inicio:"Início", descargar:"Baixar", codigo:"Código", categorias:"Categorias", tu_cuenta:"Você", reglas_t:"Regras da casa",
   regla1:"Seja gentil. Discorde de ideias, não de pessoas.", regla2:"Nada de dados pessoais, seus ou de ninguém.", regla3:"Nada de spam, anúncios ou links para malware.", regla4:"Livros, leitura e mantê-los vivos.",
   todo:"Tudo", "cat.general":"Geral", "cat.help":"Ajuda", "cat.requests":"Pedidos de livros", "cat.rescue":"Resgate de torrents", "cat.translations":"Traduções", "cat.meta":"Anúncios",
@@ -365,7 +347,7 @@ document.addEventListener("click", async e => {
 
 /* ---------------------------------------------------------------- language */
 function setLanguage(l) {
-  LANG = ["en", "es", "pt"].includes(l) ? l : "en"; document.documentElement.lang = LANG; $("#language").value = LANG;
+  LANG = ["en", "pt"].includes(l) ? l : "en"; document.documentElement.lang = LANG; $("#language").value = LANG;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
   try { localStorage.setItem("language", LANG); } catch (_) {}
 }
@@ -377,10 +359,9 @@ window.addEventListener("hashchange", ruta);
 pintarCuenta().then(ruta);
 </script>
 <script>
-// menú común: traduce según el idioma de la página y marca dónde estás
+// common menu: translates according to page language and marks where you are
 (function () {
   const N = {en: {buscar: "Search", como: "How it works", estante: "The shelf", pres: "Preservation", donar: "Donate", comunidad: "Community", mapa: "Map", guardianes: "Guardians", codigo: "Code", descargar: "Download"},
-    es: {buscar: "Buscar", como: "Cómo funciona", estante: "El estante", pres: "Preservación", donar: "Donar", comunidad: "Comunidad", mapa: "Mapa", guardianes: "Guardianes", codigo: "Código", descargar: "Descargar"},
     pt: {buscar: "Buscar", como: "Como funciona", estante: "A estante", pres: "Preservação", donar: "Doar", comunidad: "Comunidade", mapa: "Mapa", guardianes: "Guardiões", codigo: "Código", descargar: "Baixar"}};
   const pinta = () => { const l = N[document.documentElement.lang] || N.en; document.querySelectorAll("nav.menu [data-n]").forEach(a => a.textContent = l[a.dataset.n]); };
   const aqui = location.pathname.split("/").filter(Boolean)[0];

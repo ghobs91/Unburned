@@ -116,7 +116,7 @@ def test_http_selective_download_and_local_fts_search(tmp_path):
         hits = snap.search("q=caballero")
         assert hits["total"] == 1 and hits["resultados"][0]["md5"] == MD5_ES
         assert snap.search("q=white")["total"] == 0
-        assert snap.book(MD5_EN)["error"] == "no encontrado"
+        assert snap.book(MD5_EN)["error"] == "not found"
         detail = snap.book(MD5_ES)
         assert detail["detalles"]["stripped_description_best"] == "caballero andante"
         assert detail["torrents"] and detail["torrents"][0]["btih"] == BTIH
@@ -214,7 +214,7 @@ def test_manager_selective_torrent_then_seed(tmp_path, monkeypatch):
 def test_motor_catalog_completion_needs_file_on_disk_despite_shared_piece(tmp_path):
     """Regression: one small piece can cover several shards, making file_progress claim
     every shard is complete before libtorrent has materialized the selected file."""
-    import motor_piezas as mp
+    import piece_engine as mp
 
     dest = tmp_path / "dest"
     root = "unburned-catalog-test-0"

@@ -77,7 +77,7 @@ def test_estancado_se_cambia_por_otro_con_mas_seeders(tmp_path, monkeypatch):
     e = ub.leer_json("donacion_auto.json", {})
     assert h in e["descartados"] and "9" * 40 in e["descartados"]
     assert h not in e["avance"]
-    assert any("estancado" in x for x in ub._MOTOR["log"])
+    assert any("stalled" in x for x in ub._MOTOR["log"])
 
 
 def test_avance_reinicia_la_espera(tmp_path, monkeypatch):
@@ -116,7 +116,7 @@ def test_sin_reemplazo_conserva_y_reintenta_despues(tmp_path, monkeypatch):
     ahora = ub.DONACION_ESPERA_S + 1
     assert ub._revisar_donacion_estancada(ahora=ahora, m=m) == []
     assert len(llamadas) == 1 and m.quitados == []
-    # Reintento inmediato: no vuelve a golpear trackers.
+    # Immediate retry: does not hit the trackers again.
     assert ub._revisar_donacion_estancada(ahora=ahora + 1, m=m) == []
     assert len(llamadas) == 1
     assert ub._revisar_donacion_estancada(ahora=ahora + ub.DONACION_REINTENTO_S + 1, m=m) == []

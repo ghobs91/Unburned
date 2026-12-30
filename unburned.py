@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-unburned.py - El programa de cada usuario. Abre la interfaz en el navegador.
+unburned.py - The program each user runs. Opens the interface in the browser.
 
-  python unburned.py            (abre http://127.0.0.1:8765)
+  python unburned.py            (opens http://127.0.0.1:8765)
 
-- Busca y ve fichas en el servidor del catálogo (no baja el índice).
-- Guarda tus listas ("quiero" / "no quiero") y reglas en la carpeta data/.
-- Calcula el plan en el servidor y lo baja y comparte con su motor propio,
-  bajando solo los archivos elegidos y siguiéndolos compartiendo (sembrando).
+- Searches and views records on the catalog server (doesn't download the index).
+- Saves your lists ("want" / "don't want") and rules in the data/ folder.
+- Calculates the plan on the server and downloads and shares it with its built-in engine,
+  downloading only the chosen files and continuing to share them (seeding).
 """
 import argparse
 import contextlib
@@ -34,16 +34,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-import unburned_nucleo as fa  # noqa: E402
+import unburned_core as fa  # noqa: E402
 import nostr_discovery as nd  # noqa: E402
-import comunidad_nostr as cn  # noqa: E402
+import nostr_community as cn  # noqa: E402
 
-# Empaquetado como .exe (PyInstaller): los datos van junto al ejecutable, no en la carpeta temporal.
+# Packaged as an .exe (PyInstaller): data sits next to the executable, not in the temporary folder.
 CASA = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else AQUI
 DATOS = os.environ.get("UNBURNED_DATA") or os.environ.get("UNBURNED_DATOS") or os.path.join(CASA, "data")
-_DATOS_VIEJA = os.path.join(CASA, "mis_datos")  # versiones hasta la 1.1: se renombra sola a data/
-# Login opcional (obligatorio si se abre a otras máquinas). Se fija con --user/--password o
-# las variables UNBURNED_USER / UNBURNED_PASSWORD.
+_DATOS_VIEJA = os.path.join(CASA, "mis_datos")  # versions up to 1.1: renamed automatically to data/
+# Optional login (required if opened to other machines). Set with --user/--password or
+# the UNBURNED_USER / UNBURNED_PASSWORD environment variables.
 ACCESO = {"usuario": os.environ.get("UNBURNED_USER") or os.environ.get("UNBURNED_USUARIO", ""),
           "clave": os.environ.get("UNBURNED_PASSWORD") or os.environ.get("UNBURNED_CLAVE", "")}
 CONFIG_DEF = {
@@ -90,7 +90,7 @@ CONFIG_DEF = {
     "community_sync_minutes": 15,
 }
 
-# Legacy Spanish config key names still accepted for backwards compatibility.
+# Legacy config key aliases are still accepted for backwards compatibility.
 CONFIG_ALIASES = {
     "servidor": "server", "sitio": "site", "servidor_clave": "server_key",
     "carpeta": "folder", "nombres_legibles": "readable_names",
@@ -109,7 +109,7 @@ CONFIG_ALIASES = {
 }
 VERSION = "1.4.5"
 
-# En disco todo va en inglés (nombres de archivo y claves); por dentro el código usa sus nombres de siempre.
+# On disk everything is in English (filenames and keys); internally the code keeps its usual names.
 ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.json": "catalog_cache.json",
             "nombres.json": "readable_names.json", "carpetas.json": "folders.json", "comunidad.json": "community.json",
             "instalacion.json": "install.json", "verificados_enviados.json": "verified_sent.json",
@@ -129,7 +129,7 @@ def ruta(n):
 
 
 def migrar_datos():
-    """De la 1.1 a la 1.2: mis_datos/ -> data/ y archivos con nombre en inglés. Solo renombra (no copia)."""
+    """From 1.1 to 1.2: mis_datos/ -> data/ and files renamed to English. Renames only (no copy)."""
     if not os.environ.get("UNBURNED_DATA") and not os.environ.get("UNBURNED_DATOS") \
             and os.path.isdir(_DATOS_VIEJA) and not os.path.exists(DATOS):
         os.rename(_DATOS_VIEJA, DATOS)
@@ -175,8 +175,8 @@ def guardar_json(n, obj):
     os.replace(tmp, ruta(n))
 
 
-# En Docker/servidores los ajustes pueden venir de variables de entorno (UNBURNED_SERVIDOR, ...).
-# (los nombres en español siguen funcionando por compatibilidad)
+# In Docker/servers, settings can come from environment variables (UNBURNED_SERVIDOR, ...).
+# (legacy names still work for compatibility)
 ENTORNO = {"server": ("UNBURNED_SERVER", "UNBURNED_SERVIDOR"),
            "site": ("UNBURNED_SITE", "UNBURNED_SITIO"),
            "server_key": ("UNBURNED_SERVER_KEY", "UNBURNED_SERVIDOR_CLAVE"),
@@ -209,7 +209,7 @@ def config():
 
 
 def config_get(cfg, key, default=None):
-    """Read an English config key, falling back to its legacy Spanish alias."""
+    """Read an English config key, falling back to its legacy alias."""
     if not isinstance(cfg, dict):
         return default
     if key in cfg:
@@ -221,7 +221,7 @@ def config_get(cfg, key, default=None):
 
 
 def _raices_discos():
-    """Carpetas del host donde están montados los discos externos (en Docker, /drives)."""
+    """Host folders where external drives are mounted (in Docker, /drives)."""
     if os.environ.get("UNBURNED_DRIVES_DIR"):
         return [p for p in os.environ["UNBURNED_DRIVES_DIR"].split(os.pathsep) if p]
     if os.path.isdir("/drives"):
@@ -239,7 +239,7 @@ def _raices_discos():
 
 
 def discos_externos():
-    """Discos externos montados en el host, listos para elegir como carpeta de descargas."""
+    """External drives mounted on the host, ready to choose as the download folder."""
     c = config()
     actual = os.path.abspath(config_get(c, "folder") or "")
     salida, vistos = [], set()
@@ -271,7 +271,7 @@ def discos_externos():
                            "free": int(uso.free), "total": int(uso.total),
                            "writable": os.access(ruta, os.W_OK), "selected": seleccionado})
     salida.sort(key=lambda d: d["name"].casefold())
-    # La carpeta de descargas puede crearse al primer libro; el disco de destino debe existir.
+    # The download folder can be created on the first book; the target drive must exist.
     return {"drives": salida, "configured": actual,
             "configured_present": bool(actual) and (os.path.isdir(actual) or os.path.isdir(os.path.dirname(actual)))}
 
@@ -340,8 +340,8 @@ RUTAS_EN = [
 ]
 
 def ruta_interna(p):
-    """Las rutas públicas van en inglés y cortas; por dentro se siguen llamando como siempre (y las viejas
-    siguen funcionando, para los programas que aún no se actualizan)."""
+    """Public routes are short and in English; internally they keep their usual names (and the old ones
+    still work, for programs that haven't updated yet)."""
     camino, sep, resto = p.partition("?")
     for en, es in RUTAS_EN:
         if camino == en or camino.startswith(en + "/"):
@@ -349,7 +349,7 @@ def ruta_interna(p):
     return p
 
 
-# ----------------------------------------------------------------------------- servidor remoto
+# ----------------------------------------------------------------------------- remote server
 
 def _tls_context():
     """HTTPS that works on every Windows. Python only trusts the roots Windows already has, and Windows
@@ -367,36 +367,36 @@ def _tls_context():
 urllib.request.install_opener(urllib.request.build_opener(urllib.request.HTTPSHandler(context=_tls_context())))
 
 
-_BUENO = {"url": None}  # el último servidor que respondió
+_BUENO = {"url": None}  # the last server that answered
 
 
 def _motivo_red(e):
-    """Motivo de un fallo de red en palabras fijas (Windows los da en el idioma del sistema)."""
+    """Reason for a network failure in fixed words (Windows reports them in the system language)."""
     r = getattr(e, "reason", e)
     n = getattr(r, "winerror", None) or getattr(r, "errno", None)
     if isinstance(r, socket.timeout) or isinstance(e, socket.timeout) or n in (10060, 110):
-        return "no respondió a tiempo"
+        return "it didn't answer in time"
     if isinstance(r, socket.gaierror):
-        return "no existe esa dirección"
+        return "that address doesn't exist"
     if n in (10054, 104):
-        return "se cortó la conexión"
+        return "the connection was cut"
     if n in (10061, 111):
-        return "nadie escucha en esa dirección"
+        return "nothing is listening at that address"
     if isinstance(r, ssl.SSLError):
-        return "falló la conexión segura (https)"
+        return "the secure connection (https) failed"
     return str(r)
 
 
 def remoto(camino, cuerpo=None, timeout=120, cabeceras=None):
-    """Llama al servidor del catálogo. En Ajustes puede haber varios (separados por espacios):
-    si uno no responde se prueba el siguiente. Si hay un snapshot firmado activo, las consultas
-    de catálogo se responden localmente sin tocar la red."""
+    """Calls the catalog server. Settings can list several (separated by spaces):
+    if one doesn't answer, the next one is tried. If a signed snapshot is active, catalog queries
+    are answered locally without touching the network."""
     try:
         import catalog_torrent as _ct
         local = _ct.local_response(camino, cuerpo)
         if local is not _ct.NO_LOCAL:
             return local
-    except Exception:  # noqa: BLE001 - la ruta HTTP de siempre sigue funcionando
+    except Exception:  # noqa: BLE001 - the usual HTTP path still works
         pass
     urls = [u.rstrip("/") for u in config()["server"].split() if u.strip()]
     if _BUENO["url"] in urls:
@@ -409,7 +409,7 @@ def remoto(camino, cuerpo=None, timeout=120, cabeceras=None):
     if cuerpo is not None:
         datos = gzip.compress(json.dumps(cuerpo).encode("utf-8"))
         cab.update({"Content-Type": "application/json", "Content-Encoding": "gzip"})
-    ultimo = "sin servidor configurado"
+    ultimo = "no server configured"
     for base in urls:
         req = urllib.request.Request(base + camino, data=datos, headers=cab)
         try:
@@ -420,21 +420,21 @@ def remoto(camino, cuerpo=None, timeout=120, cabeceras=None):
                 _BUENO["url"] = base
                 return json.loads(raw)
         except urllib.error.HTTPError as e:
-            if e.code in (502, 503, 504, 530):  # caído o detrás de un túnel apagado: probar otro
-                ultimo = f"{base} respondió {e.code}"
+            if e.code in (502, 503, 504, 530):  # down or behind a stale tunnel: try another
+                ultimo = f"{base} answered {e.code}"
                 continue
             try:
                 msg = json.loads(e.read()).get("error")
             except Exception:  # noqa: BLE001
                 msg = str(e)
-            raise RuntimeError(f"servidor: {msg}")
+            raise RuntimeError(f"server: {msg}")
         except (urllib.error.URLError, OSError) as e:
-            ultimo = f"no puedo conectar con {base} ({_motivo_red(e)})"
+            ultimo = f"can't connect to {base} ({_motivo_red(e)})"
     raise RuntimeError(ultimo)
 
 
-# ----------------------------------------------------------------------------- comunidad
-# El token de la comunidad (tu apodo) vive solo en este archivo de tu computadora: nunca en el navegador.
+# ----------------------------------------------------------------------------- community
+# The community token (your nickname) lives only in this file on your computer: never in the browser.
 
 def _token_comunidad():
     return (leer_json("comunidad.json", {}) or {}).get("token") or ""
@@ -478,7 +478,7 @@ def comunidad_usar_token(token):
     return yo
 
 
-# ----------------------------------------------------------------------------- tareas en segundo plano
+# ----------------------------------------------------------------------------- background tasks
 
 class Tarea:
     def __init__(self):
@@ -487,7 +487,7 @@ class Tarea:
 
     def empezar(self, nombre, fn):
         if self.activa:
-            raise RuntimeError(f"ya hay una tarea en marcha: {self.nombre}")
+            raise RuntimeError(f"a task is already running: {self.nombre}")
         self.nombre, self.log, self.activa, self.fin, self.datos = nombre, [], True, None, None
         self.parar.clear()
 
@@ -514,7 +514,7 @@ class Tarea:
 TAREA = Tarea()
 
 
-# ----------------------------------------------------------------------------- motor propio
+# ----------------------------------------------------------------------------- built-in engine
 
 _MOTOR = {"m": None, "lock": threading.Lock(), "log": []}
 
@@ -531,7 +531,7 @@ def carpeta_piezas():
 
 
 def carpeta_motor():
-    """Dónde deja el motor propio los archivos sueltos y los torrents completos."""
+    """Where the built-in engine leaves loose files and complete torrents."""
     return config().get("folder") or carpeta_piezas()
 
 
@@ -583,7 +583,7 @@ def pieces_root():
 
 
 def _comprobar_carpeta(carpeta, bytes_=0):
-    """Antes de empezar: que se pueda escribir ahí y que quepa."""
+    """Before starting: make sure we can write there and that it fits."""
     prueba = os.path.join(carpeta, ".unburned_prueba")
     try:
         os.makedirs(carpeta, exist_ok=True)
@@ -592,9 +592,9 @@ def _comprobar_carpeta(carpeta, bytes_=0):
         os.remove(prueba)
         libre = shutil.disk_usage(carpeta).free
     except OSError:
-        raise RuntimeError(f"No puedo escribir en la carpeta {carpeta}. Elige otra en Ajustes.")
+        raise RuntimeError(f"I can't write to the folder {carpeta}. Choose another one in Settings.")
     if bytes_ > libre:
-        raise RuntimeError(f"No cabe en {carpeta}: hacen falta {fa.humano(bytes_)} y quedan {fa.humano(libre)} libres.")
+        raise RuntimeError(f"It doesn't fit in {carpeta}: {fa.humano(bytes_)} needed, {fa.humano(libre)} free.")
     return libre
 
 
@@ -602,7 +602,7 @@ _RENOMBRAR = {"lock": threading.Lock(), "pedido": False, "t": 0}
 
 
 def _renombrar_pronto():
-    """El motor avisa de que terminó archivos: se les pone nombre legible en segundo plano, de una vez."""
+    """The engine reports finished files: they get readable names in the background, right away."""
     _RENOMBRAR["t"] = time.time()
     if not config().get("readable_names", True) or _RENOMBRAR["pedido"]:
         return
@@ -610,7 +610,7 @@ def _renombrar_pronto():
 
     def correr():
         t0 = time.time()
-        while time.time() - _RENOMBRAR["t"] < 4 and time.time() - t0 < 120:  # terminan en tandas: esperar a que paren
+        while time.time() - _RENOMBRAR["t"] < 4 and time.time() - t0 < 120:  # they finish in batches: wait for them to stop
             time.sleep(1)
         _RENOMBRAR["pedido"] = False
         _sin_error(renombrar_motor, _log_motor)
@@ -618,12 +618,12 @@ def _renombrar_pronto():
 
 
 def motor(crear=True):
-    """El motor de piezas (se arranca solo la primera vez que hace falta)."""
-    import motor_piezas as mp
+    """The piece engine (started automatically the first time it's needed)."""
+    import piece_engine as mp
     with _MOTOR["lock"]:
         if _MOTOR["m"] is None and crear:
             if not mp.disponible():
-                raise RuntimeError("Falta libtorrent: instala con «pip install libtorrent».")
+                raise RuntimeError("libtorrent is missing: install it with “pip install libtorrent”.")
             c = config()
 
             def nombre(lb):
@@ -648,12 +648,12 @@ def motor(crear=True):
                                    nombre_de=nombre, escribir=_log_motor, vecinos=vecinos,
                                    clave_de=fa.clave_de, quiere_extra=quiere_extra, al_terminar=_renombrar_pronto,
                                    pieces_root=pieces_root, dht_nodes=_dht_nodes)
-            _log_motor("Motor de piezas encendido.")
+            _log_motor("Piece engine on.")
         return _MOTOR["m"]
 
 
 def reglas_finales():
-    """Las reglas del usuario + sus listas: 'quiero' va a 'siempre', 'no quiero' a 'excluir'."""
+    """The user's rules + their lists: 'want' goes to 'always', 'don't want' to 'exclude'."""
     raw = leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
     listas = leer_json("listas.json", {"quiero": {}, "no_quiero": {}})
     r = {k: [x for x in (raw.get(k) or []) if x] for k in ("incluir", "excluir", "siempre")}
@@ -742,7 +742,7 @@ def seguir_plan(t):
     left = lambda p: [x for x in p["torrents"] if x.get("btih") and x["btih"].lower() not in set(_plan_sent())]
     if not plan or plan.get("reglas") != reglas_finales():
         plan_auto(on=False, state="changed")
-        raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
+        raise RuntimeError("Your rules or lists changed after you calculated the plan: calculate it again.")
     rest = left(plan)
     if not rest and (plan.get("resumen") or {}).get("part"):
         tarea_plan(t, bool(plan_auto().get("packages")), True)
@@ -787,12 +787,12 @@ def _follow_plan():
                 if not near and not stuck:
                     continue
             with contextlib.suppress(RuntimeError):  # another task started meanwhile
-                TAREA.empezar("Seguir el plan", seguir_plan)
+                TAREA.empezar("Next part of the plan", seguir_plan)
         except Exception as e:  # noqa: BLE001 - no network or engine busy now: next time
             plan_auto(note=str(e)[:200])
 
 
-# ----------------------------------------------------------------------------- catálogo descentralizado
+# ----------------------------------------------------------------------------- decentralized catalog
 _CATALOGO = {"m": None, "lock": threading.Lock()}
 
 
@@ -809,10 +809,10 @@ def tarea_plan(t, contenedores, next_part=False):
     reglas = reglas_finales()
     if not any(reglas.values()):
         with contextlib.suppress(OSError):
-            os.remove(ruta("plan.json"))  # no dejar a la vista un plan de antes
-        raise RuntimeError("No has elegido nada todavía: marca libros con «Quiero» o crea reglas.")
-    t.escribir("Enviando tus reglas al servidor...")
-    import motor_piezas as mp
+            os.remove(ruta("plan.json"))  # don't leave an old plan in view
+        raise RuntimeError("You haven't chosen anything yet: mark books with “Want” or create rules.")
+    t.escribir("Sending your rules to the server...")
+    import piece_engine as mp
     piezas = bool(config().get("pieces", True)) and mp.disponible() and not contenedores
     pedido = {"reglas": reglas, "contenedores": contenedores, "piezas": piezas}
     if next_part:
@@ -822,10 +822,10 @@ def tarea_plan(t, contenedores, next_part=False):
         import catalog_torrent as ct
         local = ct.local_response("/api/plan", pedido, datos=DATOS, cfg=config())
         if local is not ct.NO_LOCAL:
-            t.escribir("Calculando el plan con el catálogo local firmado...")
+            t.escribir("Calculating the plan with the signed local catalog...")
             plan = local
-    except Exception as exc:  # noqa: BLE001 - si el snapshot local falla, se intenta el servidor HTTP
-        t.escribir(f"Catálogo local: {exc}")
+    except Exception as exc:  # noqa: BLE001 - if the local snapshot fails, try the HTTP server
+        t.escribir(f"Local catalog: {exc}")
     if plan is None:
         tid, antes = remoto("/api/plan", pedido)["trabajo"], ""
         while True:
@@ -835,7 +835,7 @@ def tarea_plan(t, contenedores, next_part=False):
                 break
             if r["estado"] == "error":
                 raise RuntimeError(r.get("error"))
-            linea = f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos"
+            linea = f"  {r['estado']}: {r['leidos']:,} records checked, {r['elegidos']:,} chosen"
             if linea != antes:
                 t.escribir(linea)
                 antes = linea
@@ -844,15 +844,15 @@ def tarea_plan(t, contenedores, next_part=False):
     guardar_json("plan.json", plan)
     res = plan["resumen"]
     t.datos = {"resumen": res, "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")} for x in plan["torrents"][:200]]}
-    t.escribir(f"Plan listo: {res['archivos']:,} archivos, {fa.humano(res['bytes'])}, {res['torrents']:,} torrents.")
+    t.escribir(f"Plan ready: {res['archivos']:,} files, {fa.humano(res['bytes'])}, {res['torrents']:,} torrents.")
 
 
 def tarea_descargar(t, max_torrents, only=None):
     plan = leer_json("plan.json", None)
     if not plan:
-        raise RuntimeError("Primero calcula el plan.")
+        raise RuntimeError("Calculate the plan first.")
     if plan.get("reglas") != reglas_finales():
-        raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
+        raise RuntimeError("Your rules or lists changed after you calculated the plan: calculate it again.")
     todos = plan["torrents"] if only is None else [x for x in plan["torrents"] if (x.get("btih") or "").lower() in only]
     if max_torrents:  # "start with the first N": the first N of the plan, packages included, wherever they go
         todos = [x for x in todos if x.get("btih")][:max_torrents]
@@ -865,8 +865,8 @@ def _ejecutar_torrents(t, todos):
     if por_piezas:
         m = motor()
         n = sum(m.agregar(x) for x in por_piezas)
-        t.escribir(f"Motor de piezas: {n} libro(s) de {len(por_piezas)} paquete(s). Bajará solo sus piezas, "
-                   f"los dejará en {carpeta_piezas()} y compartirá esas piezas mientras Unburned esté abierto.")
+        t.escribir(f"Piece engine: {n} book(s) from {len(por_piezas)} package(s). It will download only their pieces, "
+                   f"put them in {carpeta_piezas()} and share those pieces while Unburned is open.")
     if not normales:
         t.datos = {"listos": [], "pendientes": []}
         return
@@ -877,8 +877,8 @@ def tarea_descargar_libro(t, md5):
     """One-click download of a single book: works out its torrent and starts the piece/whole engine."""
     md5 = (md5 or "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{32}", md5):
-        raise ValueError("md5 inválido")
-    import motor_piezas as mp
+        raise ValueError("invalid md5")
+    import piece_engine as mp
     piezas = bool(config().get("pieces", True)) and mp.disponible()
     pedido = {"reglas": {"incluir": [{"md5": [md5]}], "excluir": [], "siempre": []},
               "contenedores": True, "piezas": piezas}
@@ -888,8 +888,8 @@ def tarea_descargar_libro(t, md5):
         local = ct.local_response("/api/plan", pedido, datos=DATOS, cfg=config())
         if local is not ct.NO_LOCAL:
             plan = local
-    except Exception as exc:  # noqa: BLE001 - snapshot local caído: probar el servidor
-        t.escribir(f"Catálogo local: {exc}")
+    except Exception as exc:  # noqa: BLE001 - local snapshot down: try the server
+        t.escribir(f"Local catalog: {exc}")
     if plan is None:
         tid = remoto("/api/plan", pedido)["trabajo"]
         while True:
@@ -902,14 +902,14 @@ def tarea_descargar_libro(t, md5):
             time.sleep(2)
     torrents = plan.get("torrents") or []
     if not torrents:
-        raise RuntimeError("No encontré un torrent para este libro.")
-    t.escribir(f"Descargando libro {md5} ({len(torrents)} torrent(s))...")
+        raise RuntimeError("I didn't find a torrent for this book.")
+    t.escribir(f"Downloading book {md5} ({len(torrents)} torrent(s))...")
     _ejecutar_torrents(t, torrents)
 
 
 def _descargar_con_motor(t, torrents):
-    """Archivos sueltos con el motor propio. Espera un rato las listas de archivos para contarte qué encontró;
-    lo que falte sigue solo en segundo plano."""
+    """Loose files with the built-in engine. Waits a while for file lists to report what it found;
+    anything still missing continues on its own in the background."""
     carpeta = carpeta_motor()
     torrents = [x for x in torrents if x.get("btih") and x.get("magnet")]
     _comprobar_carpeta(carpeta, sum(x.get("bytes") or 0 for x in torrents))
@@ -923,8 +923,8 @@ def _descargar_con_motor(t, torrents):
         else:
             m.agregar_archivos(x["ruta"], x["btih"], x["magnet"], x.get("claves"), x.get("nombres"), carpeta)
         esperan[x["btih"].lower()] = x["ruta"].rsplit("/", 1)[-1]
-    t.escribir(f"El motor de Unburned bajará solo lo elegido a {carpeta}.")
-    t.escribir(f"Esperando la lista de archivos de {len(esperan):,} torrents (puede tardar unos minutos)...")
+    t.escribir(f"Unburned's engine will download only what you picked to {carpeta}.")
+    t.escribir(f"Waiting for the file list of {len(esperan):,} torrents (may take a few minutes)...")
     limite, listos = time.time() + 180, 0
     while esperan and time.time() < limite and not t.parar.is_set():
         for h in list(esperan):
@@ -934,31 +934,31 @@ def _descargar_con_motor(t, torrents):
             nombre = esperan.pop(h)
             if r[0]:
                 listos += 1
-                t.escribir(f"  ok {nombre}: {r[0]:,} de {r[1]:,} archivos ({fa.humano(r[2])})")
+                t.escribir(f"  ok {nombre}: {r[0]:,} of {r[1]:,} files ({fa.humano(r[2])})")
             else:
-                t.escribir(f"  ! {nombre}: el libro no está dentro de este torrent "
-                           "(el catálogo de AA se equivoca a veces); no se baja nada de él.")
+                t.escribir(f"  ! {nombre}: the book is not inside this torrent "
+                           "(the catalog is sometimes wrong); nothing is downloaded from it.")
         if esperan:
             time.sleep(1)
-    t.escribir(f"Listos: {listos:,}." + (f" Sin lista de archivos todavía: {len(esperan):,} (el motor los sigue buscando solo)."
+    t.escribir(f"Ready: {listos:,}." + (f" Still without a file list: {len(esperan):,} (the engine keeps looking for them by itself)."
                                          if esperan else ""))
     t.datos = {"listos": listos, "pendientes": len(esperan)}
-    t.escribir("Se baja en segundo plano y después se sigue compartiendo mientras Unburned esté abierto.")
+    t.escribir("It downloads in the background and then keeps being shared while Unburned is open.")
 
 
 def _guardados():
-    """Bloques que guardas: {"btih:bloque": {"de", "via": "motor", "bytes"}}."""
+    """Blocks you keep: {"btih:bloque": {"de", "via": "motor", "bytes"}}."""
     g = leer_json("bloques_donados.json", {})
     return {k: v for k, v in g.items() if isinstance(v, dict) and v.get("via") == "motor"}
 
 
-# Donación automática adaptativa: si un torrent elegido por «Elegir por mí» no avanza durante un
-# rato, lo cambiamos por otro que siga teniendo pocos seeders pero más que el estancado.
+# Adaptive automatic donation: if a torrent picked by "Choose for me" doesn't advance for a
+# while, we swap it for another that still has few seeders but more than the stalled one.
 _DONACION_LOCK = threading.RLock()
-DONACION_REVISION_S = 60          # cada cuánto se mira si algo se estancó
-DONACION_ESPERA_S = 20 * 60       # sin avanzar este tiempo = estancado
-DONACION_REINTENTO_S = 10 * 60    # espera antes de volver a buscar reemplazo si no había
-DONACION_MAX_SEEDERS = 10         # «pocos seeders»: por encima de 10 ya no es un torrent necesitado
+DONACION_REVISION_S = 60          # how often to check whether something stalled
+DONACION_ESPERA_S = 20 * 60       # no progress for this long = stalled
+DONACION_REINTENTO_S = 10 * 60    # wait before looking for a replacement again if there was none
+DONACION_MAX_SEEDERS = 10         # "few seeders": above 10 it's no longer a torrent in need
 
 
 def _estado_auto():
@@ -971,10 +971,10 @@ def _estado_auto():
 
 
 def _aplicar_donacion(m, x, guardados, donde, auto=False):
-    """Añade al motor un torrent elegido y lo anota en los bloques guardados. Devuelve su clave."""
+    """Adds a chosen torrent to the engine and records it in the saved blocks. Returns its key."""
     h = x["btih"].lower()
     k = f"{h}:{x.get('bloque', 0)}"
-    if x.get("de", 1) > 1:  # un bloque: un tramo de bytes del torrent
+    if x.get("de", 1) > 1:  # a block: a byte range of the torrent
         m.donar_rango(x["ruta"], h, x["magnet"], x["bloque"], x["inicio"], x.get("fin"))
     else:
         m.agregar_completo(x["ruta"], h, x["magnet"], donde, donado=True)
@@ -984,13 +984,13 @@ def _aplicar_donacion(m, x, guardados, donde, auto=False):
 
 
 def tarea_donar(t, gb, auto=False):
-    """Dona espacio: reparte torrents raros entre donantes. Si un torrent cabe entero, va COMPLETO;
-    si no, te toca un bloque de ~1 GB. Con auto=True elige los que menos seeders tienen."""
+    """Donates space: spreads rare torrents among donors. If a torrent fits whole, it goes WHOLE;
+    otherwise you get a ~1 GB block. With auto=True it picks the ones with fewest seeders."""
     m = motor()
     with _DONACION_LOCK:
         guardados = _guardados()
-        guardados = {k: v for k, v in guardados.items() if k.split(":")[0] in m.trabajos}  # lo que ya quitaste no cuenta
-        for k, v in guardados.items():  # los que añadiste con «Compartir completo» no traían tamaño
+        guardados = {k: v for k, v in guardados.items() if k.split(":")[0] in m.trabajos}  # what you already removed doesn't count
+        for k, v in guardados.items():  # the ones you added with "Share whole" had no size
             if not v.get("bytes"):
                 v["bytes"] = m.tamano(k.split(":")[0])
         ya = sum(v.get("bytes") or 0 for v in guardados.values())
@@ -998,12 +998,12 @@ def tarea_donar(t, gb, auto=False):
         descartados = [str(x).lower() for x in (estado_auto or {}).get("descartados") or []]
     presupuesto = int(float(gb) * 1024 ** 3) - ya
     if presupuesto <= 0:
-        t.escribir(f"Ya donas {fa.humano(ya)}: no cabe nada más en {gb} GB.")
+        t.escribir(f"You already donate {fa.humano(ya)}: nothing else fits in {gb} GB.")
         return
     donde = os.path.join(carpeta_motor(), "donated")
-    libre = min(_comprobar_carpeta(donde), _comprobar_carpeta(pieces_root() or ruta("piezas"))) - 1024 ** 3  # 1 GB de margen
+    libre = min(_comprobar_carpeta(donde), _comprobar_carpeta(pieces_root() or ruta("piezas"))) - 1024 ** 3  # 1 GB margin
     if presupuesto > libre:
-        t.escribir(f"En tu disco solo quedan {fa.humano(max(0, libre))} para prestar: uso eso.")
+        t.escribir(f"Your disk only has {fa.humano(max(0, libre))} left to lend: I'll use that.")
         presupuesto = libre
         if presupuesto <= 0:
             return
@@ -1016,18 +1016,18 @@ def tarea_donar(t, gb, auto=False):
             r = ct.local_donate(reglas, presupuesto, tengo=list(m.trabajos),
                                 datos=DATOS, cfg=config(), inst=inst, auto=bool(auto),
                                 evitar=descartados if auto else None)
-        except Exception as exc:  # noqa: BLE001 - si falla el snapshot, se intenta el servidor
-            t.escribir(f"Catálogo local: {exc}")
+        except Exception as exc:  # noqa: BLE001 - if the snapshot fails, try the server
+            t.escribir(f"Local catalog: {exc}")
     if r is None:
         extra = "&excluir_adultos=1" if reglas.get("excluir_adultos") else ""
         tengo = list(m.trabajos) + (descartados if auto else [])
         r = remoto(f"/api/donate?bytes={presupuesto}&tengo={','.join(tengo)}&auto={'1' if auto else '0'}{extra}", timeout=60)
     if not r["torrents"]:
-        t.escribir("No encontré torrents que quepan en ese espacio.")
+        t.escribir("I didn't find torrents that fit in that space.")
         return
-    t.escribir(f"Te tocan {len(r['torrents'])} pedazo(s), {fa.humano(r['bytes'])} en total:")
+    t.escribir(f"You get {len(r['torrents'])} piece(s), {fa.humano(r['bytes'])} in total, from the torrents with fewest seeders:")
     with _DONACION_LOCK:
-        guardados = _guardados()  # releer: la vigilancia pudo cambiar algo mientras buscábamos
+        guardados = _guardados()  # re-read: the watcher may have changed something while we were looking
         guardados = {k: v for k, v in guardados.items() if k.split(":")[0] in m.trabajos}
         for k, v in guardados.items():
             if not v.get("bytes"):
@@ -1038,10 +1038,10 @@ def tarea_donar(t, gb, auto=False):
             nombre = x["ruta"].rsplit("/", 1)[-1]
             k = _aplicar_donacion(m, x, guardados, donde, auto=auto)
             seeders = f" · {x['seeders']} seeders" if x.get("seeders") is not None else ""
-            if x.get("de", 1) > 1:  # un bloque: un tramo de bytes del torrent
-                t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x.get('de')} · {fa.humano(x['bytes'])}{seeders}")
+            if x.get("de", 1) > 1:  # a block: a byte range of the torrent
+                t.escribir(f"  {nombre} · block {x['bloque'] + 1} of {x.get('de')} · {fa.humano(x['bytes'])}{seeders}")
             else:
-                t.escribir(f"  {nombre} · completo · {fa.humano(x['bytes'])}{seeders}")
+                t.escribir(f"  {nombre} · whole · {fa.humano(x['bytes'])}{seeders}")
         guardar_json("bloques_donados.json", guardados)
         if auto:
             est = _estado_auto()
@@ -1053,12 +1053,12 @@ def tarea_donar(t, gb, auto=False):
             est["avance"] = {h: v for h, v in av.items() if h in activos}
             guardar_json("donacion_auto.json", est)
     t.datos = r
-    t.escribir(f"Listo. Los baja y comparte el motor de Unburned (los completos, en {donde}) mientras lo tengas "
-               "abierto. ¡Gracias!")
+    t.escribir(f"Done. Unburned's engine downloads and shares them (the whole ones, in {donde}) while it's "
+               "open. Thank you!")
 
 
 def _elegir_reemplazo(reglas, bytes_libre, m, evitar, min_seeders):
-    """Busca otro torrent con más seeders que el estancado, pero todavía con pocos (<= DONACION_MAX_SEEDERS)."""
+    """Looks for another torrent with more seeders than the stalled one, but still few (<= DONACION_MAX_SEEDERS)."""
     cfg = config()
     if not (cfg.get("server") or "").strip():
         import catalog_torrent as ct
@@ -1079,7 +1079,7 @@ def _elegir_reemplazo(reglas, bytes_libre, m, evitar, min_seeders):
 
 
 def _revisar_donacion_estancada(ahora=None, m=None):
-    """Cambia los torrents automáticos que llevan DONACION_ESPERA_S sin bajar nada por otros con más seeders."""
+    """Swaps automatic torrents that have gone DONACION_ESPERA_S without downloading anything for others with more seeders."""
     m = m or _MOTOR.get("m")
     if m is None:
         return []
@@ -1091,7 +1091,7 @@ def _revisar_donacion_estancada(ahora=None, m=None):
         descartados = [str(x).lower() for x in estado.get("descartados") or []]
         avance = estado.get("avance") if isinstance(estado.get("avance"), dict) else {}
         cambio_auto = False
-        # Quitar entradas de torrents que ya no están en el motor (el usuario los quitó a mano).
+        # Remove entries for torrents no longer in the engine (the user removed them by hand).
         for k in [k for k in guardados if k.split(":")[0].lower() not in m.trabajos]:
             h = k.split(":")[0].lower()
             guardados.pop(k, None)
@@ -1120,7 +1120,7 @@ def _revisar_donacion_estancada(ahora=None, m=None):
             if not item or item.get("fallo"):
                 continue
             if (item.get("libros") or 0) > 0:
-                continue  # también contiene libros tuyos: no se toca
+                continue  # it also contains your own books: leave it alone
             if not (item.get("donado") or item.get("bloques_donados")):
                 continue
             cur = int(item.get("tengo_bytes") or 0)
@@ -1155,7 +1155,7 @@ def _revisar_donacion_estancada(ahora=None, m=None):
             try:
                 r = _elegir_reemplazo(reglas, bytes_libre, m, evitar, stalled_seeders + 1)
             except Exception as exc:  # noqa: BLE001
-                _log_motor(f"Donación: no pude buscar reemplazo para {h[:12]}: {exc}")
+                _log_motor(f"Donation: couldn't look for a replacement for {h[:12]}: {exc}")
                 avance[h]["intento_t"] = ahora
                 cambio_auto = True
                 continue
@@ -1167,7 +1167,7 @@ def _revisar_donacion_estancada(ahora=None, m=None):
             try:
                 m.quitar(h)
             except Exception as exc:  # noqa: BLE001
-                _log_motor(f"Donación: no pude quitar el torrent estancado {h[:12]}: {exc}")
+                _log_motor(f"Donation: couldn't remove the stalled torrent {h[:12]}: {exc}")
                 continue
             for kk in viejas:
                 guardados.pop(kk, None)
@@ -1178,8 +1178,8 @@ def _revisar_donacion_estancada(ahora=None, m=None):
             for x in nuevos:
                 _aplicar_donacion(m, x, guardados, donde, auto=True)
                 cambios.append((h, str(x.get("btih") or "").lower()))
-                _log_motor(f"Donación: {h[:12]} estancado con {stalled_seeders} seeders; "
-                           f"cambio a {str(x.get('btih') or '')[:12]} ({x.get('seeders')} seeders)")
+                _log_motor(f"Donation: {h[:12]} stalled with {stalled_seeders} seeders; "
+                           f"switching to {str(x.get('btih') or '')[:12]} ({x.get('seeders')} seeders)")
             guardar_json("bloques_donados.json", guardados)
             cambio_auto = True
         if cambio_auto:
@@ -1193,15 +1193,15 @@ def _vigilar_donacion():
     while True:
         try:
             _revisar_donacion_estancada()
-        except Exception:  # noqa: BLE001 - en segundo plano: que nunca tumbe nada
+        except Exception:  # noqa: BLE001 - in the background: never crash anything
             traceback.print_exc()
         time.sleep(DONACION_REVISION_S)
 
 
 def sembrar_completo(magnet, btih):
-    """Comparte un torrent ENTERO (todos sus libros) con el motor propio."""
+    """Shares a WHOLE torrent (all its books) with the built-in engine."""
     if not magnet.startswith("magnet:?"):
-        raise ValueError("magnet inválido")
+        raise ValueError("invalid magnet")
     btih = (btih or "").lower()
     encontrado = re.search(r"btih:([0-9a-fA-F]{40})", magnet)
     h = encontrado.group(1).lower() if encontrado else btih
@@ -1216,8 +1216,8 @@ def sembrar_completo(magnet, btih):
 
 
 def _avisar_bloques(inst):
-    """Para el mapa de la web: qué bloques guardas y cuánto llevas. Anónimo (id de instalación);
-    tu apodo solo sale si activaste «mostrarme en el tablero de guardianes»."""
+    """For the website map: which blocks you keep and how much you've got. Anonymous (install id);
+    your nickname only appears if you turned on "show me on the guardians board"."""
     guardados = _guardados()
     if not guardados:
         return
@@ -1226,9 +1226,9 @@ def _avisar_bloques(inst):
     for k, v in list(guardados.items()):
         h, b = k.split(":")
         if not m:
-            continue  # el motor aún no arranca: no sé cuánto llevo
+            continue  # the engine hasn't started yet: I don't know how much I have
         if h not in m.trabajos:
-            del guardados[k]  # lo quitaste
+            del guardados[k]  # you removed it
             continue
         prog = (m.progreso(h) if v["de"] == 1 else m.progreso_rangos(h)) or 0
         bloques.append([h, int(b), v["de"], round(prog, 3)])
@@ -1278,7 +1278,7 @@ def _piezas_motor():
                     out[h] = {"btih": h, "nombre": m.trabajos.get(h, {}).get("ruta", h).rsplit("/", 1)[-1],
                               "total": ti.num_pieces(), "pieza": ti.piece_length(), "rangos": _a_rangos(tengo),
                               "via": "motor", "subido": hd.status().all_time_upload, "ruta": m.trabajos.get(h, {}).get("ruta", "")}
-            except Exception:  # noqa: BLE001 - un torrent raro no tumba la lista
+            except Exception:  # noqa: BLE001 - a weird torrent doesn't crash the list
                 continue
     for x in out.values():
         x["tiene"] = sum(b - a + 1 for a, b in x["rangos"])
@@ -1297,7 +1297,7 @@ def mis_piezas():
 
 
 def _avisar_piezas(inst):
-    """Manda al mapa de la web qué piezas guardas (anónimo; con tu apodo solo si lo activaste)."""
+    """Sends the website map which pieces you keep (anonymous; with your nickname only if you turned it on)."""
     datos = mis_piezas()
     comunidad("/api/c/pieces", {"instalacion": inst, "mostrar_apodo": bool(config().get("nickname_on_map")),
                                 "torrents": [[x["btih"], x["total"], x["rangos"]] for x in datos]})
@@ -1305,25 +1305,25 @@ def _avisar_piezas(inst):
 
 def tarea_inventario(t, carpeta):
     if not os.path.isdir(carpeta):
-        raise RuntimeError(f"No existe la carpeta {carpeta}")
+        raise RuntimeError(f"Folder doesn't exist: {carpeta}")
     en_disco = {}
     for raiz, _, nombres in os.walk(carpeta):
         for n in nombres:
             k = fa.clave_de(n)
             if k:
                 en_disco.setdefault(k, []).append(os.path.join(raiz, n))
-    t.escribir(f"{sum(len(v) for v in en_disco.values()):,} archivos reconocibles. Consultando el catálogo...")
+    t.escribir(f"{sum(len(v) for v in en_disco.values()):,} recognizable files. Looking them up in the catalog...")
     claves = list(en_disco)
     info = {}
     for i in range(0, len(claves), 20000):
         info.update(remoto("/api/identify", {"claves": claves[i:i + 20000]}, timeout=600))
-        t.escribir(f"  {min(i + 20000, len(claves)):,} de {len(claves):,}")
+        t.escribir(f"  {min(i + 20000, len(claves)):,} of {len(claves):,}")
     filas, por = [], {}
     for k, ps in en_disco.items():
         d = info.get(k) or {}
         for p in ps:
             tam = os.path.getsize(p)
-            tipo = d.get("tipo_nombre") or "(sin metadatos)"
+            tipo = d.get("tipo_nombre") or "(no metadata)"
             filas.append([d.get("titulo", ""), d.get("autor", ""), d.get("anio", ""), d.get("idiomas", ""),
                           d.get("extension", ""), tipo, tam, d.get("md5", k), p])
             e = por.setdefault(tipo, [0, 0]); e[0] += 1; e[1] += tam
@@ -1335,18 +1335,18 @@ def tarea_inventario(t, carpeta):
         w.writerows(filas)
     t.datos = {"csv": destino, "por_tipo": sorted(([k, n, b] for k, (n, b) in por.items()), key=lambda x: -x[2]),
                "total": len(filas)}
-    t.escribir(f"Inventario guardado en {destino}")
+    t.escribir(f"Inventory saved to {destino}")
 
 
-# ----------------------------------------------------------------------------- portadas
+# ----------------------------------------------------------------------------- covers
 
 PORTADA_HOSTS = ("libgen.li", "libgen.rs", "libgen.is", "archive.org", "covers.openlibrary.org",
                  "od-cdn.com", "z-lib", "zlibrary", "amazon.com", "media-amazon.com", "googleusercontent.com")
 
 
 def obtener_portada(url):
-    """Baja la portada desde aquí (sin las cabeceras del navegador, que algunos sitios bloquean)
-    y la guarda en data/covers. Devuelve (bytes, tipo) o None."""
+    """Downloads the cover from here (without browser headers, which some sites block)
+    and saves it to data/covers. Returns (bytes, type) or None."""
     import hashlib
     p = urllib.parse.urlparse(url)
     if p.scheme not in ("http", "https") or not any(h in (p.hostname or "") for h in PORTADA_HOSTS):
@@ -1368,12 +1368,12 @@ def obtener_portada(url):
                 datos = r.read(3_000_000) if (r.headers.get("Content-Type") or "").startswith("image/") else b""
         except urllib.error.HTTPError as e:
             if e.code != 404:
-                return None  # fallo temporal: no se guarda, se reintenta otro día
-            datos = b""  # 404 = no hay portada: se guarda para no repetir la consulta
+                return None  # temporary failure: not saved, retried another day
+            datos = b""  # 404 = no cover: saved to avoid repeating the query
         except (urllib.error.URLError, OSError, ValueError):
-            return None  # fallo temporal: no se guarda, se reintenta otro día
+            return None  # temporary failure: not saved, retried another day
         with open(ruta, "wb") as fh:
-            fh.write(datos)  # vacío = "no hay portada", para no volver a preguntar
+            fh.write(datos)  # empty = "no cover", to avoid asking again
     if not datos:
         return None
     tipo = ("image/png" if datos[:4] == b"\x89PNG" else "image/gif" if datos[:3] == b"GIF"
@@ -1393,7 +1393,7 @@ def _isbn13(isbn):
 
 
 def portada_isbn(isbn):
-    """Portada por ISBN desde Open Library Covers API (caché local en data/covers)."""
+    """Cover by ISBN from the Open Library Covers API (local cache in data/covers)."""
     limpio = _isbn13(isbn)
     if not limpio:
         return None
@@ -1554,8 +1554,8 @@ def _tipo_imagen(d):
 
 
 def tapa_de_archivo(ruta):
-    """La portada que trae el propio libro (EPUB, CBZ, FB2, MOBI/AZW). No depende de ningún sitio web.
-    Devuelve (bytes, tipo) o None."""
+    """The cover the book itself carries (EPUB, CBZ, FB2, MOBI/AZW). Doesn't depend on any website.
+    Returns (bytes, type) or None."""
     try:
         st = os.stat(ruta)
     except OSError:
@@ -1572,7 +1572,7 @@ def tapa_de_archivo(ruta):
                 nombres = z.namelist()
                 imgs = [n for n in nombres if n.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "gif", "webp")]
                 elegida = None
-                if "META-INF/container.xml" in nombres:  # EPUB: la que el OPF marca como portada
+                if "META-INF/container.xml" in nombres:  # EPUB: the one the OPF marks as cover
                     cont = z.read("META-INF/container.xml").decode("utf-8", "replace")
                     opf = re.search(r'full-path="([^"]+)"', cont).group(1)
                     x = z.read(opf)[:300_000].decode("utf-8", "replace")
@@ -1593,7 +1593,7 @@ def tapa_de_archivo(ruta):
                     if not elegida:
                         con_cover = [n for n in imgs if "cover" in n.lower() or "portada" in n.lower()]
                         elegida = con_cover[0] if con_cover else None
-                if not elegida and imgs:  # CBZ (o EPUB sin marca): la primera imagen
+                if not elegida and imgs:  # CBZ (or unmarked EPUB): the first image
                     elegida = sorted(imgs)[0] if "META-INF/container.xml" not in nombres else max(
                         imgs, key=lambda n: z.getinfo(n).file_size)
                 if elegida and z.getinfo(elegida).file_size < 5_000_000:
@@ -1607,7 +1607,7 @@ def tapa_de_archivo(ruta):
                 if b:
                     import base64
                     datos = base64.b64decode(re.sub(r"\s+", "", b.group(1)))
-        elif cab[60:68] == b"BOOKMOBI":  # MOBI / AZW: registro de imagen que indica el EXTH 201
+        elif cab[60:68] == b"BOOKMOBI":  # MOBI / AZW: image record indicated by EXTH 201
             with open(ruta, "rb") as fh:
                 todo = fh.read(40_000_000)
             n = int.from_bytes(todo[76:78], "big")
@@ -1629,7 +1629,7 @@ def tapa_de_archivo(ruta):
             if portada is not None and 0 < primera + portada < n:
                 k = primera + portada
                 datos = todo[offs[k]:offs[k + 1]]
-    except Exception:  # noqa: BLE001 - libro raro o a medias: sin portada
+    except Exception:  # noqa: BLE001 - weird or partial book: no cover
         datos = None
     r = (datos, _tipo_imagen(datos)) if datos and _tipo_imagen(datos) else None
     _TAPAS[clave] = r
@@ -1637,20 +1637,20 @@ def tapa_de_archivo(ruta):
 
 
 def portada_servidor(md5):
-    """La portada que guarda el servidor del catálogo (caché central). Se copia en data/covers
-    para no volver a pedirla. Devuelve (bytes, tipo) o None."""
+    """The cover stored by the catalog server (central cache). Copied to data/covers
+    so it isn't requested again. Returns (bytes, type) or None."""
     md5 = md5.lower()
     if not re.fullmatch(r"[0-9a-f]{32}", md5):
         return None
     carpeta = ruta("portadas")
     ruta_l = os.path.join(carpeta, "md5_" + md5)
     if os.path.exists(ruta_l):
-        # cada 2 semanas se vuelve a preguntar: el servidor pudo cambiarla por una mejor
+        # asked again every 2 weeks: the server may have replaced it with a better one
         if os.path.getsize(ruta_l) and time.time() - os.path.getmtime(ruta_l) < 14 * 86400:
             with open(ruta_l, "rb") as fh:
                 return fh.read(), "image/jpeg"
         if time.time() - os.path.getmtime(ruta_l) < 7 * 86400:
-            return None  # el servidor no la tenía hace poco
+            return None  # the server didn't have it recently
     urls = [u.rstrip("/") for u in config()["server"].split() if u.strip()]
     if not urls:
         return None
@@ -1677,7 +1677,7 @@ def portada_servidor(md5):
     return None
 
 
-# ----------------------------------------------------------------------------- nombres legibles
+# ----------------------------------------------------------------------------- readable names
 
 _PROHIBIDO = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 _RESERVADO = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
@@ -1692,7 +1692,7 @@ def _limpio(t, maximo=150):
 
 
 def nombre_legible(libro, ext):
-    """Nombre original si es legible (tiene palabras); si no, «Autor - Título (año)»."""
+    """Original name if readable (has words); otherwise "Author - Title (year)"."""
     orig = re.split(r"[\\/]", (libro or {}).get("nombre_original") or "")[-1]
     tallo = orig.rsplit(".", 1)[0] if "." in orig else orig
     if re.search(r"[^\W\d_]{3,}.*[\s_\-]+.*[^\W\d_]{2,}", tallo) and not fa.MD5_RE.fullmatch(tallo.lower()):
@@ -1701,14 +1701,14 @@ def nombre_legible(libro, ext):
         l = libro or {}
         autor = (l.get("autor") or "").split(";")[0].strip()
         titulo = (l.get("titulo") or "").strip()
-        if autor and fa.norm(titulo).startswith(fa.norm(autor)):  # el título ya trae al autor
+        if autor and fa.norm(titulo).startswith(fa.norm(autor)):  # the title already includes the author
             autor = ""
         base = _limpio(" - ".join(x for x in (autor, titulo) if x) + (f" ({l['anio']})" if l.get("anio") else ""))
     return f"{base}.{ext}" if base else None
 
 
 def renombrar_motor(escribir=print):
-    """Nombres legibles para los archivos sueltos que bajó el motor propio (los sigue compartiendo)."""
+    """Readable names for loose files downloaded by the built-in engine (it keeps sharing them)."""
     m = _MOTOR["m"]
     if m is None or not m.hay_sueltos():
         return 0
@@ -1716,7 +1716,7 @@ def renombrar_motor(escribir=print):
         xs = m.archivos()
         if not any(x["clave"] and fa.clave_de(os.path.basename(x["ruta"])) == x["clave"] and x["progreso"] >= 1
                    and not x["donado"] for x in xs):
-            return 0  # todos tienen ya su nombre
+            return 0  # they all already have their name
         fichas = {x["id"]: x["libro"] for x in mis_libros()[0] if x["origen"] == "motor"}
         usados, hechos, saltados = {x["ruta"].lower() for x in xs}, 0, 0
         for x in xs:
@@ -1731,7 +1731,7 @@ def renombrar_motor(escribir=print):
                 continue
             carpeta = os.path.dirname(x["ruta"])
             destino = os.path.join(carpeta, nuevo)
-            if destino.lower() in usados or os.path.exists(destino):  # dos libros con el mismo nombre
+            if destino.lower() in usados or os.path.exists(destino):  # two books with the same name
                 nuevo = nuevo.rsplit(".", 1)[0] + f" [{k[-6:]}]." + nuevo.rsplit(".", 1)[1]
                 destino = os.path.join(carpeta, nuevo)
             dentro = x["nombre"].rsplit("/", 1)[0] + "/" if "/" in x["nombre"] else ""
@@ -1739,24 +1739,24 @@ def renombrar_motor(escribir=print):
                 if not m.renombrar(x["btih"], x["indice"], dentro + nuevo):
                     continue
             except OSError as e:
-                escribir(f"  no pude renombrar {archivo}: error {e.errno}")
+                escribir(f"  couldn't rename {archivo}: error {e.errno}")
                 continue
             usados.add(destino.lower())
             hechos += 1
         if hechos:
-            escribir(f"Nombres legibles: {hechos} renombrados, {saltados} sin cambio.")
+            escribir(f"Readable names: {hechos} renamed, {saltados} unchanged.")
         return hechos
 
 
 def renombrar_todo(escribir=print):
-    """El botón «Poner nombres legibles»: lo del motor propio."""
+    """The "Set readable names" button: the built-in engine's files."""
     hechos = renombrar_motor(escribir)
     if not hechos:
-        escribir("Nombres legibles: 0 renombrados, 0 sin cambio.")
+        escribir("Readable names: 0 renamed, 0 unchanged.")
     return hechos
 
 
-# ----------------------------------------------------------------------------- mis libros
+# ----------------------------------------------------------------------------- my books
 
 LEIBLES = {"epub", "pdf", "mobi", "azw", "azw3", "djvu", "djv", "fb2", "cbz", "cbr", "cb7", "txt", "rtf",
            "doc", "docx", "odt", "chm", "lit", "htm", "html", "kfx", "pdb", "lrf", "zip", "rar", "7z"}
@@ -1764,15 +1764,15 @@ _MIS = {"rutas": set(), "meta": {}, "sin_ficha": {}, "server": None}
 
 
 def _cargar_fichas():
-    """Fichas del catálogo de tus libros, guardadas en disco para no preguntarlas en cada arranque
-    (con el catálogo completo, cada ficha son varias lecturas en el disco del servidor)."""
+    """Catalog records for your books, saved to disk so they aren't requested on every start
+    (with the full catalog, each record means several reads on the server disk)."""
     servidor = config().get("server")
     if _MIS["server"] == servidor:
         return
     d = leer_json("fichas.json", {})
     if d.get("server") == servidor:
         _MIS["meta"], _MIS["sin_ficha"] = d.get("fichas", {}), d.get("sin_ficha", {})
-    else:  # otro catálogo: empezar de cero
+    else:  # another catalog: start from scratch
         _MIS["meta"], _MIS["sin_ficha"] = {}, {}
     _MIS["server"] = servidor
 
@@ -1787,11 +1787,11 @@ def _id_ruta(ruta):
 
 
 def _de_carpetas(ya, avisos, maximo=200_000):
-    """Libros sueltos en las carpetas que el usuario añadió (su biblioteca de siempre)."""
+    """Loose books in the folders the user added (their usual library)."""
     libros = []
     for carpeta in leer_json("carpetas.json", []):
         if not os.path.isdir(carpeta):
-            avisos.append(f"No encuentro la carpeta {carpeta}")
+            avisos.append(f"Can't find the folder {carpeta}")
             continue
         pendientes = [os.path.normpath(carpeta)]
         while pendientes:
@@ -1807,7 +1807,7 @@ def _de_carpetas(ya, avisos, maximo=200_000):
                         continue
                     if n.rsplit(".", 1)[-1].lower() not in LEIBLES or n.startswith(".") or e.path in ya:
                         continue
-                    st = e.stat()  # en Windows ya viene con la lista: no cuesta otra lectura
+                    st = e.stat()  # on Windows it already comes with the listing: no extra read needed
                 except OSError:
                     continue
                 ya.add(e.path)
@@ -1815,13 +1815,13 @@ def _de_carpetas(ya, avisos, maximo=200_000):
                                "carpeta": carpeta, "tamano": st.st_size, "progreso": 1, "existe": True,
                                "_st": (st.st_size, st.st_mtime)})
                 if len(libros) >= maximo:
-                    avisos.append(f"Hay más de {maximo:,} archivos en tus carpetas; muestro los primeros.")
+                    avisos.append(f"There are more than {maximo:,} files in your folders; showing the first ones.")
                     return libros
     return libros
 
 
 def _de_motor():
-    """Libros que bajó el motor propio: de dentro de paquetes, sueltos y de torrents completos."""
+    """Books downloaded by the built-in engine: from inside packages, loose, and from complete torrents."""
     m = _MOTOR["m"]
     if m is None:
         return []
@@ -1847,8 +1847,8 @@ def _de_motor():
 
 
 def _descargas_motor():
-    """Lo que el motor está bajando y los archivos que está compartiendo ahora mismo."""
-    import motor_piezas as mp
+    """What the engine is downloading and the files it is sharing right now."""
+    import piece_engine as mp
     m = _MOTOR["m"]
     out = {"disponible": mp.disponible(), "encendido": m is not None, "carpeta": carpeta_piezas(),
            "bajando": [], "compartiendo": [],
@@ -1916,7 +1916,7 @@ def _descargas_motor():
         if k not in vistos:
             vistos.add(k)
             out["compartiendo"].append(item)
-    # torrents sin archivos/book entries: bloques donados, paquetes todavía sin lista o con fallo
+    # torrents without file/book entries: donated blocks, packages still without a list or failed
     con_items = {}
     for x in out["bajando"] + out["compartiendo"]:
         con_items.setdefault(x.get("btih"), []).append(x)
@@ -1944,7 +1944,7 @@ def _descargas_motor():
     return out
 
 
-# ----------------------------------------------------------------------------- metadatos del propio archivo
+# ----------------------------------------------------------------------------- the file's own metadata
 
 _META_ARCHIVO = {"datos": None, "cambios": 0, "t": 0}
 
@@ -1955,7 +1955,7 @@ def _limpio_meta(t):
 
 
 def _clave_archivo(ruta, st=None):
-    """ruta|tamaño|fecha: si el archivo cambia, cambia la clave. None si no está."""
+    """path|size|date: if the file changes, the key changes. None if it's missing."""
     if st is None:
         try:
             x = os.stat(ruta)
@@ -1966,9 +1966,9 @@ def _clave_archivo(ruta, st=None):
 
 
 def meta_archivo(ruta, st=None, solo_cache=False):
-    """Título y autor leídos DEL ARCHIVO (EPUB, MOBI/AZW/PRC, FB2, PDF), para libros que el catálogo no
-    conoce. Solo lee cabeceras: rápido y sin ejecutar nada. Devuelve {} si no se puede.
-    Con solo_cache=True no abre nada: None si todavía no se ha leído."""
+    """Title and author read FROM THE FILE (EPUB, MOBI/AZW/PRC, FB2, PDF), for books the catalog doesn't
+    know. Only reads headers: fast and without running anything. Returns {} if it can't.
+    With solo_cache=True it opens nothing: None if it hasn't been read yet."""
     if _META_ARCHIVO["datos"] is None:
         _META_ARCHIVO["datos"] = leer_json("metas_archivo.json", {})
     clave = _clave_archivo(ruta, st)
@@ -2039,7 +2039,7 @@ def meta_archivo(ruta, st=None, solo_cache=False):
                     return b[2:].decode("utf-16-be", "replace")
                 return b.decode("latin-1").replace("\\(", "(").replace("\\)", ")")
             titulo, autor = pdfstr(b"Title"), pdfstr(b"Author")
-    except Exception:  # noqa: BLE001 - archivo raro o a medias: sin metadatos
+    except Exception:  # noqa: BLE001 - weird or partial file: no metadata
         pass
     titulo, autor = _limpio_meta(re.sub(r"<[^>]+>", "", titulo)), _limpio_meta(re.sub(r"<[^>]+>", "", autor))
     if re.fullmatch(r"(?i)(untitled|unknown|sin t[ií]tulo|microsoft word.*|[0-9a-f]{32})?", titulo):
@@ -2052,7 +2052,7 @@ def meta_archivo(ruta, st=None, solo_cache=False):
 
 
 def _guardar_cada(cache, archivo, segundos=30):
-    """Guarda una caché que va creciendo, pero no en cada cambio (con miles de libros sería lentísimo)."""
+    """Saves a cache that keeps growing, but not on every change (with thousands of books it would be very slow)."""
     if cache["cambios"] and time.time() - cache["t"] > segundos:
         guardar_json(archivo, cache["datos"])
         cache["cambios"], cache["t"] = 0, time.time()
@@ -2062,8 +2062,8 @@ _MD5S = {"datos": None, "cambios": 0, "t": 0}
 
 
 def md5_de_archivo(ruta, st=None, solo_cache=False):
-    """md5 del contenido (con caché en data/md5s.json por ruta+tamaño+fecha).
-    Con solo_cache=True no lee el archivo: "" si falta calcularlo."""
+    """Content md5 (cached in data/md5s.json by path+size+date).
+    With solo_cache=True it doesn't read the file: "" if it still needs calculating."""
     import hashlib
     if _MD5S["datos"] is None:
         _MD5S["datos"] = leer_json("md5s.json", {})
@@ -2089,23 +2089,23 @@ def md5_de_archivo(ruta, st=None, solo_cache=False):
     return h.hexdigest()
 
 
-_TODO = threading.Lock()  # la revisión completa, de una en una
+_TODO = threading.Lock()  # the full review, one at a time
 
 
 def mis_libros():
-    """Todo lo que tienes: lo del motor de piezas y lo de tus carpetas."""
+    """Everything you have: the piece engine's books and those in your folders."""
     with _TODO:
         return _mis_libros()[:2]
 
 
 def _mis_libros(rapido=False):
-    """(libros, avisos, pendientes). Con rapido=True no lee archivos ni pregunta al catálogo: usa lo que ya
-    sabe y cuenta lo que falta por revisar, para enseñar la lista enseguida aunque sean miles."""
+    """(books, warnings, pending). With rapido=True it doesn't read files or ask the catalog: it uses what
+    it already knows and counts what is still pending, so the list appears right away even with thousands."""
     avisos, pend = [], 0
     libros = _de_motor()
     libros += _de_carpetas({x["ruta"] for x in libros}, avisos)
-    # Archivos que no traen el md5 en el nombre (aacid de los paquetes, nombres legibles, tus carpetas):
-    # se calcula del contenido, que es justo el md5 del catálogo. Se guarda para no repetirlo.
+    # Files that don't carry the md5 in the name (package aacid, readable names, your folders):
+    # it is computed from the content, which is exactly the catalog md5. Saved so it isn't repeated.
     if not rapido:
         _LISTA.update(hechos=0, total=len(libros))
     for i, x in enumerate(libros):
@@ -2125,18 +2125,18 @@ def _mis_libros(rapido=False):
         try:
             r = remoto("/api/identify", {"claves": trozo})
         except RuntimeError:
-            avisos.append("Sin conexión con el catálogo: algunos libros salen sin título.")
+            avisos.append("No connection to the catalog: some books show without a title.")
             break
         _MIS["meta"].update(r)
-        for k in trozo:  # el catálogo no lo tiene: no volver a preguntar en una semana
+        for k in trozo:  # the catalog doesn't have it: don't ask again for a week
             if k not in r:
                 _MIS["sin_ficha"][k] = ahora
-        _guardar_fichas()  # por trozos: si se cierra a medias, lo ya preguntado no se repite
+        _guardar_fichas()  # in chunks: if it closes halfway, what was already asked isn't repeated
     quiero = set(leer_json("listas.json", {}).get("quiero", {}))
     for x in libros:
         x["libro"] = _MIS["meta"].get(x["clave"]) or _MIS["meta"].get(x.get("md5_calc") or "")
         if not (x["libro"] or {}).get("titulo") and x.get("existe", True) and x.get("progreso", 1) >= 1:
-            m = meta_archivo(x["ruta"], x.get("_st"), rapido)  # el catálogo no lo conoce: lo que diga el archivo
+            m = meta_archivo(x["ruta"], x.get("_st"), rapido)  # the catalog doesn't know it: whatever the file says
             pend += m is None
             if m:
                 x["libro"] = dict(x["libro"] or {}, **m)
@@ -2145,7 +2145,7 @@ def _mis_libros(rapido=False):
                     x["libro"].setdefault("md5", md5.lower())
                 x["libro"].setdefault("extension", x["archivo"].rsplit(".", 1)[-1].lower() if "." in x["archivo"] else "")
         md5 = ((x["libro"] or {}).get("md5") or x.get("md5_calc") or x["clave"] or "").lower()
-        # por qué lo tienes: lo marcaste, lo trajo una regla, venía en las piezas, lo donas o es de tus carpetas
+        # why you have it: you marked it, a rule brought it, it came in the pieces, you donate it, or it's from your folders
         x["motivo"] = ("carpeta" if x["origen"] == "carpeta" else "donado" if x["origen"] == "donado"
                        else "extra" if x.get("extra") else "quiero" if md5 in quiero else "reglas")
         x["id"] = _id_ruta(x["ruta"])
@@ -2155,17 +2155,17 @@ def _mis_libros(rapido=False):
             if rapido and x["ruta"] not in _FORMATOS:
                 pend += 1
             else:
-                x["formato"] = _formato_por_contenido(x["ruta"])  # archivos sin extensión (aacid, md5...)
+                x["formato"] = _formato_por_contenido(x["ruta"])  # files without an extension (aacid, md5...)
         x.pop("_st", None)
     if not rapido or not pend:
-        # Verificados: archivos completos cuyo contenido coincide con un registro del catálogo
-        # (su md5 calculado está en el catálogo, o el motor ya comprobó sus piezas).
+        # Verified: complete files whose content matches a catalog record
+        # (their computed md5 is in the catalog, or the engine already checked their pieces).
         _MIS["verificados"] = {m for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1 and x["origen"] != "carpeta"
                                for m in [(x.get("md5_calc") or x["clave"] or "").lower()] if m in _MIS["meta"]} | \
                               {x["md5_calc"].lower() for x in libros if x.get("md5_calc") and x["md5_calc"] in _MIS["meta"]}
-        # Libros completos que traen su propia portada dentro. No exigimos que el contenido
-        # haya sido verificado contra el catálogo: si el usuario ya tiene el archivo local,
-        # su portada debe servir aunque el catálogo no lo conozca o no haya servidor.
+        # Complete books that carry their own cover inside. We don't require the content
+        # to have been verified against the catalog: if the user already has the local file,
+        # its cover should work even if the catalog doesn't know it or there is no server.
         con_tapa = {}
         for x in libros:
             if not (x.get("existe", True) and x.get("progreso", 1) >= 1):
@@ -2185,7 +2185,7 @@ def _mis_libros(rapido=False):
     return libros, avisos, pend
 
 
-# La lista ya armada: «Mis libros» abre al momento con esto y se pone al día por detrás.
+# The already-built list: "My books" opens immediately with this and updates behind the scenes.
 _LISTA = {"json": None, "firma": None, "v": 0, "t": 0, "hilo": None, "hechos": 0, "total": 0}
 _LISTA_LOCK = threading.Lock()
 
@@ -2212,8 +2212,8 @@ def estado_lista():
 
 
 def lista_libros(fresca=False):
-    """El JSON de «Mis libros». Contesta con la última lista y la revisa por detrás; la primera vez (o con
-    fresca=True) arma una rápida sin abrir archivos."""
+    """The "My books" JSON. Answers with the latest list and reviews it behind the scenes; the first time (or
+    with fresca=True) it builds a quick one without opening files."""
     pend = 1
     if fresca or _LISTA["json"] is None:
         libros, avisos, pend = _mis_libros(rapido=True)
@@ -2225,19 +2225,19 @@ def lista_libros(fresca=False):
         if not (h and h.is_alive()) and pend and (fresca or time.time() - _LISTA["t"] > 5):
             _LISTA["hilo"] = threading.Thread(target=_refrescar_lista, daemon=True)
             _LISTA["hilo"].start()
-        cuerpo, estado = _LISTA["json"], estado_lista()  # juntos: la versión es la de ESTA lista
+        cuerpo, estado = _LISTA["json"], estado_lista()  # together: the version is that of THIS list
     return ("{" + cuerpo + ", " + json.dumps(dict(estado, carpetas=leer_json("carpetas.json", [])),
                                              ensure_ascii=False)[1:]).encode("utf-8")
 
 
-# ----------------------------------------------------------------------------- lector
+# ----------------------------------------------------------------------------- reader
 
 MIME = {"html": "text/html", "htm": "text/html", "xhtml": "application/xhtml+xml", "xml": "application/xml",
         "css": "text/css", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
         "webp": "image/webp", "svg": "image/svg+xml", "ttf": "font/ttf", "otf": "font/otf", "woff": "font/woff",
         "woff2": "font/woff2", "pdf": "application/pdf", "txt": "text/plain; charset=utf-8", "ncx": "application/xml"}
 IMAGENES = ("jpg", "jpeg", "png", "gif", "webp")
-# Lo que viene dentro de un libro no puede ejecutar nada en esta página.
+# What comes inside a book cannot execute anything on this page.
 CSP_LIBRO = "default-src 'self' data:; script-src 'none'; object-src 'none'; style-src 'self' 'unsafe-inline' data:; img-src 'self' data:; font-src 'self' data:"
 
 # PWA: manifest, service worker and icons live in ./pwa and are served from the root so the
@@ -2265,7 +2265,7 @@ def ruta_de_id(i):
         _mis_libros(rapido=True)
     ruta = _MIS.get("por_id", {}).get(i)
     if not ruta or not os.path.exists(ruta):
-        raise RuntimeError("Ese libro no está (¿sigue bajando o lo moviste?).")
+        raise RuntimeError("That book isn't there (still downloading, or did you move it?).")
     return ruta
 
 
@@ -2303,7 +2303,7 @@ def _formato_por_contenido(ruta):
 
 
 def tipo_real(ruta):
-    """Formato del archivo por su extensión o, si no tiene (los de libgen se llaman por md5), por su contenido."""
+    """File format from its extension or, if it has none (libgen files are named by md5), from its content."""
     import zipfile
     base = os.path.basename(ruta)
     ext = base.rsplit(".", 1)[-1].lower() if "." in base else ""
@@ -2343,7 +2343,7 @@ def tipo_real(ruta):
 
 
 def fb2_a_html(datos):
-    """FB2 (XML) a un HTML sencillo para leerlo."""
+    """FB2 (XML) to simple HTML for reading."""
     import html as H
     import xml.etree.ElementTree as ET
     raiz = ET.fromstring(datos)
@@ -2364,7 +2364,7 @@ def fb2_a_html(datos):
 
 
 def info_lector(i):
-    """Qué tipo de lector usar y, para EPUB/CBZ, la lista de capítulos o páginas."""
+    """Which reader type to use and, for EPUB/CBZ, the list of chapters or pages."""
     import zipfile
     import xml.etree.ElementTree as ET
     import posixpath
@@ -2393,7 +2393,7 @@ def info_lector(i):
 
 
 def parte_de_libro(i, interno, tam_letra=100, oscuro=False):
-    """Un archivo de dentro de un EPUB/CBZ. A los HTML se les añade estilo (tamaño de letra, modo oscuro)."""
+    """A file inside an EPUB/CBZ. HTML gets styling added (font size, dark mode)."""
     import zipfile
     ruta = ruta_de_id(i)
     with zipfile.ZipFile(ruta) as z:
@@ -2418,22 +2418,22 @@ def parte_de_libro(i, interno, tam_letra=100, oscuro=False):
 
 
 def abrir_archivo(ruta, carpeta):
-    """Abre un libro descargado (o su carpeta). Solo rutas que salieron de mis_libros(), y solo formatos de lectura."""
+    """Opens a downloaded book (or its folder). Only paths that came from mis_libros(), and only reading formats."""
     ruta = os.path.normpath(ruta)
     if ruta not in _MIS["rutas"]:
         _mis_libros(rapido=True)
         if ruta not in _MIS["rutas"]:
-            raise RuntimeError("Ese archivo no es de tus libros.")
+            raise RuntimeError("That file isn't one of your books.")
     if not os.path.exists(ruta):
-        raise RuntimeError("El archivo todavía no está en disco (¿sigue bajando?).")
+        raise RuntimeError("The file isn't on disk yet (still downloading?).")
     if not carpeta and ruta.rsplit(".", 1)[-1].lower() not in LEIBLES:
-        raise RuntimeError("Por seguridad solo abro formatos de libro; usa «Mostrar en carpeta».")
+        raise RuntimeError("For safety I only open book formats; use “Show in folder”.")
     import subprocess
     if sys.platform.startswith("win"):
         if carpeta:
             subprocess.Popen(["explorer", "/select,", ruta])
         else:
-            os.startfile(ruta)  # noqa: S606 - el usuario lo pidió con el botón
+            os.startfile(ruta)  # noqa: S606 - the user asked for it with the button
     elif sys.platform == "darwin":
         subprocess.Popen(["open", "-R", ruta] if carpeta else ["open", ruta])
     else:
@@ -2463,7 +2463,7 @@ class Local(BaseHTTPRequestHandler):
         tipo = PWA_FICHEROS.get(nombre)
         ruta_pwa = os.path.join(PWA_DIR, nombre)
         if not tipo or not os.path.isfile(ruta_pwa):
-            return self.responder({"error": "ruta desconocida"}, 404)
+            return self.responder({"error": "unknown route"}, 404)
         with open(ruta_pwa, "rb") as fh:
             datos = fh.read()
         self.send_response(200)
@@ -2477,7 +2477,7 @@ class Local(BaseHTTPRequestHandler):
         self.wfile.write(datos)
 
     def autorizado(self):
-        """Login básico del navegador, solo si se configuró usuario y clave."""
+        """Browser basic login, only if a username and password were configured."""
         if not ACCESO["clave"]:
             # Without a password we only answer on this computer, and only when called by one of its names: a website
             # can point its own domain to 127.0.0.1 and use the app as if it were part of that site.
@@ -2498,8 +2498,8 @@ class Local(BaseHTTPRequestHandler):
                 u = c = ""
             if hmac.compare_digest(u.encode(), ACCESO["usuario"].encode()) and hmac.compare_digest(c.encode(), ACCESO["clave"].encode()):
                 return True
-        time.sleep(1)  # frena a quien prueba contraseñas
-        cuerpo = "Hace falta usuario y contraseña.".encode("utf-8")
+        time.sleep(1)  # slows down anyone trying passwords
+        cuerpo = "A username and password are required.".encode("utf-8")
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="The Unburned", charset="UTF-8"')
         self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -2546,12 +2546,12 @@ class Local(BaseHTTPRequestHandler):
                 if not r and (config().get("server") or "").strip() and md5_p.lower() in (_MIS.get("con_tapa") or {}):
                     threading.Thread(target=lambda: _sin_error(subir_tapa, md5_p), daemon=True).start()
                 if not r:
-                    return self.responder({"error": "sin portada"}, 404)
+                    return self.responder({"error": "no cover"}, 404)
                 return self.responder(r[0], tipo=r[1])
             if u.path == "/api/portada_md5":
                 r = obtener_portada((urllib.parse.parse_qs(u.query).get("u") or [""])[0])
                 if not r:
-                    return self.responder({"error": "sin portada"}, 404)
+                    return self.responder({"error": "no cover"}, 404)
                 self.send_response(200)
                 self.send_header("Content-Type", r[1])
                 self.send_header("Content-Length", str(len(r[0])))
@@ -2561,7 +2561,7 @@ class Local(BaseHTTPRequestHandler):
             if u.path.startswith("/api/portada_isbn/"):
                 r = portada_isbn(urllib.parse.unquote(u.path[len("/api/portada_isbn/"):]))
                 if not r:
-                    return self.responder({"error": "sin portada"}, 404)
+                    return self.responder({"error": "no cover"}, 404)
                 self.send_response(200)
                 self.send_header("Content-Type", r[1])
                 self.send_header("Content-Length", str(len(r[0])))
@@ -2610,20 +2610,20 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/catalogo/comprobar":
                 m = catalogo_manager()
                 if m.busy:
-                    return self.responder({"ok": False, "checking": True, "error": "ya comprobando"})
+                    return self.responder({"ok": False, "checking": True, "error": "already checking"})
                 threading.Thread(target=_sin_error, args=(m.refresh, True), daemon=True).start()
                 return self.responder({"ok": True, "checking": True})
             if u.path == "/api/plan":
                 plan = leer_json("plan.json", None)
                 if not plan:
                     return self.responder({})
-                viejo = plan.get("reglas") != reglas_finales()  # cambiaste reglas o listas después de calcularlo
+                viejo = plan.get("reglas") != reglas_finales()  # you changed rules or lists after calculating it
                 return self.responder({"resumen": plan.get("resumen"), "creado": plan.get("creado"), "desactualizado": viejo,
                                        "auto": {k: v for k, v in plan_auto().items() if k != "current"},
                                        "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")}
                                                     for x in plan["torrents"][:200]]})
             if u.path == "/api/piezas":
-                import motor_piezas as mp
+                import piece_engine as mp
                 m = _MOTOR["m"]
                 e = m.estado() if m else {"torrents": [], "subido_total": 0}
                 e.update(disponible=mp.disponible(), encendido=m is not None, log=_MOTOR["log"][-50:],
@@ -2645,16 +2645,16 @@ class Local(BaseHTTPRequestHandler):
                     if re.fullmatch(r"[0-9a-f]{32}", k):
                         est[k] = "listo" if x.get("progreso", 1) >= 1 and x.get("estado") != "error" else ("error" if x.get("estado") == "error" else "bajando")
                 return self.responder(est)
-            if u.path.startswith("/api/tapa_md5/"):  # la portada que trae tu copia de ese libro, si la tienes
+            if u.path.startswith("/api/tapa_md5/"):  # the cover your copy of that book carries, if you have it
                 ruta_t = (_MIS.get("con_tapa") or {}).get(u.path.split("/")[3].lower())
                 r = tapa_de_archivo(ruta_t) if ruta_t else None
                 if not r:
-                    return self.responder({"error": "sin portada"}, 404)
+                    return self.responder({"error": "no cover"}, 404)
                 return self.responder(r[0], tipo=r[1])
             if u.path.startswith("/api/tapa_local/"):
                 r = tapa_de_archivo(ruta_de_id(u.path.split("/")[3]))
                 if not r:
-                    return self.responder({"error": "sin portada"}, 404)
+                    return self.responder({"error": "no cover"}, 404)
                 return self.responder(r[0], tipo=r[1])
             if u.path.startswith("/api/lector/"):
                 return self.responder(info_lector(u.path.split("/")[3]))
@@ -2675,7 +2675,7 @@ class Local(BaseHTTPRequestHandler):
                 ruta = ruta_de_id(u.path.split("/")[2])
                 ext = tipo_real(ruta)
                 if ext not in ("pdf", "txt", "imagen", "html", "fb2"):
-                    return self.responder({"error": "formato no soportado"}, 415)
+                    return self.responder({"error": "unsupported format"}, 415)
                 with open(ruta, "rb") as fh:
                     datos = fh.read()
                 if ext == "fb2":
@@ -2700,7 +2700,7 @@ class Local(BaseHTTPRequestHandler):
                 datos, tipo = parte_de_libro(i, urllib.parse.unquote(interno),
                                              float((q.get("t") or ["100"])[0]), (q.get("o") or ["0"])[0] == "1")
                 if datos is None:
-                    return self.responder({"error": "no está en el libro"}, 404)
+                    return self.responder({"error": "not in the book"}, 404)
                 self.send_response(200)
                 self.send_header("Content-Type", tipo)
                 self.send_header("Content-Length", str(len(datos)))
@@ -2714,7 +2714,7 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/background":
                 puede = _puede_fondo()
                 return self.responder({"available": puede, "hidden": PROCESO["fondo"], "autostart": puede and arranca_solo()})
-            self.responder({"error": "ruta desconocida"}, 404)
+            self.responder({"error": "unknown route"}, 404)
         except Exception as e:  # noqa: BLE001
             self.responder({"error": str(e)}, 502 if isinstance(e, RuntimeError) else 500)
 
@@ -2723,7 +2723,7 @@ class Local(BaseHTTPRequestHandler):
         if not self.autorizado():
             return
         if self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
-            return self.responder({"error": "petición de otra página"}, 403)  # otra web abierta no puede manejar tu programa
+            return self.responder({"error": "request from another page"}, 403)  # another open site can't control your program
         u = urllib.parse.urlparse(self.path)
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -2759,7 +2759,7 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(reglas)
             if u.path == "/api/background":  # {"autostart": true/false} | {"action": "hide" | "quit"}
                 if not _puede_fondo():
-                    raise RuntimeError("Solo en Windows y abierto en tu propia computadora.")
+                    raise RuntimeError("Only on Windows and open on your own computer.")
                 if "autostart" in b:
                     arranca_solo(bool(b["autostart"]))
                 if b.get("action") == "hide" and not PROCESO["fondo"]:
@@ -2772,7 +2772,7 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(install_update())
             if u.path == "/api/config":
                 c = config()
-                # Accept legacy Spanish config keys in request bodies.
+                # Accept legacy config key aliases in request bodies.
                 for legacy, english in CONFIG_ALIASES.items():
                     if legacy in b and english not in b:
                         b[english] = b[legacy]
@@ -2837,13 +2837,13 @@ class Local(BaseHTTPRequestHandler):
                     cs = [x for x in cs if x != c]
                 else:
                     if not os.path.isdir(c):
-                        raise RuntimeError(f"No existe la carpeta {c}")
+                        raise RuntimeError(f"Folder doesn't exist: {c}")
                     if c not in cs:
                         cs.append(c)
                 guardar_json("carpetas.json", cs)
                 return self.responder({"carpetas": cs})
             if u.path == "/api/renombrar":
-                TAREA.empezar("Nombres legibles", lambda t: renombrar_todo(t.escribir))
+                TAREA.empezar("Readable names", lambda t: renombrar_todo(t.escribir))
                 return self.responder({"ok": True})
             if u.path == "/api/abrir":
                 abrir_archivo(str(b.get("ruta") or ""), bool(b.get("carpeta")))
@@ -2857,7 +2857,7 @@ class Local(BaseHTTPRequestHandler):
                     for h in list(m.trabajos):
                         carpeta = m.quitar(str(h).lower())
                         quitados += 1
-                        if carpeta and os.path.isdir(carpeta):  # los libros se quedan: que sigan en «Mis libros»
+                        if carpeta and os.path.isdir(carpeta):  # the books stay: keep them in "My books"
                             p = os.path.normpath(carpeta)
                             if p not in conocidas:
                                 cs.append(p)
@@ -2868,7 +2868,7 @@ class Local(BaseHTTPRequestHandler):
                     return self.responder({"ok": True, "quitados": quitados})
                 carpeta = motor().quitar(str(b.get("btih") or "").lower())
                 _MIS_PIEZAS["t"] = 0
-                if carpeta and os.path.isdir(carpeta):  # los libros se quedan: que sigan en «Mis libros»
+                if carpeta and os.path.isdir(carpeta):  # the books stay: keep them in "My books"
                     cs = leer_json("carpetas.json", [])
                     if os.path.normpath(carpeta) not in [os.path.normpath(x) for x in cs]:
                         guardar_json("carpetas.json", cs + [os.path.normpath(carpeta)])
@@ -2879,7 +2879,7 @@ class Local(BaseHTTPRequestHandler):
             if u.path in ("/api/catalogo/comprobar", "/api/catalog/check", "/api/catalog/refresh"):
                 m = catalogo_manager()
                 if m.busy:
-                    return self.responder({"ok": False, "checking": True, "error": "ya comprobando"})
+                    return self.responder({"ok": False, "checking": True, "error": "already checking"})
                 threading.Thread(target=_sin_error, args=(m.refresh, True), daemon=True).start()
                 return self.responder({"ok": True, "checking": True})
             if u.path == "/api/catalogo/confiar":
@@ -2927,16 +2927,16 @@ class Local(BaseHTTPRequestHandler):
                             for p in ct.load_trusted_publishers(config(), DATOS))
                 return self.responder({"ok": True, "removed": removed, "still_trusted": still})
             if u.path == "/api/plan":
-                TAREA.empezar("Calcular plan", lambda t: tarea_plan(t, bool(b.get("contenedores"))))
+                TAREA.empezar("Calculate plan", lambda t: tarea_plan(t, bool(b.get("contenedores"))))
                 return self.responder({"ok": True})
             if u.path in ("/api/descargar_libro", "/api/download-book"):
                 md5 = str(b.get("md5") or "").strip().lower()
                 if not re.fullmatch(r"[0-9a-f]{32}", md5):
-                    raise ValueError("md5 inválido")
-                TAREA.empezar("Descargar libro", lambda t: tarea_descargar_libro(t, md5))
-                return self.responder({"ok": True, "tarea": "Descargar libro", "md5": md5})
+                    raise ValueError("invalid md5")
+                TAREA.empezar("Download book", lambda t: tarea_descargar_libro(t, md5))
+                return self.responder({"ok": True, "tarea": "Download book", "md5": md5})
             if u.path == "/api/descargar":
-                nombre = "Descargar libros"
+                nombre = "Download books"
                 n = int(b.get("max_torrents") or 0)
 
                 def enviar(t):
@@ -2952,28 +2952,28 @@ class Local(BaseHTTPRequestHandler):
                 TAREA.empezar(nombre, enviar)
                 return self.responder({"ok": True, "tarea": nombre})
             if u.path == "/api/donar":
-                TAREA.empezar("Donar espacio", lambda t: tarea_donar(t, float(b.get("gb") or 0), auto=bool(b.get("auto"))))
+                TAREA.empezar("Donate space", lambda t: tarea_donar(t, float(b.get("gb") or 0), auto=bool(b.get("auto"))))
                 return self.responder({"ok": True})
             if u.path == "/api/sembrar":
                 return self.responder(sembrar_completo(b.get("magnet") or "", b.get("btih") or ""))
             if u.path == "/api/inventario":
-                TAREA.empezar("Inventario", lambda t: tarea_inventario(t, b.get("carpeta", "")))
+                TAREA.empezar("Inventory", lambda t: tarea_inventario(t, b.get("carpeta", "")))
                 return self.responder({"ok": True})
             if u.path == "/api/tarea/parar":
                 TAREA.parar.set()
                 return self.responder({"ok": True})
-            self.responder({"error": "ruta desconocida"}, 404)
+            self.responder({"error": "unknown route"}, 404)
         except Exception as e:  # noqa: BLE001
             self.responder({"error": str(e)}, 400 if isinstance(e, (ValueError, KeyError)) else 500)
 
 
-# ---------------------------------------------------------------- segundo plano y arranque con Windows
+# ---------------------------------------------------------------- background and Windows startup
 CLAVE_ARRANQUE = os.environ.get("UNBURNED_RUN_KEY") or r"Software\Microsoft\Windows\CurrentVersion\Run"
 PROCESO = {"srv": None, "puerto": 8765, "fondo": False, "local": False}
 
 
 def _orden_fondo():
-    """Cómo se abre este mismo programa sin ventana ni navegador."""
+    """How this same program opens without a window or browser."""
     yo = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, os.path.abspath(__file__)]
     return yo + ["--background"] + (["--port", str(PROCESO["puerto"])] if PROCESO["puerto"] != 8765 else [])
 
@@ -2983,7 +2983,7 @@ def _puede_fondo():
 
 
 def arranca_solo(poner=None):
-    """¿Se abre al iniciar sesión en Windows? Con poner=True/False lo cambia (solo para tu usuario, sin permisos)."""
+    """Does it open when signing in to Windows? With poner=True/False it changes it (only for your user, no admin rights)."""
     import subprocess
     import winreg
     with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, CLAVE_ARRANQUE, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
@@ -2999,16 +2999,16 @@ def arranca_solo(poner=None):
 
 
 def abrir_en_fondo():
-    """Otra copia del programa, sin ventana. Si este ya está abierto, la otra espera a que cierre."""
+    """Another copy of the program, without a window. If this one is already open, the other waits for it to close."""
     import subprocess
-    # PYINSTALLER_RESET_ENVIRONMENT: que la copia del .exe use su propia carpeta temporal y no la de este
+    # PYINSTALLER_RESET_ENVIRONMENT: so the .exe copy uses its own temp folder, not this one's
     subprocess.Popen(_orden_fondo() + ["--detached"], cwd=CASA, env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"),
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=subprocess.CREATE_NO_WINDOW)
 
 
 def terminar():
-    threading.Timer(0.5, PROCESO["srv"].shutdown).start()  # da tiempo a responder a la página
+    threading.Timer(0.5, PROCESO["srv"].shutdown).start()  # gives the page time to respond
 
 
 # ------------------------------------------------------------------------------------------- updates
@@ -3122,7 +3122,7 @@ def _remove_old_exe():
 
 
 def _ya_abierto(puerto):
-    """¿Hay ya una copia atendiendo? En Windows dos programas pueden abrir el mismo puerto sin que dé error."""
+    """Is a copy already serving? On Windows two programs can bind the same port without an error."""
     with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", puerto), 1):
         return True
     return False
@@ -3132,44 +3132,44 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
     fa.salida_utf8()
     os.makedirs(DATOS, exist_ok=True)
     if host not in ("127.0.0.1", "localhost", "::1") and not ACCESO["clave"]:
-        sys.exit("Para abrir Unburned a otras máquinas pon usuario y contraseña (--usuario/--clave o "
-                 "UNBURNED_USUARIO/UNBURNED_CLAVE): cualquiera podría manejar tu Unburned.")
+        sys.exit("To open Unburned to other machines, set a username and password (--user/--password or "
+                 "UNBURNED_USUARIO/UNBURNED_CLAVE): anyone could control your Unburned.")
     url = f"http://127.0.0.1:{puerto}/"
     limite = time.time() + (90 if updated else 40 if fondo else 0)
     while True:
         try:
             if _ya_abierto(puerto):
-                raise OSError("ya abierto")
+                raise OSError("already open")
             srv = ThreadingHTTPServer((host, puerto), Local)
             break
         except OSError:
-            if time.time() < limite:  # la copia con ventana todavía está cerrando
+            if time.time() < limite:  # the windowed copy is still closing
                 time.sleep(0.5)
                 continue
-            # Ya está abierto (doble clic otra vez): solo abrimos el navegador.
-            print(f"Unburned ya estaba abierto en {url}")
+            # Already open (double-click again): just open the browser.
+            print(f"Unburned was already open at {url}")
             if abrir:
                 webbrowser.open(url)
             return
     srv.daemon_threads = True
     PROCESO.update(srv=srv, puerto=puerto, fondo=fondo, local=host in ("127.0.0.1", "localhost", "::1"))
     if os.path.exists(os.path.join(ruta("piezas"), "piezas.json")):
-        # había libros por piezas: seguir bajándolos y compartiéndolos
+        # there were piece books: keep downloading and sharing them
         try:
             motor()
         except Exception as e:  # noqa: BLE001
-            print(f"Motor de piezas: {e}")
+            print(f"Piece engine: {e}")
     try:
         threading.Thread(target=catalogo_manager().loop, daemon=True).start()
     except Exception as e:  # noqa: BLE001
-        print(f"Catálogo: {e}")
+        print(f"Catalog: {e}")
     try:
         if comunidad_local() and cn._relays(config()):
             threading.Thread(target=cn.sync_loop, args=(DATOS, config), daemon=True).start()
     except Exception as e:  # noqa: BLE001
-        print(f"Comunidad: {e}")
+        print(f"Community: {e}")
     threading.Thread(target=_remove_old_exe, daemon=True).start()
-    print(f"Abierto en {url}  (cierra esta ventana para salir)")
+    print(f"Open at {url}  (close this window to exit)")
     if abrir:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     with contextlib.suppress(KeyboardInterrupt):
@@ -3179,16 +3179,23 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
 
 
 def main():
-    ap = argparse.ArgumentParser(description="The Unburned (proyecto independiente): elige y baja solo lo que quieres de los torrents públicos de libros")
-    ap.add_argument("--port", "--puerto", dest="puerto", type=int, default=8765)
-    ap.add_argument("--no-browser", "--no-abrir", dest="no_abrir", action="store_true")
-    ap.add_argument("--background", "--fondo", dest="fondo", action="store_true", help="Windows: sin ventana ni navegador")
+    ap = argparse.ArgumentParser(description="The Unburned (independent project): choose and download only what you want from public book torrents")
+    ap.add_argument("--port", dest="puerto", type=int, default=8765, metavar="PORT",
+                    help="Local port for the web interface (default: 8765)")
+    ap.add_argument("--puerto", dest="puerto", type=int, default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    ap.add_argument("--no-browser", dest="no_abrir", action="store_true",
+                    help="Do not open the browser automatically")
+    ap.add_argument("--no-abrir", dest="no_abrir", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    ap.add_argument("--background", dest="fondo", action="store_true", help="Windows: no window or browser")
+    ap.add_argument("--fondo", dest="fondo", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     ap.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--host", default=os.environ.get("UNBURNED_HOST", "127.0.0.1"),
-                    help="0.0.0.0 para usarlo desde otras máquinas (pide usuario y clave)")
-    ap.add_argument("--user", "--usuario", dest="usuario", default=None)
-    ap.add_argument("--password", "--clave", dest="clave", default=None)
+                    help="0.0.0.0 to use it from other machines (asks for username and password)")
+    ap.add_argument("--user", dest="usuario", default=None, metavar="USER")
+    ap.add_argument("--usuario", dest="usuario", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    ap.add_argument("--password", dest="clave", default=None, metavar="PASSWORD")
+    ap.add_argument("--clave", dest="clave", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.clave is not None:
         ACCESO["usuario"], ACCESO["clave"] = a.usuario or "unburned", a.clave
@@ -3199,12 +3206,12 @@ def main():
     threading.Thread(target=_latidos, daemon=True).start()
     threading.Thread(target=_follow_plan, daemon=True).start()
     threading.Thread(target=_vigilar_donacion, daemon=True).start()
-    threading.Timer(4, lambda: _sin_error(lista_libros)).start()  # «Mis libros» lista antes de que entres
+    threading.Timer(4, lambda: _sin_error(lista_libros)).start()  # list "My books" before you go in
     iniciar(a.puerto, not (a.no_abrir or a.fondo), a.host, a.detached, a.updated)
 
 
 def _del_motor():
-    """Lo que compartes con el motor propio: [(btih, libros, bytes)]."""
+    """What you share with the built-in engine: [(btih, books, bytes)]."""
     m = _MOTOR["m"]
     return m.totales() if m else []
 
@@ -3215,7 +3222,7 @@ def _cuanto_comparto():
 
 
 def _mandar_verificados(inst):
-    """Anónimo (id de instalación, no tu apodo): «estos archivos están íntegros». Solo los nuevos."""
+    """Anonymous (install id, not your nickname): "these files are intact". Only new ones."""
     nuevos = sorted(set(_MIS.get("verificados") or ()) - set(leer_json("verificados_enviados.json", [])))
     for i in range(0, len(nuevos), 2000):
         comunidad("/api/c/verify", {"instalacion": inst, "md5s": nuevos[i:i + 2000]})
@@ -3225,13 +3232,13 @@ def _mandar_verificados(inst):
 def _sin_error(f, *a):
     try:
         return f(*a)
-    except Exception:  # noqa: BLE001 (en segundo plano: que nunca tumbe nada)
+    except Exception:  # noqa: BLE001 (in the background: never crash anything)
         return None
 
 
 def subir_tapa(md5):
-    """Si el catálogo no tiene portada de un libro que tienes, le manda la que trae el propio archivo.
-    Solo la imagen y el md5, sin ningún dato tuyo. Solo si encendiste share_stats."""
+    """If the catalog has no cover for a book you have, it sends the one the file itself carries.
+    Only the image and md5, no personal data. Only if you turned on share_stats."""
     import base64
     md5 = (md5 or "").lower()
     ruta_l = (_MIS.get("con_tapa") or {}).get(md5)
@@ -3243,18 +3250,18 @@ def subir_tapa(md5):
     res = remoto("/api/cover-upload", {"md5": md5, "imagen": base64.b64encode(r[0]).decode()}, timeout=60).get("resultado")
     cache = os.path.join(ruta("portadas"), "md5_" + md5)
     if res == "guardada" and os.path.exists(cache) and not os.path.getsize(cache):
-        os.remove(cache)  # la próxima vez se pide otra vez al servidor, que ya la tiene
+        os.remove(cache)  # next time it's requested from the server again, which now has it
     return res
 
 
 def _mandar_portadas():
-    """Poco a poco (40 por vuelta): portadas que el catálogo no tiene, sacadas de tus libros."""
+    """Little by little (40 per round): covers the catalog lacks, taken from your books."""
     if not (config().get("server") or "").strip():
         return
     hechas = set(leer_json("portadas_enviadas.json", []))
     pendientes = [m for m in (_MIS.get("con_tapa") or {}) if m not in hechas][:40]
     for m in pendientes:
-        if portada_servidor(m) is None:  # el servidor no la tiene (y ya la buscó en internet)
+        if portada_servidor(m) is None:  # the server doesn't have it (and already searched the web)
             try:
                 subir_tapa(m)
             except RuntimeError:
@@ -3265,7 +3272,7 @@ def _mandar_portadas():
 
 
 def _latido_guardian():
-    """Solo si tienes apodo y activaste «mostrarme en el ranking»: qué torrents compartes (infohash y bytes)."""
+    """Only if you have a nickname and turned on "show me on the ranking": which torrents you share (infohash and bytes)."""
     if not _token_comunidad() or not comunidad("/api/c/me").get("ranking"):
         return
     ts = [{"hash": h, "completed": n} for h, _, n in _del_motor()]
@@ -3274,7 +3281,7 @@ def _latido_guardian():
 
 
 def _latidos():
-    """Latido anónimo para que el proyecto sepa cuánta gente comparte y cuánto. Solo si lo encendiste (share_stats)."""
+    """Anonymous heartbeat so the project knows how many people share and how much. Only if you turned it on (share_stats)."""
     import secrets
     time.sleep(120)
     while True:
@@ -3284,15 +3291,15 @@ def _latidos():
                 if not inst.get("id"):
                     inst = {"id": secrets.token_hex(16)}
                     guardar_json("instalacion.json", inst)
-                # cada aviso por su lado: si uno falla, los demás igual se mandan
+                # each notice on its own: if one fails, the others are still sent
                 _sin_error(lambda: remoto("/api/heartbeat", dict(_cuanto_comparto(), id=inst["id"], version=VERSION), timeout=30))
                 _mandar_verificados(inst["id"])
                 _mandar_portadas()
                 _sin_error(_avisar_bloques, inst["id"])
                 _sin_error(_avisar_piezas, inst["id"])
             if config().get("readable_names", True):
-                _sin_error(renombrar_motor, _log_motor)  # los que se quedaron sin nombre por no haber conexión
-        except Exception:  # noqa: BLE001  sin red: se intenta en el próximo
+                _sin_error(renombrar_motor, _log_motor)  # the ones left unnamed due to no connection
+        except Exception:  # noqa: BLE001  no network: try again next time
             pass
         with contextlib.suppress(Exception):
             _latido_guardian()

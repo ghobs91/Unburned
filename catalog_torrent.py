@@ -848,7 +848,7 @@ class SnapshotCatalog:
 
     def _connect_shard(self, path):
         con = _open_shard(path)
-        import unburned_nucleo as fa
+        import unburned_core as fa
         con.create_function("unorm", 1, lambda s: fa.norm("" if s is None else str(s)))
         con.create_function("gtext", 6, lambda *xs: fa.norm(" ".join("" if x is None else str(x) for x in xs)))
         return con
@@ -1339,7 +1339,7 @@ class SnapshotCatalog:
     def book(self, md5):
         row = self._find_row(md5)
         if not row:
-            return {"error": "no encontrado"}
+            return {"error": "not found"}
         return self._item(row, detail=True)
 
     def identify(self, claves):
@@ -1562,7 +1562,7 @@ class FederatedSnapshot:
                 item = got
                 break
         if item is None:
-            return {"error": "no encontrado"}
+            return {"error": "not found"}
         refs = self._torrents_all(md5)
         if refs:
             item["torrents"] = refs
@@ -1932,16 +1932,16 @@ def _md5_include_filter(rules):
 def build_local_plan(reglas, contenedores=False, piezas=False, skip=None, datos=None, cfg=None, snap=None):
     """Answer /api/plan from the active snapshot without any HTTP catalog server.
 
-    Produces the same plan shape unburned.py and unburned_nucleo.py consume. Piece ranges
+    Produces the same plan shape unburned.py and unburned_core.py consume. Piece ranges
     are used when the snapshot's torrents export includes them; otherwise torrents are
     planned as whole-file selections matched by md5/aacid.
     """
     import unburned as app
-    import unburned_nucleo as fa
+    import unburned_core as fa
     datos = datos or _datos_root()
     snap = snap or get_snapshot(datos, cfg)
     if snap is None:
-        raise RuntimeError("sin catálogo local activo")
+        raise RuntimeError("no active local catalog")
     rules = fa.Reglas(reglas, base=datos, permitir_archivos=False)
     skip = {str(x).lower() for x in (skip or [])}
     md5_only = _md5_include_filter(rules)
@@ -1966,7 +1966,7 @@ def build_local_plan(reglas, contenedores=False, piezas=False, skip=None, datos=
         size = int(row.get("tamano") or 0)
         archivos += 1
         bytes_ += size
-        gname = (row.get("colecciones") or "").split(",")[0].strip() or "Otros"
+        gname = (row.get("colecciones") or "").split(",")[0].strip() or "Others"
         g = groups.setdefault(gname, {"t": set(), "a": 0, "b": 0})
         g["a"] += 1
         g["b"] += size
@@ -2121,7 +2121,7 @@ def _es_coleccion_adulta(texto):
 
 def _fts_or(vals):
     """Build a permissive FTS5 MATCH expression (AND of prefix words, OR across values)."""
-    import unburned_nucleo as fa
+    import unburned_core as fa
     terms = []
     for val in vals:
         ws = [w for w in re.findall(r"[a-z0-9]+", fa.norm(str(val))) if w]
@@ -2132,7 +2132,7 @@ def _fts_or(vals):
 
 def _donation_rule_sql(r):
     """Rough SQL prefilter for a rule; Python Regla still makes the final decision."""
-    import unburned_nucleo as fa
+    import unburned_core as fa
     if not isinstance(r, dict):
         return None
     clauses, params = [], []
@@ -2438,12 +2438,12 @@ def local_donate(reglas, bytes_presupuesto, tengo=None, datos=None, cfg=None, sn
     hashes that already failed. Both are optional and leave the default picker unchanged.
     """
     import unburned as app
-    import unburned_nucleo as fa
+    import unburned_core as fa
     datos = datos or _datos_root()
     cfg = cfg if cfg is not None else app.config()
     snap = snap or get_snapshot(datos, cfg)
     if snap is None:
-        raise RuntimeError("sin catálogo local activo")
+        raise RuntimeError("no active local catalog")
     reglas = reglas or {}
     auto_adult = bool(reglas.get("excluir_adultos"))
     if auto:
@@ -2834,7 +2834,7 @@ class CatalogManager:
         """
         cfg = self._cfg()
         if (cfg_get(cfg, "catalog_source") or "nostr") == "http":
-            return {"ok": False, "error": "fuente configurada: solo HTTP",
+            return {"ok": False, "error": "configured source: HTTP only",
                     "discovered": list(self.discovered_publishers)}
         pubs = load_trusted_publishers(cfg, self.datos)
         relays = self._effective_relays(cfg, pubs, self.registry())
@@ -2954,13 +2954,13 @@ class CatalogManager:
                 if info.get("infohash") and ih.lower() == info["infohash"].lower():
                     torrent_bytes = raw
         except Exception as exc:  # noqa: BLE001
-            self.log(f"Catálogo: no pude reconstruir el torrent para sembrar: {exc}")
+            self.log(f"Catalog: couldn't rebuild the torrent to seed: {exc}")
         try:
             m.agregar_catalogo(info.get("infohash"), info.get("magnet"),
                                os.path.dirname(os.path.normpath(path)), info.get("bundle_name") or os.path.basename(path),
                                torrent_bytes=torrent_bytes, archivos=archivos)
         except Exception as exc:  # noqa: BLE001
-            self.log(f"Catálogo: no pude sembrar {info.get('bundle')}: {exc}")
+            self.log(f"Catalog: couldn't seed {info.get('bundle')}: {exc}")
 
     def _download_torrent(self, announcement, dest_root, timeout, wanted_shards=None):
         m = self.motor_fn(True)
@@ -3250,13 +3250,13 @@ class CatalogManager:
         try:
             cfg = self._cfg()
             if (cfg_get(cfg, "catalog_source") or "nostr") == "http":
-                return {"ok": False, "error": "fuente configurada: solo HTTP"}
+                return {"ok": False, "error": "configured source: HTTP only"}
             sources = bootstrap_sources(cfg, self.datos)
             if not sources:
-                return {"ok": False, "error": "sin fuentes de arranque"}
+                return {"ok": False, "error": "no bootstrap sources"}
             best, errors = self._bootstrap_candidates(sources)
             if not best:
-                return {"ok": False, "error": errors[0] if errors else "sin snapshots válidos",
+                return {"ok": False, "error": errors[0] if errors else "no valid snapshots",
                         "errors": errors}
             reg = self.registry()
             reg.setdefault("publishers", {})
@@ -3291,10 +3291,10 @@ class CatalogManager:
                 seq = int(manifest["sequence"])
                 if state.get("sequence") is not None:
                     if seq < int(state["sequence"]):
-                        errors.append(f"{pub['label']}: secuencia {seq} anterior a {state['sequence']}")
+                        errors.append(f"{pub['label']}: sequence {seq} earlier than {state['sequence']}")
                         continue
                     if seq == int(state["sequence"]) and digest != state.get("manifest_sha256"):
-                        errors.append(f"{pub['label']}: manifiesto en conflicto para la secuencia {seq}")
+                        errors.append(f"{pub['label']}: conflicting manifest for sequence {seq}")
                         continue
                     if seq == int(state["sequence"]) and state.get("manifest_sha256") == digest:
                         path = state.get("bundle") or bdir
@@ -3327,9 +3327,9 @@ class CatalogManager:
                     m = self.motor_fn(True)
                     self._seed_bundle(m, new_state)
                 except Exception as exc:  # noqa: BLE001
-                    self.log(f"Catálogo: arranque sin siembra inmediata: {exc}")
+                    self.log(f"Catalog: startup without immediate seeding: {exc}")
             if not activated:
-                return {"ok": False, "error": errors[0] if errors else "snapshot ya aceptado",
+                return {"ok": False, "error": errors[0] if errors else "snapshot already accepted",
                         "errors": errors}
             reg = self.registry()
             pubs_state = reg.get("publishers") or {}
@@ -3352,7 +3352,7 @@ class CatalogManager:
     def refresh(self, force=False):
         with self.lock:
             if self.busy:
-                return {"ok": False, "error": "ya comprobando"}
+                return {"ok": False, "error": "already checking"}
             self.busy = True
         try:
             cfg = self._cfg()
@@ -3436,16 +3436,16 @@ class CatalogManager:
     def _refresh_inner(self, cfg):
         pubs = load_trusted_publishers(cfg, self.datos)
         if (cfg_get(cfg, "catalog_source") or "nostr") == "http":
-            return {"ok": False, "error": "fuente configurada: solo HTTP"}
+            return {"ok": False, "error": "configured source: HTTP only"}
         if not pubs:
             self.reconcile_trust()
-            return {"ok": False, "error": "sin editores de confianza"}
+            return {"ok": False, "error": "no trusted publishers"}
         # Drop actors that were removed from trust before merging fresh results.
         self.reconcile_trust()
         reg = self.registry()
         pub_state = reg.get("publishers") or {}
         relays, nip_errors, _nip_details = self._resolve_relays(cfg, pubs)
-        self.log(f"Catálogo: consultando {len(relays)} relay(s) Nostr…")
+        self.log(f"Catalog: querying {len(relays)} Nostr relay(s)…")
         relay_details = {}
         errors = list(nip_errors)
         try:
@@ -3481,7 +3481,7 @@ class CatalogManager:
                 if int(ann["sequence"]) < int(state["sequence"]) or (
                         int(ann["sequence"]) == int(state["sequence"]) and not same_manifest):
                     outdated_only = True
-                    last_error = "anuncio antiguo (rollback rechazado)"
+                    last_error = "old announcement (rollback rejected)"
                     ann = None
             if existing is not None and (ann is None or (
                     int(ann["sequence"]) == int(state.get("sequence")) and
@@ -3491,12 +3491,12 @@ class CatalogManager:
                 continue
             if not ann:
                 if existing is None:
-                    last_error = last_error or "sin anuncio en los relays"
+                    last_error = last_error or "no announcement on the relays"
                 else:
                     valid_pks.append(pk)
                 continue
             if ann["pubkey"] != pk:
-                last_error = "el anuncio no es del editor de confianza"
+                last_error = "the announcement is not from a trusted publisher"
                 if existing is not None:
                     valid_pks.append(pk)
                 continue
@@ -3579,8 +3579,8 @@ class CatalogManager:
                 else:
                     self._seed_bundle(m, info)
             except Exception as exc:  # noqa: BLE001
-                self.log(f"Catálogo: no pude sembrarlo: {exc}")
-            self.log(f"Catálogo activo: {pub['label']} secuencia {ann['sequence']} ({source})")
+                self.log(f"Catalog: couldn't seed it: {exc}")
+            self.log(f"Catalog active: {pub['label']} sequence {ann['sequence']} ({source})")
             valid_pks.append(pk)
             updated_pks.append(pk)
         # Preserve trust-list priority, regardless of which publisher updated today.
@@ -3610,8 +3610,8 @@ class CatalogManager:
             return result
         self.reconcile_trust()
         if outdated_only:
-            return {"ok": False, "error": "anuncio antiguo (rollback rechazado)", "relay_errors": errors}
-        return {"ok": False, "error": last_error or "ningún snapshot válido", "relay_errors": errors}
+            return {"ok": False, "error": "old announcement (rollback rejected)", "relay_errors": errors}
+        return {"ok": False, "error": last_error or "no valid snapshot", "relay_errors": errors}
 
     def loop(self):
         """Periodic refresh thread; never deletes a working catalog when refresh fails."""
@@ -3620,13 +3620,13 @@ class CatalogManager:
             boot = self.bootstrap()
             if boot.get("ok"):
                 for row in boot.get("activated") or []:
-                    self.log(f"Catálogo de arranque activo: {row.get('label')} secuencia {row.get('sequence')}")
+                    self.log(f"Catalog bootstrap active: {row.get('label')} sequence {row.get('sequence')}")
         except Exception as exc:  # noqa: BLE001 - local bootstrap is optional
-            self.log(f"Catálogo de arranque: {exc}")
+            self.log(f"Catalog bootstrap: {exc}")
         try:
             self.discover_publishers()
         except Exception as exc:  # noqa: BLE001 - discovery is optional
-            self.log(f"Catálogo: descubrimiento: {exc}")
+            self.log(f"Catalog: discovery: {exc}")
         self.ensure_seeding()
         while not self.stop_event.is_set():
             try:
@@ -3639,7 +3639,7 @@ class CatalogManager:
                     if due and not self.busy:
                         self.refresh()
             except Exception as exc:  # noqa: BLE001
-                self.log(f"Catálogo: {exc}")
+                self.log(f"Catalog: {exc}")
             self.stop_event.wait(30)
 
 
