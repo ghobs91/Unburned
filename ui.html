@@ -825,7 +825,8 @@ table.rayas tr:hover{background:var(--azul-claro)}
     <aside>
       <h4 data-t="buscar.orden">Ordenar</h4>
       <select id="orden">
-        <option value="relevancia" data-t="orden.relevancia">Más relevantes</option><option value="nuevos" data-t="orden.nuevos">Más nuevos</option>
+        <option value="relevancia" data-t="orden.relevancia">Más relevantes</option><option value="seeders" data-t="orden.seeders">Más seeders</option>
+        <option value="seeders_asc" data-t="orden.seeders_asc">Menos seeders</option><option value="nuevos" data-t="orden.nuevos">Más nuevos</option>
         <option value="antiguos" data-t="orden.antiguos">Más antiguos</option><option value="grandes" data-t="orden.grandes">Más grandes</option>
         <option value="pequenos" data-t="orden.pequenos">Más pequeños</option></select>
       <h4 data-t="buscar.vista">Mostrar</h4>
@@ -1160,7 +1161,7 @@ es: {
   "buscar.ph":"Título, autor, ISBN, DOI, editorial, saga…","buscar.boton":"Buscar","buscar.avanzada":"Búsqueda avanzada","buscar.orden":"Ordenar","buscar.vista":"Mostrar",
   "campo.autor":"Autor","campo.titulo":"Título","campo.serie":"Saga / edición","campo.editorial":"Editorial","campo.isbn":"ISBN o md5",
   "pest.todo":"Todo","pest.libros":"Libros","pest.articulos":"Artículos científicos","pest.comics":"Cómics y revistas",
-  "orden.relevancia":"Más relevantes","orden.nuevos":"Más nuevos","orden.antiguos":"Más antiguos","orden.grandes":"Más grandes","orden.pequenos":"Más pequeños",
+  "orden.relevancia":"Más relevantes","orden.seeders":"Más seeders","orden.seeders_asc":"Menos seeders","orden.nuevos":"Más nuevos","orden.antiguos":"Más antiguos","orden.grandes":"Más grandes","orden.pequenos":"Más pequeños",
   "vista.lista":"Lista","vista.tabla":"Tabla",
   "faceta.tipo":"Contenido","faceta.formato":"Formato","faceta.idioma":"Idioma",
   "buscar.inicio.t":"Busca en {n} archivos","buscar.inicio":"Libros, artículos, cómics, revistas… Marca lo que quieres y Unburned baja solo eso.",
@@ -1236,7 +1237,7 @@ en: {
   "buscar.ph":"Title, author, ISBN, DOI, publisher, series…","buscar.boton":"Search","buscar.avanzada":"Advanced search","buscar.orden":"Sort","buscar.vista":"Display",
   "campo.autor":"Author","campo.titulo":"Title","campo.serie":"Series / edition","campo.editorial":"Publisher","campo.isbn":"ISBN or md5",
   "pest.todo":"All","pest.libros":"Books","pest.articulos":"Journal articles","pest.comics":"Comics & magazines",
-  "orden.relevancia":"Most relevant","orden.nuevos":"Newest","orden.antiguos":"Oldest","orden.grandes":"Largest","orden.pequenos":"Smallest",
+  "orden.relevancia":"Most relevant","orden.seeders":"Most seeders","orden.seeders_asc":"Fewest seeders","orden.nuevos":"Newest","orden.antiguos":"Oldest","orden.grandes":"Largest","orden.pequenos":"Smallest",
   "vista.lista":"List","vista.tabla":"Table",
   "faceta.tipo":"Content","faceta.formato":"Format","faceta.idioma":"Language",
   "buscar.inicio.t":"Search {n} files","buscar.inicio":"Books, papers, comics, magazines… Mark what you want and Unburned downloads only that.",
@@ -1312,7 +1313,7 @@ pt: {
   "buscar.ph":"Título, autor, ISBN, DOI, editora, série…","buscar.boton":"Buscar","buscar.avanzada":"Busca avançada","buscar.orden":"Ordenar","buscar.vista":"Mostrar",
   "campo.autor":"Autor","campo.titulo":"Título","campo.serie":"Série / edição","campo.editorial":"Editora","campo.isbn":"ISBN ou md5",
   "pest.todo":"Tudo","pest.libros":"Livros","pest.articulos":"Artigos científicos","pest.comics":"Quadrinhos e revistas",
-  "orden.relevancia":"Mais relevantes","orden.nuevos":"Mais novos","orden.antiguos":"Mais antigos","orden.grandes":"Maiores","orden.pequenos":"Menores",
+  "orden.relevancia":"Mais relevantes","orden.seeders":"Mais seeders","orden.seeders_asc":"Menos seeders","orden.nuevos":"Mais novos","orden.antiguos":"Mais antigos","orden.grandes":"Maiores","orden.pequenos":"Menores",
   "vista.lista":"Lista","vista.tabla":"Tabela",
   "faceta.tipo":"Conteúdo","faceta.formato":"Formato","faceta.idioma":"Idioma",
   "buscar.inicio.t":"Busque em {n} arquivos","buscar.inicio":"Livros, artigos, quadrinhos, revistas… Marque o que quer e o Unburned baixa só isso.",
@@ -1522,9 +1523,9 @@ Object.assign(TXT.pt, {"mis.m.todo":"Por que eu tenho? (tudo)","mis.m.quiero":"O
 TXT.es["pie.gracias"] = "📚 <b>Gracias</b> a Anna's Archive, Library Genesis, Z-Library, Sci-Hub y a toda la gente que siembra: su trabajo y los datos que hicieron públicos hacen posible Unburned.";
 Object.assign(TXT.es, {"up.t": "Actualizaciones", "up.have": "Tienes la versión {v}.", "up.auto": "Avisarme cuando haya una versión nueva (solo se le pregunta al repositorio configurado, sin datos tuyos)", "up.off": "Las comprobaciones de actualización están desactivadas: no hay repositorio configurado.", "up.check": "Buscar ahora", "up.latest": "Ya tienes la más nueva.", "up.new": "Hay una versión nueva: {v} (tienes la {c}).", "up.go": "Actualizar", "up.page": "Ver qué cambia", "up.get": "Descargarla", "up.later": "Ahora no", "up.doing": "Actualizando… el programa se cierra y se abre solo. No cierres esta página.", "up.fail": "No se pudo actualizar: {e}", "up.slow": "Está tardando. Abre Unburned.exe otra vez y recarga esta página.", "up.busy": "Primero deja que termine la tarea de Descargar."});
 Object.assign(TXT.en, {"up.t": "Updates", "up.have": "You have version {v}.", "up.auto": "Tell me when there is a new version (it only asks the configured repository, with no data about you)", "up.off": "Update checks are off: no repository is configured.", "up.check": "Check now", "up.latest": "You have the latest version.", "up.new": "There is a new version: {v} (you have {c}).", "up.go": "Update", "up.page": "See what changes", "up.get": "Download it", "up.later": "Not now", "up.doing": "Updating… the app closes and opens again by itself. Keep this page open.", "up.fail": "Could not update: {e}", "up.slow": "It is taking long. Open Unburned.exe again and reload this page.", "up.busy": "Let the Download task finish first."});
-Object.assign(TXT.es, {"bus.seeders.n":"{n} seeders","bus.seeders.ayuda":"Seeders del torrent al que pertenece este libro (según los trackers). Más seeders suele significar una descarga más rápida y fiable."});
-Object.assign(TXT.en, {"bus.seeders.n":"{n} seeders","bus.seeders.ayuda":"Seeders on the torrent this book belongs to (from tracker scrape). More seeders usually means faster, more reliable downloads."});
-Object.assign(TXT.pt, {"bus.seeders.n":"{n} seeders","bus.seeders.ayuda":"Seeders do torrent ao qual este livro pertence (segundo os trackers). Mais seeders costuma significar downloads mais rápidos e confiáveis."});
+Object.assign(TXT.es, {"bus.seeders.l":"Seeders:","bus.seeders.n":"{n} seeders","bus.seeders.ayuda":"Seeders del torrent al que pertenece este libro (según los trackers). Más seeders suele significar una descarga más rápida y fiable."});
+Object.assign(TXT.en, {"bus.seeders.l":"Seeders:","bus.seeders.n":"{n} seeders","bus.seeders.ayuda":"Seeders on the torrent this book belongs to (from tracker scrape). More seeders usually means faster, more reliable downloads."});
+Object.assign(TXT.pt, {"bus.seeders.l":"Seeders:","bus.seeders.n":"{n} seeders","bus.seeders.ayuda":"Seeders do torrent ao qual este livro pertence (segundo os trackers). Mais seeders costuma significar downloads mais rápidos e confiáveis."});
 Object.assign(TXT.pt, {"up.t": "Atualizações", "up.have": "Você tem a versão {v}.", "up.auto": "Avisar quando houver uma versão nova (só pergunta ao repositório configurado, sem dados seus)", "up.off": "As verificações de atualização estão desativadas: nenhum repositório configurado.", "up.check": "Procurar agora", "up.latest": "Você já tem a mais nova.", "up.new": "Há uma versão nova: {v} (você tem a {c}).", "up.go": "Atualizar", "up.page": "Ver o que muda", "up.get": "Baixar", "up.later": "Agora não", "up.doing": "Atualizando… o programa fecha e abre sozinho. Não feche esta página.", "up.fail": "Não foi possível atualizar: {e}", "up.slow": "Está demorando. Abra o Unburned.exe de novo e recarregue esta página.", "up.busy": "Espere a tarefa de Baixar terminar."});
 TXT.es["mis.guardar"] = "Guardar en este equipo";
 TXT.en["mis.guardar"] = "Save to this device";
@@ -2547,8 +2548,7 @@ function tapa(l, enlace) {
   const falsa = `<div class="falsa" style="background:${colorTapa(l)}"><b>${esc(l.titulo || (l.extension || "").toUpperCase())}</b><i>${esc(l.autor || "")}</i></div>`;
   return enlace ? `<a class="tapa" href="${enlace}">${falsa}${img}</a>` : `<div class="tapa">${falsa}${img}</div>`;
 }
-function botones(l) {
-  if (!INFO.local) return "";
+function botonesHtml(l) {
   const md5 = l.md5 || "";
   const est = MARCAS[md5];
   const principal = est === "listo"
@@ -2556,8 +2556,12 @@ function botones(l) {
     : est === "bajando"
       ? `<button class="btn chico" disabled>⏳ ${esc(t("btn.bajando"))}</button>`
       : `<button class="btn chico pri" data-descargar="${esc(md5)}">⬇ ${esc(t("btn.descargar"))}</button>`;
-  return `<div class="acc">${principal}${l.autor ? `<div class="menu"><button class="btn chico" data-menu>⋯</button><div class="lista oculto">
-      <button data-regla="incluir" data-autor="${esc(l.autor)}">${esc(t("btn.sembrar_autor"))}</button></div></div>` : ""}</div>`;
+  return principal + (l.autor ? `<div class="menu"><button class="btn chico" data-menu>⋯</button><div class="lista oculto">
+      <button data-regla="incluir" data-autor="${esc(l.autor)}">${esc(t("btn.sembrar_autor"))}</button></div></div>` : "");
+}
+function botones(l) {
+  if (!INFO.local) return "";
+  return `<div class="acc" data-md5="${esc(l.md5 || "")}" data-autor="${esc(l.autor || "")}">${botonesHtml(l)}</div>`;
 }
 function chips(l) {
   if (!l.en_torrent) return `<span class="chip rojo">${esc(t("chip.no_torrent"))}</span>`;
@@ -2586,28 +2590,38 @@ function filaResultado(l) {
     ${l.autor ? `<div class="linea aut" data-buscar-autor="${esc(l.autor)}">👤 ${esc(l.autor)}</div>` : ""}
     ${l.editorial || l.edicion ? `<div class="linea">🏢 ${esc([l.editorial, l.edicion].filter(Boolean).join(", "))}</div>` : ""}
     </div>${l.descripcion ? `<div class="desc">${esc(l.descripcion)}</div>` : ""}
-    <div class="abajo">${filaAbajo(l)}${chips(l)}<span class="seed-ins" data-md5="${esc(l.md5 || "")}"></span><span class="comu-ins" data-md5="${esc(l.md5 || "")}"></span></div>
+    <div class="abajo">${filaAbajo(l)}${chips(l)}<span class="seed-ins" data-md5="${esc(l.md5 || "")}">${seedInsHtml(l.md5)}</span><span class="comu-ins" data-md5="${esc(l.md5 || "")}"></span></div>
   </div>${botones(l)}</div>`;
 }
 /* 🌱 seeders del torrent del que forma parte cada resultado */
+const SEEDERS = {};
 function chipSeeders(n) {
   const num = typeof n === "number" && n > 0 ? Math.round(n) : null;
   const a = num == null ? "?" : ayudaDe(num);
   const cls = a === "critico" ? "rojo" : a === "riesgo" ? "ambar" : a === "bien" ? "verde" : "";
-  const txt = num == null ? "🌱 ?" : "🌱 " + miles(num);
+  const txt = "🌱 " + t("bus.seeders.l") + " " + (num == null ? "?" : miles(num));
   const tip = (num == null ? t("sem.ayuda.?") : t("bus.seeders.n", {n: miles(num)})) + " · " + t("bus.seeders.ayuda");
   return `<span class="chip ${cls}" title="${esc(tip)}">${esc(txt)}</span>`;
 }
+function seedInsHtml(md5) {
+  if (!Object.prototype.hasOwnProperty.call(SEEDERS, md5)) return "";
+  const x = SEEDERS[md5];
+  return x ? chipSeeders(x.seeders) : "";
+}
 async function insigniasSeeders() {
   if (!INFO.local) return;
-  const els = [...document.querySelectorAll(".seed-ins[data-md5]:empty")].filter(e => /^[0-9a-f]{32}$/.test(e.dataset.md5));
+  const els = [...document.querySelectorAll(".seed-ins[data-md5]")].filter(e => /^[0-9a-f]{32}$/.test(e.dataset.md5));
   if (!els.length) return;
-  const md5s = [...new Set(els.map(e => e.dataset.md5))].slice(0, 60);
-  let d; try { d = await api("/api/seeders?md5=" + encodeURIComponent(md5s.join(","))); } catch (_) { return; }
   for (const e of els) {
-    if (!e.isConnected) continue;
-    const x = d[e.dataset.md5]; if (!x) continue;
-    e.innerHTML = chipSeeders(x.seeders);
+    if (e.dataset.md5 in SEEDERS) e.innerHTML = seedInsHtml(e.dataset.md5);
+  }
+  const md5s = [...new Set(els.map(e => e.dataset.md5).filter(m => !(m in SEEDERS)))].slice(0, 60);
+  if (!md5s.length) return;
+  let d; try { d = await api("/api/seeders?md5=" + encodeURIComponent(md5s.join(","))); } catch (_) { return; }
+  for (const m of md5s) SEEDERS[m] = d[m] || null;
+  for (const e of els) {
+    if (!e.isConnected || !(e.dataset.md5 in SEEDERS)) continue;
+    e.innerHTML = seedInsHtml(e.dataset.md5);
   }
 }
 /* ✔ verificado / ⚠ reportes / 💬 comentarios de la comunidad, en las listas de resultados */
@@ -2629,7 +2643,7 @@ function tablaResultados(ls) {
     ${ls.map(l => {
       const f = fuentesPortada(l);
       return `<tr><td><div class="mini" style="background:${colorTapa(l)}">${f.length ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(f[0])}" data-resto="${esc(JSON.stringify(f.slice(1)))}" onerror="siguientePortada(this)">` : ""}</div></td>
-      <td title="${esc(l.titulo)}"><a href="#book/${l.md5}">${esc(l.titulo || t("sin_titulo"))}</a>${chips(l)}<span class="seed-ins" data-md5="${esc(l.md5 || "")}"></span></td><td title="${esc(l.autor)}">${esc(l.autor)}</td>
+      <td title="${esc(l.titulo)}"><a href="#book/${l.md5}">${esc(l.titulo || t("sin_titulo"))}</a>${chips(l)}<span class="seed-ins" data-md5="${esc(l.md5 || "")}">${seedInsHtml(l.md5)}</span></td><td title="${esc(l.autor)}">${esc(l.autor)}</td>
       <td title="${esc(l.editorial)}">${esc(l.editorial)}</td><td>${esc(l.anio)}</td><td>${esc(l.idiomas)}</td><td>${esc((l.extension || "").toUpperCase())}</td>
       <td class="num">${l.tamano ? humano(l.tamano) : ""}</td><td>${esc(nombreTipo(l.tipo))}</td><td>${botones(l).replace('class="acc"', 'class="acc" style="flex-direction:row"')}</td></tr>`;
     }).join("")}</tbody></table>`;
@@ -2686,8 +2700,9 @@ document.addEventListener("click", async e => {
 });
 function repintarBotones() {
   if (!ultimaBusqueda) return;
-  const enLista = !!$("#resultados").querySelector("[data-descargar],[data-bajando],a[href='#library']");
-  if (enLista) { pintarResultados(); return; }
+  document.querySelectorAll("#resultados .acc[data-md5]").forEach(acc => {
+    acc.innerHTML = botonesHtml({md5: acc.dataset.md5, autor: acc.dataset.autor});
+  });
 }
 
 /* ================================================================ ficha */

@@ -2607,7 +2607,48 @@ def local_response(camino, cuerpo=None, datos=None, cfg=None):
         return snap.info()
     if path in ("/api/search", "/api/buscar"):
         q = camino.split("?", 1)[1] if "?" in camino else ""
-        return snap.search(q)
+        qs = urllib.parse.parse_qs(q)
+        orden = (qs.get("orden") or [""])[0].lower()
+        if orden not in ("seeders", "seeders_asc", "semillas", "semillas_asc"):
+            return snap.search(q)
+        try:
+            page = max(1, int((qs.get("pagina") or ["1"])[0]))
+        except ValueError:
+            page = 1
+        try:
+            per = max(1, min(200, int((qs.get("por_pagina") or ["25"])[0])))
+        except ValueError:
+            per = 25
+        desc = not orden.endswith("_asc")
+        wide = dict(qs)
+        wide["pagina"] = ["1"]
+        wide["por_pagina"] = ["200"]
+        wide_q = urllib.parse.urlencode({k: v[-1] for k, v in wide.items() if v})
+        r = snap.search(wide_q)
+        total = int(r.get("total") or 0)
+        candidates = list(r.get("resultados") or [])
+        start = (page - 1) * per
+        paginate_after = total <= len(candidates)
+        if paginate_after:
+            sortable = candidates
+        else:
+            sortable = candidates[start:start + per]
+            if not sortable:
+                r = snap.search(q)
+                sortable = list(r.get("resultados") or [])
+        if sortable:
+            counts = seeders_for_md5s([str(x.get("md5") or "").lower() for x in sortable],
+                                      datos=datos, cfg=cfg, snap=snap)
+            def skey(x):
+                md5 = str(x.get("md5") or "").lower()
+                ent = counts.get(md5)
+                n = ent.get("seeders") if ent else None
+                return (n is None, -(n or 0) if desc else (n or 0), md5)
+            sortable.sort(key=skey)
+        r["resultados"] = sortable[start:start + per] if paginate_after else sortable
+        r["pagina"] = page
+        r["por_pagina"] = per
+        return r
     if path.startswith("/api/book/") or path.startswith("/api/libro/"):
         md5 = path.rstrip("/").rsplit("/", 1)[-1]
         item = snap.book(md5)
