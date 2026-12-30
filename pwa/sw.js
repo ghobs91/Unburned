@@ -2,10 +2,11 @@
  * Offline shell only: the interface opens without a connection, while the API and
  * every file request stay live (never cached) so data is never stale or shared by mistake.
  */
-const CACHE = "unburned-shell-v1";
+const CACHE = "unburned-shell-v2";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
+  "/manifest-dark.webmanifest",
   "/pwa/icon-192.png",
   "/pwa/icon-512.png",
   "/pwa/icon-maskable-512.png",
@@ -54,7 +55,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Static PWA assets: stale-while-revalidate.
-  if (url.pathname === "/manifest.webmanifest" || url.pathname.startsWith("/pwa/")) {
+  if (url.pathname === "/manifest.webmanifest" || url.pathname === "/manifest-dark.webmanifest" || url.pathname.startsWith("/pwa/")) {
     event.respondWith(
       caches.match(req).then((hit) => {
         const net = fetch(req)

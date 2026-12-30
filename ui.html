@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Unburned">
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" id="manifest-pwa" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/pwa/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/pwa/icon-192.png">
@@ -3844,6 +3844,8 @@ function aplicarTema() {
   const oscuro = TEMA === "oscuro" || (TEMA === "auto" && mqOscuro.matches);
   document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
   const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = oscuro ? "#070b16" : "#eef2fa";
+  const manif = document.getElementById("manifest-pwa");
+  if (manif) { const href = oscuro ? "/manifest-dark.webmanifest" : "/manifest.webmanifest"; if (manif.getAttribute("href") !== href) manif.setAttribute("href", href); }
   $("#tema").textContent = TEMA === "auto" ? "◐" : oscuro ? "🌙" : "☀";
   $("#tema").title = t("tema.etiqueta") + " · " + {auto: "Auto", oscuro: "🌙", claro: "☀"}[TEMA];
 }

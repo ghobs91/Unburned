@@ -2245,6 +2245,7 @@ CSP_LIBRO = "default-src 'self' data:; script-src 'none'; object-src 'none'; sty
 PWA_DIR = os.path.join(AQUI, "pwa")
 PWA_FICHEROS = {
     "manifest.webmanifest": "application/manifest+json; charset=utf-8",
+    "manifest-dark.webmanifest": "application/manifest+json; charset=utf-8",
     "sw.js": "text/javascript; charset=utf-8",
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
@@ -2252,7 +2253,11 @@ PWA_FICHEROS = {
     "apple-touch-icon.png": "image/png",
     "favicon-32.png": "image/png",
 }
-PWA_RUTAS = {"/manifest.webmanifest": "manifest.webmanifest", "/sw.js": "sw.js"}
+PWA_RUTAS = {
+    "/manifest.webmanifest": "manifest.webmanifest",
+    "/manifest-dark.webmanifest": "manifest-dark.webmanifest",
+    "/sw.js": "sw.js",
+}
 
 
 def ruta_de_id(i):
@@ -2467,7 +2472,7 @@ class Local(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         if nombre == "sw.js":
             self.send_header("Service-Worker-Allowed", "/")
-        self.send_header("Cache-Control", "no-cache" if nombre in ("sw.js", "manifest.webmanifest") else "private, max-age=86400")
+        self.send_header("Cache-Control", "no-cache" if nombre in ("sw.js", "manifest.webmanifest", "manifest-dark.webmanifest") else "private, max-age=86400")
         self.end_headers()
         self.wfile.write(datos)
 
