@@ -2240,6 +2240,20 @@ IMAGENES = ("jpg", "jpeg", "png", "gif", "webp")
 # Lo que viene dentro de un libro no puede ejecutar nada en esta página.
 CSP_LIBRO = "default-src 'self' data:; script-src 'none'; object-src 'none'; style-src 'self' 'unsafe-inline' data:; img-src 'self' data:; font-src 'self' data:"
 
+# PWA: manifest, service worker and icons live in ./pwa and are served from the root so the
+# service worker controls the whole app. Only these names are ever served.
+PWA_DIR = os.path.join(AQUI, "pwa")
+PWA_FICHEROS = {
+    "manifest.webmanifest": "application/manifest+json; charset=utf-8",
+    "sw.js": "text/javascript; charset=utf-8",
+    "icon-192.png": "image/png",
+    "icon-512.png": "image/png",
+    "icon-maskable-512.png": "image/png",
+    "apple-touch-icon.png": "image/png",
+    "favicon-32.png": "image/png",
+}
+PWA_RUTAS = {"/manifest.webmanifest": "manifest.webmanifest", "/sw.js": "sw.js"}
+
 
 def ruta_de_id(i):
     if i not in _MIS.get("por_id", {}):
@@ -2438,6 +2452,25 @@ class Local(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(datos)
 
+    def pwa(self, camino):
+        """Manifest, service worker and icons (whitelist: nothing else is exposed)."""
+        nombre = PWA_RUTAS.get(camino) or camino[len("/pwa/"):]
+        tipo = PWA_FICHEROS.get(nombre)
+        ruta_pwa = os.path.join(PWA_DIR, nombre)
+        if not tipo or not os.path.isfile(ruta_pwa):
+            return self.responder({"error": "ruta desconocida"}, 404)
+        with open(ruta_pwa, "rb") as fh:
+            datos = fh.read()
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(datos)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if nombre == "sw.js":
+            self.send_header("Service-Worker-Allowed", "/")
+        self.send_header("Cache-Control", "no-cache" if nombre in ("sw.js", "manifest.webmanifest") else "private, max-age=86400")
+        self.end_headers()
+        self.wfile.write(datos)
+
     def autorizado(self):
         """Login básico del navegador, solo si se configuró usuario y clave."""
         if not ACCESO["clave"]:
@@ -2479,6 +2512,8 @@ class Local(BaseHTTPRequestHandler):
             if u.path in ("/", "/index.html"):
                 with open(os.path.join(AQUI, "ui.html"), "rb") as fh:
                     return self.responder(fh.read(), tipo="text/html; charset=utf-8")
+            if u.path in PWA_RUTAS or u.path.startswith("/pwa/"):
+                return self.pwa(u.path)
             if u.path == "/api/info":
                 try:
                     info = remoto("/api/info", timeout=15)
