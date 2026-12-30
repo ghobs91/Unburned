@@ -765,6 +765,7 @@ class SnapshotCatalog:
         self._by_md5 = None
         self._torrents = None
         self._fts_cache = {}
+        self._md5_shard = {}
         self._book_count = None
         shards = ((self.manifest.get("catalog") or {}).get("shards") or [])
         self._shards = cp.shard_selection(self.manifest, wanted_shards) if shards else []
@@ -1015,11 +1016,11 @@ class SnapshotCatalog:
                     if h and h not in out.setdefault(md5, []):
                         out[md5].append(h)
             return {k: v for k, v in out.items() if v}
-        marks = ",".join("?" for _ in wanted)
-        for _shard, path in self._shard_paths:
+        def scan(path, keys):
+            marks = ",".join("?" for _ in keys)
             con = _open_shard(path)
             try:
-                for r in con.execute(f"SELECT md5, entry FROM torrent_refs WHERE md5 IN ({marks})", tuple(wanted)):
+                for r in con.execute(f"SELECT md5, entry FROM torrent_refs WHERE md5 IN ({marks})", tuple(keys)):
                     try:
                         entry = json.loads(r["entry"])
                     except (TypeError, ValueError):
@@ -1032,6 +1033,20 @@ class SnapshotCatalog:
                         out[md5].append(h)
             finally:
                 con.close()
+
+        known = {}
+        unknown = []
+        for md5 in wanted:
+            path = self._md5_shard.get(md5)
+            if path:
+                known.setdefault(path, []).append(md5)
+            else:
+                unknown.append(md5)
+        for path, keys in known.items():
+            scan(path, keys)
+        if unknown:
+            for _shard, path in self._shard_paths:
+                scan(path, unknown)
         return {k: v for k, v in out.items() if v}
 
     def rows_for_md5s(self, md5s):
@@ -1283,7 +1298,13 @@ class SnapshotCatalog:
                     sql_order = "ORDER BY books.md5 ASC"
                 sql = f"SELECT books.* FROM books{join}{where_sql} {sql_order} LIMIT ?"
                 for r in con.execute(sql, args + [limit]):
-                    collected.append(_shard_row(r))
+                    row = _shard_row(r)
+                    md5 = str(row.get("md5") or "").lower()
+                    if md5:
+                        if len(self._md5_shard) >= 200000:
+                            self._md5_shard.clear()
+                        self._md5_shard[md5] = path
+                    collected.append(row)
             finally:
                 con.close()
         if orden and order_col:
