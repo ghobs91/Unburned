@@ -1908,7 +1908,17 @@ function nombreIdioma(c) {
   try { NOMBRES_IDIOMA = NOMBRES_IDIOMA || new Intl.DisplayNames([LOCALES[LANG]], {type: "language"}); const n = NOMBRES_IDIOMA.of(c); return n && n !== c ? `${n[0].toUpperCase()}${n.slice(1)} [${c}]` : c; }
   catch { return c; }
 }
-const nombreTipo = c => t("t." + (c || ""));
+const ALIAS_TIPO = {
+  no_ficcion: "book_nonfiction", noficcion: "book_nonfiction", ficcion: "book_fiction",
+  libro: "book_unknown", comic: "book_comic", comics: "book_comic", manga: "book_comic",
+  revista: "magazine", revistas: "magazine", norma: "standards_document",
+  partitura: "musical_score", articulo: "journal_article", articulos: "journal_article",
+  audiolibro: "audiobook", otro: "other",
+};
+const nombreTipo = c => {
+  const k = String(c || "").trim().toLowerCase();
+  return t("t." + (ALIAS_TIPO[k] || k));
+};
 
 /* ================================================================ utilidades */
 const $ = s => document.querySelector(s);
