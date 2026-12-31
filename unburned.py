@@ -2299,6 +2299,10 @@ PWA_RUTAS = {
     "/manifest.webmanifest": "manifest.webmanifest",
     "/manifest-dark.webmanifest": "manifest-dark.webmanifest",
     "/sw.js": "sw.js",
+    # Browsers and phone installers fetch these without cookies or credentials.
+    "/favicon.ico": "favicon-32.png",
+    "/apple-touch-icon.png": "apple-touch-icon.png",
+    "/apple-touch-icon-precomposed.png": "apple-touch-icon.png",
 }
 
 
