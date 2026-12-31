@@ -3425,7 +3425,8 @@ async function leer(id) {
 }
 function pintarLector() {
   const {info, id} = LEC, marco = $("#lec-marco"), img = $("#lec-img");
-  const n = (info.tipo === "epub" || info.tipo === "mobi") ? info.capitulos.length : info.tipo === "cbz" ? info.paginas.length : 1;
+  const esLibro = info.tipo === "epub" || info.tipo === "mobi";
+  const n = info.tipo === "cbz" ? info.paginas.length : esLibro ? info.paginas.length : 1;
   LEC.pos = Math.max(0, Math.min(LEC.pos, n - 1));
   localStorage.setItem("lec_pos_" + id, LEC.pos);
   const pag = n > 1;
@@ -3440,7 +3441,12 @@ function pintarLector() {
     img.classList.add("oculto"); marco.classList.remove("oculto");
     // isolated EPUB/TXT (no scripts); the browser PDF viewer does not work isolated.
     if (info.tipo === "pdf") marco.removeAttribute("sandbox"); else marco.setAttribute("sandbox", "");
-    marco.src = (info.tipo === "epub" || info.tipo === "mobi") ? parte(info.capitulos[LEC.pos]) + `?t=${LEC.tam}&o=${oscuro}` : "/file/" + id;
+    if (esLibro) {
+      const [doc, num] = info.paginas[LEC.pos];
+      marco.src = parte(doc) + `?t=${LEC.tam}&o=${oscuro}&p=${num}`;
+    } else {
+      marco.src = "/file/" + id;
+    }
   }
 }
 function cerrarLector() { $("#lector").classList.add("oculto"); $("#lec-marco").src = "about:blank"; document.body.style.overflow = ""; }

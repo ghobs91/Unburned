@@ -2447,6 +2447,303 @@ def fb2_a_html(datos):
             "line-height:1.6;font-family:Georgia,serif}</style>" + "".join(partes)).encode("utf-8")
 
 
+# ----------------------------------------------------------------------------- pages of the book
+
+_HTML_VACIOS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+                "param", "source", "track", "wbr", "basefont", "frame", "isindex"}
+_HTML_VISIBLE = {"img", "svg", "image", "video", "audio", "canvas", "iframe", "object", "embed", "math"}
+_HTML_ATTR = re.compile(r"""([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?""")
+_HTML_BREAK_CSS = re.compile(r"(?:page-)?break-(before|after)\s*:\s*(?:always|page|left|right)", re.I)
+
+
+def _html_attrs(texto):
+    d = {}
+    for m in _HTML_ATTR.finditer(texto):
+        v = next((x for x in (m.group(2), m.group(3), m.group(4)) if x is not None), "")
+        d[m.group(1).lower()] = html.unescape(v)
+    return d
+
+
+def _html_tokens(s):
+    """Tokens of an HTML fragment: text/raw/start/end, keeping attributes and quotes intact."""
+    i, n = 0, len(s)
+    while i < n:
+        lt = s.find("<", i)
+        if lt < 0:
+            yield ("text", s[i:])
+            break
+        if lt > i:
+            yield ("text", s[i:lt])
+        if s.startswith("<!--", lt):
+            j = s.find("-->", lt + 4)
+            j = n if j < 0 else j + 3
+            yield ("raw", s[lt:j])
+            i = j
+            continue
+        if s.startswith("<![CDATA[", lt):
+            j = s.find("]]>", lt + 9)
+            j = n if j < 0 else j + 3
+            yield ("raw", s[lt:j])
+            i = j
+            continue
+        if s.startswith("<!", lt) or s.startswith("<?", lt):
+            j = s.find(">", lt + 2)
+            j = n if j < 0 else j + 1
+            yield ("raw", s[lt:j])
+            i = j
+            continue
+        m = re.match(r"</\s*([A-Za-z][\w:.-]*)[^>]*>", s[lt:])
+        if m:
+            yield ("end", m.group(1).lower(), m.group(0))
+            i = lt + m.end()
+            continue
+        m = re.match(r"<\s*([A-Za-z][\w:.-]*)", s[lt:])
+        if not m:
+            yield ("text", "<")
+            i = lt + 1
+            continue
+        j = lt + m.end()
+        quote = None
+        while j < n:
+            c = s[j]
+            if quote:
+                if c == quote:
+                    quote = None
+            elif c in "\"'":
+                quote = c
+            elif c == ">":
+                break
+            j += 1
+        if j >= n:
+            yield ("text", s[lt:])
+            break
+        raw = s[lt:j + 1]
+        cuerpo = raw[m.end():-1]
+        cierre = cuerpo.rstrip().endswith("/")
+        nombre = m.group(1).lower()
+        yield ("start", nombre, raw, _html_attrs(cuerpo), cierre)
+        i = j + 1
+        if nombre in ("script", "style") and not cierre:
+            m2 = re.compile(r"</\s*" + re.escape(nombre) + r"\s*>", re.I).search(s, i)
+            if m2:
+                if m2.start() > i:
+                    yield ("raw", s[i:m2.start()])
+                yield ("end", nombre, m2.group(0))
+                i = m2.end()
+
+
+def _html_es_marca_pagina(tag, attrs, pagina_ids):
+    """'antes' / 'despues' if the element marks a page boundary of the book itself."""
+    if tag == "mbp:pagebreak":
+        return "antes"
+    if "pagebreak" in (attrs.get("epub:type") or "").lower().split():
+        return "antes"
+    if any(k.endswith(":type") and "pagebreak" in v.lower().split() for k, v in attrs.items()):
+        return "antes"
+    if "doc-pagebreak" in (attrs.get("role") or "").lower().split():
+        return "antes"
+    clases = (attrs.get("class") or "").lower().split()
+    if set(clases) & {"pagebreak", "page-break", "mbp_pagebreak"} or any(c.startswith("calibre_pb_") for c in clases):
+        return "antes"
+    if pagina_ids and attrs.get("id") in pagina_ids:
+        return "antes"
+    m = _HTML_BREAK_CSS.search(attrs.get("style") or "")
+    if m:
+        return "antes" if m.group(1).lower() == "before" else "despues"
+    return None
+
+
+def _dividir_cuerpo_html(inner, pagina_ids=None):
+    """Split the inside of a body at the book's page breaks. Returns [] when there is no break."""
+    pila = []  # [tag, raw_open, break_after, original_name]
+    actual = []
+    paginas = []
+    tiene = False
+
+    def abrir():
+        return "".join(p[1] for p in pila)
+
+    def cerrar():
+        return "".join(f"</{p[3]}>" for p in reversed(pila))
+
+    def cortar():
+        nonlocal actual, tiene
+        if tiene:
+            paginas.append("".join(actual) + cerrar())
+        actual = [abrir()]
+        tiene = False
+
+    for tok in _html_tokens(inner):
+        tipo = tok[0]
+        if tipo == "text":
+            actual.append(tok[1])
+            if tok[1].strip():
+                tiene = True
+        elif tipo == "raw":
+            actual.append(tok[1])
+        elif tipo == "start":
+            tag, raw, attrs, cierre = tok[1], tok[2], tok[3], tok[4]
+            marca = _html_es_marca_pagina(tag, attrs, pagina_ids)
+            if marca == "antes":
+                cortar()
+                if tag == "mbp:pagebreak":
+                    continue
+            actual.append(raw)
+            if tag in _HTML_VISIBLE:
+                tiene = True
+            if not cierre and tag not in _HTML_VACIOS:
+                mn = re.match(r"<\s*([A-Za-z][\w:.-]*)", raw)
+                pila.append([tag, raw, marca == "despues", mn.group(1) if mn else tag])
+            elif marca == "despues":
+                cortar()
+        else:
+            tag, raw = tok[1], tok[2]
+            idx = next((k for k in range(len(pila) - 1, -1, -1) if pila[k][0] == tag), None)
+            if idx is None:
+                continue
+            sacado = pila[idx:]
+            pila = pila[:idx]
+            for _, _, _, nombre in reversed(sacado[1:]):
+                actual.append(f"</{nombre}>")
+            actual.append(raw)
+            if any(p[2] for p in sacado):
+                cortar()
+    if tiene:
+        paginas.append("".join(actual) + cerrar())
+    if len(paginas) <= 1:
+        return []
+    return paginas
+
+
+def dividir_html_paginas(texto, pagina_ids=None):
+    """Complete HTML documents, one per page as marked by the book itself."""
+    m = re.search(r"<body\b[^>]*>", texto, re.I)
+    if not m:
+        return [texto]
+    inicio = m.end()
+    cierre = re.search(r"</body\s*>", texto[inicio:], re.I)
+    if cierre:
+        inner = texto[inicio:inicio + cierre.start()]
+        post = texto[inicio + cierre.start():]
+    else:
+        inner = texto[inicio:]
+        post = "</body></html>"
+    partes = _dividir_cuerpo_html(inner, pagina_ids)
+    if not partes:
+        return [texto]
+    pre = texto[:inicio]
+    return [pre + p + post for p in partes]
+
+
+def dividir_html_fragmento(texto):
+    """The same, for HTML without html/body (a cleaned MOBI chunk)."""
+    partes = _dividir_cuerpo_html(texto)
+    return partes if partes else [texto]
+
+
+_PAGINAS_EPUB = {}
+_PAGINAS_EPUB_LOCK = threading.Lock()
+
+
+def _resolver_href_pagina(base_doc, href):
+    import posixpath
+    href = urllib.parse.unquote((href or "").strip())
+    destino, _, frag = href.partition("#")
+    destino = destino.split("?", 1)[0]
+    if destino:
+        doc = posixpath.normpath(posixpath.join(posixpath.dirname(base_doc), destino)).lstrip("/")
+    else:
+        doc = base_doc
+    return doc, frag
+
+
+def _indice_epub_paginas(ruta):
+    """Page counts per spine document + page-list anchor ids, from the book's own markers."""
+    import posixpath
+    import xml.etree.ElementTree as ET
+    st = os.stat(ruta)
+    clave = (ruta, st.st_size, st.st_mtime)
+    with _PAGINAS_EPUB_LOCK:
+        if clave in _PAGINAS_EPUB:
+            return _PAGINAS_EPUB[clave]
+    with zipfile.ZipFile(ruta) as z:
+        cont = ET.fromstring(z.read("META-INF/container.xml"))
+        opf = next(e.get("full-path") for e in cont.iter() if e.tag.endswith("rootfile"))
+        base = posixpath.dirname(opf)
+        raiz = ET.fromstring(z.read(opf))
+        manif = {}
+        for e in raiz.iter():
+            if e.tag.endswith("}item") or e.tag == "item":
+                href = e.get("href") or ""
+                manif[e.get("id")] = {
+                    "ruta": posixpath.normpath(posixpath.join(base, urllib.parse.unquote(href))),
+                    "props": (e.get("properties") or "").split(),
+                    "tipo": e.get("media-type") or "",
+                }
+        caps = []
+        for e in raiz.iter():
+            if e.tag.endswith("itemref") and e.get("idref") in manif:
+                caps.append(manif[e.get("idref")]["ruta"])
+        toc_id = None
+        for e in raiz.iter():
+            if e.tag.endswith("}spine") or e.tag == "spine":
+                toc_id = e.get("toc")
+        ids = {}
+
+        def anotar(doc, frag):
+            if frag:
+                ids.setdefault(doc, set()).add(frag)
+
+        def leer(nombre):
+            try:
+                return z.read(nombre).decode("utf-8", "replace")
+            except KeyError:
+                return ""
+
+        nav = next((m for m in manif.values() if "nav" in m["props"]), None)
+        if nav and nav["ruta"].lower().endswith((".xhtml", ".html", ".htm")):
+            texto_nav = leer(nav["ruta"])
+            for mnav in re.finditer(r"<nav\b[^>]*>.*?</nav\s*>", texto_nav, re.I | re.S):
+                bloque = mnav.group(0)
+                cabeza = re.match(r"<nav\b[^>]*>", bloque, re.I).group(0)
+                if not re.search(r"page-list|doc-pagelist", cabeza, re.I):
+                    continue
+                for ma in re.finditer(r"<a\b[^>]*>", bloque, re.I):
+                    mh = re.search(r"""href\s*=\s*(?:"([^"]*)"|'([^']*)')""", ma.group(0), re.I)
+                    if mh:
+                        anotar(*_resolver_href_pagina(nav["ruta"], mh.group(1) or mh.group(2) or ""))
+        ncx = (manif.get(toc_id) or {}).get("ruta") if toc_id else None
+        if not ncx:
+            ncx = next((m["ruta"] for m in manif.values() if "ncx" in m["tipo"] or m["ruta"].lower().endswith(".ncx")), None)
+        if ncx:
+            texto_ncx = leer(ncx)
+            for mp in re.finditer(r"<pageList\b.*?</pageList\s*>", texto_ncx, re.I | re.S):
+                for mc in re.finditer(r"<content\b[^>]*>", mp.group(0), re.I):
+                    ms = re.search(r"""src\s*=\s*(?:"([^"]*)"|'([^']*)')""", mc.group(0), re.I)
+                    if ms:
+                        anotar(*_resolver_href_pagina(ncx, ms.group(1) or ms.group(2) or ""))
+        # EPUB2 books may carry the printed page map in the package instead of the NCX.
+        for mp in raiz.iter():
+            if mp.tag.endswith("}page-map") or mp.tag == "page-map":
+                for pg in mp:
+                    if (pg.tag.endswith("}page") or pg.tag == "page") and pg.get("href"):
+                        anotar(*_resolver_href_pagina(opf, pg.get("href")))
+        cuentas = {}
+        for doc in caps:
+            n = 1
+            if doc.lower().endswith((".xhtml", ".html", ".htm")):
+                datos = leer(doc)
+                if datos:
+                    n = len(dividir_html_paginas(datos, ids.get(doc)))
+            cuentas[doc] = n
+    res = {"caps": caps, "ids": ids, "cuentas": cuentas}
+    with _PAGINAS_EPUB_LOCK:
+        if len(_PAGINAS_EPUB) >= 6:
+            _PAGINAS_EPUB.pop(next(iter(_PAGINAS_EPUB)))
+        _PAGINAS_EPUB[clave] = res
+    return res
+
+
 def _mobi_trailing_size(raw):
     """MOBI text records end with backwards-encoded trailing entries. Returns the size of the last one."""
     n = 0
@@ -2541,7 +2838,7 @@ def _mobi_limpiar_marcado(texto):
         visible = re.sub(r"&(?:nbsp|#0*160|#x0*a0);", "", visible, flags=re.I)
         visible = re.sub(r"[\s\u00a0\u200b\ufeff]+", "", visible)
         if visible or re.search(r"<img\b", p, re.I):
-            salida.append(p)
+            salida.extend(dividir_html_fragmento(p))
     if not salida:
         salida = [re.sub(r"<[^>]+>", " ", t)]
     return salida
@@ -2636,19 +2933,12 @@ def info_lector(i):
         return {"tipo": ext}
     if ext == "mobi":
         caps = _mobi_documento(ruta)["capitulos"]
-        return {"tipo": "mobi", "capitulos": [f"_mobi/{n}" for n in range(len(caps))]}
+        return {"tipo": "mobi", "capitulos": [f"_mobi/{n}" for n in range(len(caps))],
+                "paginas": [[f"_mobi/{n}", 0] for n in range(len(caps))]}
     if ext == "epub":
-        with zipfile.ZipFile(ruta) as z:
-            cont = ET.fromstring(z.read("META-INF/container.xml"))
-            opf = next(e.get("full-path") for e in cont.iter() if e.tag.endswith("rootfile"))
-            raiz = ET.fromstring(z.read(opf))
-            base = posixpath.dirname(opf)
-            manif = {e.get("id"): e.get("href") for e in raiz.iter() if e.tag.endswith("}item") or e.tag == "item"}
-            caps = []
-            for e in raiz.iter():
-                if e.tag.endswith("itemref") and e.get("idref") in manif:
-                    caps.append(posixpath.normpath(posixpath.join(base, urllib.parse.unquote(manif[e.get("idref")]))))
-        return {"tipo": "epub", "capitulos": caps}
+        idx = _indice_epub_paginas(ruta)
+        paginas = [[doc, k] for doc in idx["caps"] for k in range(idx["cuentas"].get(doc, 1))]
+        return {"tipo": "epub", "capitulos": idx["caps"], "paginas": paginas}
     if ext == "cbz":
         with zipfile.ZipFile(ruta) as z:
             pags = sorted((n for n in z.namelist() if n.rsplit(".", 1)[-1].lower() in IMAGENES), key=lambda n: [
@@ -2657,7 +2947,7 @@ def info_lector(i):
     return {"tipo": "otro"}
 
 
-def parte_de_libro(i, interno, tam_letra=100, oscuro=False):
+def parte_de_libro(i, interno, tam_letra=100, oscuro=False, pagina=None):
     """A file inside an EPUB/CBZ/MOBI. HTML gets styling added (font size, dark mode)."""
     import zipfile
     ruta = ruta_de_id(i)
@@ -2695,6 +2985,12 @@ def parte_de_libro(i, interno, tam_letra=100, oscuro=False):
                   + ("html,body{background:#15171c !important;color:#dcdcdc !important}a{color:#8ab4f8 !important}"
                      "*{background-color:transparent !important;color:inherit !important}" if oscuro else "") + "</style>")
         texto = datos.decode("utf-8", "replace")
+        if not es_mobi and pagina is not None:
+            idx = _indice_epub_paginas(ruta)
+            pags = dividir_html_paginas(texto, idx["ids"].get(interno))
+            if not 0 <= pagina < len(pags):
+                return None, None
+            texto = pags[pagina]
         if interno == "capitulo.xhtml":
             texto = f"<!doctype html><html><head><meta charset='utf-8'>{estilo}</head><body>{texto}</body></html>"
         else:
@@ -3146,8 +3442,12 @@ class Local(BaseHTTPRequestHandler):
             if u.path.startswith("/libro/"):
                 _, _, i, interno = u.path.split("/", 3)
                 q = urllib.parse.parse_qs(u.query)
+                try:
+                    pagina = int((q.get("p") or [None])[0])
+                except (TypeError, ValueError):
+                    pagina = None
                 datos, tipo = parte_de_libro(i, urllib.parse.unquote(interno),
-                                             float((q.get("t") or ["100"])[0]), (q.get("o") or ["0"])[0] == "1")
+                                             float((q.get("t") or ["100"])[0]), (q.get("o") or ["0"])[0] == "1", pagina)
                 if datos is None:
                     return self.responder({"error": "not in the book"}, 404)
                 self.send_response(200)
