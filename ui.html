@@ -1145,14 +1145,8 @@ main{max-width:1320px;padding:22px 16px 56px}
     </a>
   </nav>
   <div class="derecha">
-    <div class="estado" id="estado"><span class="punto"></span>…</div>
-    <a class="pastilla local" id="estado-motor" href="#volunteer"><span class="punto"></span><span class="txt" data-t="motor.estado">Built-in engine</span></a>
     <a class="icono-btn local" href="#settings" data-p="ajustes" data-tt="nav.ajustes" data-tip="nav.ajustes">⚙</a>
-    <button class="icono-btn local" id="ayuda" type="button" data-tt="bv.ayuda">?</button>
     <button class="icono-btn" id="tema" type="button" data-tt="tema.etiqueta"></button>
-    <button class="icono-btn instalar-btn oculto" id="instalar" type="button" data-tt="pwa.instalar" data-tip="pwa.instalar" aria-label="Install app"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/></svg></button>
-    <a class="icono-btn oculto" id="salir" href="/logout" title="Sign out" aria-label="Sign out">⎋</a>
-    <select id="language" title="Language"><option value="en">English</option><option value="pt">Português</option></select>
   </div>
 </div></header>
 <div class="update-bar oculto" id="update-bar" role="status"><span id="update-text"></span> <button class="btn pri" id="update-go" type="button"></button> <a id="update-page" target="_blank" rel="noopener" data-t="up.page">See what changes</a> <button class="enlace" id="update-later" type="button" data-t="up.later">Not now</button></div>
@@ -2191,7 +2185,7 @@ function traducirPagina() {
   document.querySelectorAll("[data-tp]").forEach(e => e.placeholder = t(e.dataset.tp));
   document.querySelectorAll("[data-tt]").forEach(e => e.title = t(e.dataset.tt));
   document.querySelectorAll("[data-tip]").forEach(e => { e.dataset.texto = t(e.dataset.tip); e.setAttribute("aria-label", e.dataset.texto); });
-  $("#language").value = LANG; paintUpdate(); pintarEstadoPWA();
+  if ($("#language")) $("#language").value = LANG; paintUpdate(); pintarEstadoPWA();
   if ($("#don-gb-hint")) { try { gbHint(); pintarWizard(); } catch (e) {} }
 }
 let NOMBRES_IDIOMA = null;
@@ -3862,12 +3856,12 @@ $("#bv-cerrar").onclick = () => cerrarBienvenida();
 $("#bv-ajustes").onclick = () => cerrarBienvenida("#settings");
 $("#bv-buscar").onclick = () => { cerrarBienvenida("#search"); $("#q").focus(); };
 $("#bienvenida").addEventListener("click", e => { if (e.target.id === "bienvenida") cerrarBienvenida(); });
-$("#ayuda").onclick = abrirBienvenida;
+if ($("#ayuda")) $("#ayuda").onclick = abrirBienvenida;
 $("#aj-guia").onclick = abrirBienvenida;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#bienvenida").classList.contains("oculto")) cerrarBienvenida(); });
 
 /* ================================================================ inicio */
-$("#language").onchange = () => {
+if ($("#language")) $("#language").onchange = () => {
   LANG = $("#language").value; localStorage.setItem("language", LANG); NOMBRES_IDIOMA = null;
   traducirPagina(); aplicarTema(); pintarEstado(); api("/api/pieces").then(pintarEstadoMotor).catch(() => pintarEstadoMotor(null));
   if (ultimaBusqueda) { pintarFacetas(ultimaBusqueda); pintarResultados(); }
@@ -3886,9 +3880,10 @@ function normalizarInfo(i) {
   return i;
 }
 function pintarEstado() {
+  const el = $("#estado"); if (!el) return;
   const ok = INFO.server_ok !== false;
-  $("#estado").innerHTML = `<span class="punto ${ok ? "ok" : "mal"}"></span><span class="txt">` + esc(ok ? (INFO.records ? t("estado.archivos", {n: miles(INFO.records)}) : t("estado.conectando")) : t("estado.sin")) + "</span>";
-  $("#estado").title = $("#estado").textContent; $("#estado").classList.toggle("mal", !ok);
+  el.innerHTML = `<span class="punto ${ok ? "ok" : "mal"}"></span><span class="txt">` + esc(ok ? (INFO.records ? t("estado.archivos", {n: miles(INFO.records)}) : t("estado.conectando")) : t("estado.sin")) + "</span>";
+  el.title = el.textContent; el.classList.toggle("mal", !ok);
 }
 async function iniciar() {
   try { INFO = normalizarInfo(await api("/api/info")); } catch (e) { INFO = normalizarInfo({local:false, server_ok:false, community:false, server_error:e.message}); }
