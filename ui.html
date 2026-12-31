@@ -89,7 +89,11 @@ h1{font-size:26px;margin:0 0 8px;font-weight:750;letter-spacing:-.3px} h2{font-s
 .gu-franja i{position:absolute;top:0;bottom:0;background:#f59e0b;min-width:2px;border-radius:2px}
 .gu-pie{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--tenue);font-size:12px}
 .gu-vacio{text-align:center;padding:40px 20px}.gu-vacio .ico{font-size:40px}
-.dl-t{grid-template-columns:1fr minmax(180px, 300px)}
+.dl-t{grid-template-columns:auto 1fr minmax(180px, 300px)}
+.dl-t>.tapa{width:56px;height:84px;flex:none;border-radius:5px}
+.dl-t>.tapa .falsa{padding:5px;font-size:7px;line-height:1.08}
+.dl-t>.tapa .falsa b{-webkit-line-clamp:4}
+.dl-t>.tapa .falsa i{font-size:6.5px;margin-top:3px}
 .dl-prog{display:grid;gap:5px}
 .dl-prog .barra-prog{min-width:0}
 .dl-acc{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
@@ -97,7 +101,7 @@ h1{font-size:26px;margin:0 0 8px;font-weight:750;letter-spacing:-.3px} h2{font-s
 .dl-grupo-cab h2{margin:0 0 4px}.dl-grupo-cab p{margin:0}
 .dl-grupo .dl-sub{margin:18px 0 10px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--suave)}
 .dl-grupo .dl-sub:first-child{margin-top:8px}
-@media (max-width:760px){.gu-cifras{grid-template-columns:1fr 1fr}.gu-t{grid-template-columns:1fr}.gu-cab{flex-direction:column}.dl-t{grid-template-columns:1fr}}
+@media (max-width:760px){.gu-cifras{grid-template-columns:1fr 1fr}.gu-t{grid-template-columns:1fr}.gu-cab{flex-direction:column}.dl-t{grid-template-columns:auto 1fr}.dl-t>.dl-prog{grid-column:1/-1}.dl-t>.tapa{width:48px;height:72px}}
 .caja{background:var(--papel);border:1px solid var(--linea);border-radius:var(--radio);padding:18px 20px;box-shadow:var(--sombra)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;background:var(--gris-btn);color:var(--tinta);padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;line-height:1.25;transition:background .15s,box-shadow .15s,transform .05s;text-align:center}
 .btn:hover{background:var(--gris-btn-h);opacity:1} .btn:active:not(:disabled){transform:translateY(1px)}
@@ -2687,6 +2691,7 @@ function dlItem(x, bajando) {
     autor: x.autor || "", isbn13: x.isbn13 || "", portada: x.portada || ""};
   if (c.md5 && INFO.local) c._local = "/api/my-cover/" + c.md5;
   return `<div class="gu-t dl-t">
+    ${tapa(c)}
     <div><h3 title="${esc(x.nombre || "")}">${esc(x.nombre || "")}</h3>
       <div class="meta">${tipo}${tor}${bloques}${pausa}<span>${semilla}${extra}</span></div>${err}</div>
     <div class="dl-prog"><div class="barra-prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>

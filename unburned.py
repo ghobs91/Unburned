@@ -1912,6 +1912,39 @@ def _descargas_motor():
                 "fallo": t.get("fallo") or "", "pausado": bool(t.get("pausado"))}
 
     vistos = set()
+    _cargar_fichas()
+    metas = _MIS.get("meta") or {}
+    con_tapa = _MIS.setdefault("con_tapa", {})
+
+    def poner_tapa(item, md5=None):
+        """Attach cover metadata so download rows can draw a thumbnail like My books."""
+        md5 = str(md5 or item.get("md5") or "").lower()
+        if not re.fullmatch(r"[0-9a-f]{32}", md5):
+            return
+        item["md5"] = md5
+        row = metas.get(md5)
+        row = row if isinstance(row, dict) else {}
+        if not item.get("titulo") or item.get("titulo") == md5:
+            titulo = row.get("titulo") or row.get("title") or ""
+            if titulo:
+                item["titulo"] = str(titulo)
+        if not item.get("autor"):
+            autor = row.get("autor") or row.get("author") or ""
+            if isinstance(autor, (list, tuple)):
+                autor = ", ".join(str(a).strip() for a in autor if str(a).strip())
+            if autor:
+                item["autor"] = str(autor).strip()
+        isbn = _primer_isbn(row.get("isbn13") or row.get("isbn") or "")
+        if isbn and not item.get("isbn13"):
+            item["isbn13"] = isbn
+        portada = row.get("portada") or row.get("cover") or ""
+        if isinstance(portada, str) and portada and not item.get("portada"):
+            item["portada"] = portada
+        ruta_l = item.get("ruta") or ""
+        if ruta_l and os.path.isfile(ruta_l):
+            ext = ruta_l.rsplit(".", 1)[-1].lower() if "." in ruta_l else ""
+            if ext in ("epub", "cbz", "fb2", "mobi", "azw", "azw3", "prc"):
+                con_tapa.setdefault(md5, ruta_l)
 
     def clave(x):
         return (x.get("btih") or "", x.get("ruta") or x.get("nombre") or "")
@@ -1923,6 +1956,7 @@ def _descargas_motor():
                 "ruta": a.get("ruta") or "", "tam": a.get("tam") or 0, "indice": a.get("indice"),
                 "progreso": prog, "subido": a.get("subido") or 0,
                 "extra": bool(a.get("extra")), "donado": bool(a.get("donado"))}
+        poner_tapa(item, a.get("clave"))
         voluntario = bool(a.get("donado"))
         item.update(de_torrente(h, a.get("torrent") or ""))
         item["voluntario"] = voluntario
@@ -1941,6 +1975,7 @@ def _descargas_motor():
                 "tam": lb.get("tam") or 0,
                 "progreso": max(0.0, min(1.0, float(lb.get("progreso") or 0))),
                 "subido": 0, "estado": lb.get("estado") or "downloading", "error": lb.get("error") or ""}
+        poner_tapa(item)
         item.update(de_torrente(h))
         item["voluntario"] = bool(item.get("donado"))
         out["bajando"].append(item)
@@ -1952,6 +1987,7 @@ def _descargas_motor():
                 "md5": str(lb.get("md5") or "").lower(),
                 "progreso": 1.0, "subido": 0, "extra": bool(lb.get("regalo")),
                 "existe": bool(r and os.path.exists(r))}
+        poner_tapa(item)
         item.update(de_torrente(h))
         item["voluntario"] = bool(item.get("donado"))
         k = clave(item)
