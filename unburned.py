@@ -2393,13 +2393,15 @@ def tipo_real(ruta):
         return "imagen"
     if ext in ("htm", "html", "xhtml"):
         return "html"
-    if ext in ("pdf", "txt", "epub", "cbz", "fb2"):
-        return ext
+    if ext in ("pdf", "txt", "epub", "cbz", "fb2", "mobi", "azw", "azw3", "prc"):
+        return "mobi" if ext in ("mobi", "azw", "azw3", "prc") else ext
     try:
         with open(ruta, "rb") as fh:
             cab = fh.read(512)
     except OSError:
         return "otro"
+    if cab[60:68] in (b"BOOKMOBI", b"TEXtREAd"):
+        return "mobi"
     if cab.startswith(b"%PDF"):
         return "pdf"
     if cab[:3] == b"\xff\xd8\xff" or cab.startswith(b"\x89PNG") or cab[:4] in (b"GIF8",) or cab[8:12] == b"WEBP":
@@ -2445,8 +2447,186 @@ def fb2_a_html(datos):
             "line-height:1.6;font-family:Georgia,serif}</style>" + "".join(partes)).encode("utf-8")
 
 
+def _mobi_trailing_size(raw):
+    """MOBI text records end with backwards-encoded trailing entries. Returns the size of the last one."""
+    n = 0
+    for b in raw[-4:]:
+        if b & 0x80:
+            n = 0
+        n = (n << 7) | (b & 0x7f)
+    return n
+
+
+def _mobi_palmdoc(raw):
+    """Decompress a PalmDOC FLM record."""
+    out = bytearray()
+    i, n = 0, len(raw)
+    while i < n:
+        c = raw[i]
+        i += 1
+        if c == 0 or 9 <= c <= 0x7f:
+            out.append(c)
+        elif c <= 8:
+            out += raw[i:i + c]
+            i += c
+        elif c <= 0xbf:
+            if i >= n:
+                break
+            c = (c << 8) | raw[i]
+            i += 1
+            dist = (c >> 3) & 0x7ff
+            length = (c & 7) + 3
+            if not dist or dist > len(out):
+                out += b"\x00" * length
+            else:
+                for _ in range(length):
+                    out.append(out[-dist])
+        else:
+            out.append(32)
+            out.append(c ^ 0x80)
+    return bytes(out)
+
+
+def _mobi_quitar_css_suelto(p):
+    """Some KF8 files leave CSS rules as plain text (outside any <style>).
+    Only text nodes that contain declaration blocks that look like CSS are cleaned."""
+    regla = re.compile(r"(?:[^{}<>]+\{[^{}]*:[^{}]*\})\s*")
+
+    def limpiar(m):
+        t = m.group(0)
+        return regla.sub("", t) if "{" in t and "}" in t else t
+
+    return re.sub(r"(?s)(?<=>)[^<]+", limpiar, p)
+
+
+def _mobi_limpiar_marcado(texto):
+    """Turn old MOBI/KF8 markup into safe, self-contained HTML that reads well in the iframe."""
+    import html as H
+    t = texto.replace("\x00", "")
+    # Page breaks (MOBI6) or concatenated KF8 fragments give natural reading pages.
+    brk = re.compile(r"<\s*mbp:pagebreak\b[^>]*>\s*(?:</\s*mbp:pagebreak\s*>)?", re.I)
+    if brk.search(t):
+        partes = brk.split(t)
+    else:
+        partes = re.split(r"</html\s*>", t, flags=re.I)
+        if len(partes) < 3:
+            partes = [t]
+    salida = []
+    for p in partes:
+        p = re.sub(r"<\?xml[^>]*>", "", p, flags=re.I)
+        p = re.sub(r"<head\b[^>]*>.*?</head\s*>", "", p, flags=re.I | re.S)
+        p = re.sub(r"<guide\b[^>]*>.*?</guide\s*>", "", p, flags=re.I | re.S)
+        p = re.sub(r"<(script|style)\b[^>]*>.*?</\1\s*>", "", p, flags=re.I | re.S)
+        p = _mobi_quitar_css_suelto(p)
+        p = re.sub(r"</?(?:html|body|guide|mbp:pagebreak)\b[^>]*>", "", p, flags=re.I)
+        p = re.sub(r"<(?:link|meta)\b[^>]*>", "", p, flags=re.I)
+        # Old <img recindex="00001"> and KF8 <image xlink:href="kindle:embed:0001">.
+        def img_rec(m):
+            tag = m.group(0)
+            mm = re.search(r'recindex\s*=\s*"?0*(\d+)"?', tag, re.I)
+            return f'<img src="img/{mm.group(1)}" alt="">' if mm else ""
+        p = re.sub(r"<img\b[^>]*recindex[^>]*>", img_rec, p, flags=re.I)
+        def img_embed(m):
+            tag = m.group(0)
+            mm = re.search(r"kindle:embed:0*(\d+)", tag, re.I)
+            return f'<img src="img/{mm.group(1)}" alt="">' if mm else ""
+        p = re.sub(r"<img\b[^>]*kindle:embed[^>]*>", img_embed, p, flags=re.I)
+        p = re.sub(r"<image\b[^>]*kindle:embed[^>]*>", img_embed, p, flags=re.I)
+        # Flow references (KF8 internal CSS/SVG) cannot be resolved from here: drop broken tags.
+        p = re.sub(r"<(?:img|image)\b[^>]*kindle:(?:flow|embed)[^>]*>", "", p, flags=re.I)
+        p = re.sub(r"\s(?:aid|filepos|recindex)\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+)", "", p, flags=re.I)
+        p = re.sub(r"\son\w+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+)", "", p, flags=re.I)
+        p = p.strip()
+        visible = re.sub(r"<[^>]*>", "", p)
+        visible = re.sub(r"&(?:nbsp|#0*160|#x0*a0);", "", visible, flags=re.I)
+        visible = re.sub(r"[\s\u00a0\u200b\ufeff]+", "", visible)
+        if visible or re.search(r"<img\b", p, re.I):
+            salida.append(p)
+    if not salida:
+        salida = [re.sub(r"<[^>]+>", " ", t)]
+    return salida
+
+
+_MOBI_CACHE = {}
+
+
+def _mobi_documento(ruta):
+    """Parse a MOBI/AZW/AZW3/PRC file: chapters (HTML) plus the image record table."""
+    st = os.stat(ruta)
+    clave = (ruta, st.st_size, st.st_mtime)
+    if clave in _MOBI_CACHE:
+        return _MOBI_CACHE[clave]
+    with open(ruta, "rb") as fh:
+        datos = fh.read()
+    if len(datos) < 86 or datos[60:68] not in (b"BOOKMOBI", b"TEXtREAd"):
+        raise RuntimeError("That file isn't a readable MOBI/AZW book.")
+    n = int.from_bytes(datos[76:78], "big")
+    if n < 1 or len(datos) < 78 + 8 * n:
+        raise RuntimeError("The book is incomplete or corrupt.")
+    offs = [int.from_bytes(datos[78 + 8 * i:82 + 8 * i], "big") for i in range(n)] + [len(datos)]
+    if any(offs[i] > offs[i + 1] for i in range(n)):
+        raise RuntimeError("The book is incomplete or corrupt.")
+    r0 = datos[offs[0]:offs[1]]
+    if len(r0) < 16:
+        raise RuntimeError("The book is incomplete or corrupt.")
+    compresion = int.from_bytes(r0[0:2], "big")
+    largo_texto = int.from_bytes(r0[4:8], "big")
+    n_texto = int.from_bytes(r0[8:10], "big")
+    cifrado = int.from_bytes(r0[12:14], "big")
+    if cifrado:
+        raise RuntimeError("This book has DRM and can't be read here.")
+    codificacion, primera_imagen = "cp1252", None
+    multibyte, trailers = False, 0
+    mobi = r0[16:]
+    if mobi[:4] == b"MOBI" and len(mobi) >= 0x64:
+        largo_cab = int.from_bytes(mobi[4:8], "big")
+        version = int.from_bytes(mobi[20:24], "big")
+        codificacion = "utf-8" if int.from_bytes(mobi[12:16], "big") == 65001 else "cp1252"
+        primera_imagen = int.from_bytes(mobi[92:96], "big")
+        if largo_cab >= 0xE4 and version >= 5 and len(mobi) >= 0xE4:
+            flags = int.from_bytes(mobi[0xE2:0xE4], "big")
+            multibyte = bool(flags & 1)
+            trailers = bin(flags >> 1).count("1")
+    if compresion not in (0, 1, 2):
+        raise RuntimeError("This MOBI uses a compression format that isn't supported here yet.")
+    partes_txt = []
+    for i in range(1, min(n_texto, n - 1) + 1):
+        raw = datos[offs[i]:offs[i + 1]]
+        for _ in range(trailers):
+            k = _mobi_trailing_size(raw)
+            if 0 < k <= len(raw):
+                raw = raw[:-k]
+        if multibyte and raw:
+            raw = raw[:-((raw[-1] & 3) + 1)]
+        partes_txt.append(raw if compresion in (0, 1) else _mobi_palmdoc(raw))
+    texto = b"".join(partes_txt)
+    if 0 < largo_texto <= len(texto):
+        texto = texto[:largo_texto]
+    crudo = texto.decode(codificacion, "replace")
+    caps = _mobi_limpiar_marcado(crudo)
+    doc = {"capitulos": caps, "offs": offs, "primera_imagen": primera_imagen, "n": n}
+    if len(_MOBI_CACHE) >= 6:
+        _MOBI_CACHE.pop(next(iter(_MOBI_CACHE)))
+    _MOBI_CACHE[clave] = doc
+    return doc
+
+
+def _mobi_imagen(ruta, indice):
+    doc = _mobi_documento(ruta)
+    first, offs = doc.get("primera_imagen"), doc["offs"]
+    if first is None or indice < 1:
+        return None, None
+    k = first + indice - 1
+    if k < 1 or k >= len(offs) - 1:
+        return None, None
+    with open(ruta, "rb") as fh:
+        fh.seek(offs[k])
+        datos = fh.read(offs[k + 1] - offs[k])
+    return datos, _tipo_imagen(datos) or "application/octet-stream"
+
+
 def info_lector(i):
-    """Which reader type to use and, for EPUB/CBZ, the list of chapters or pages."""
+    """Which reader type to use and, for EPUB/CBZ/MOBI, the list of chapters or pages."""
     import zipfile
     import xml.etree.ElementTree as ET
     import posixpath
@@ -2454,6 +2634,9 @@ def info_lector(i):
     ext = tipo_real(ruta)
     if ext in ("pdf", "txt", "imagen", "html", "fb2"):
         return {"tipo": ext}
+    if ext == "mobi":
+        caps = _mobi_documento(ruta)["capitulos"]
+        return {"tipo": "mobi", "capitulos": [f"_mobi/{n}" for n in range(len(caps))]}
     if ext == "epub":
         with zipfile.ZipFile(ruta) as z:
             cont = ET.fromstring(z.read("META-INF/container.xml"))
@@ -2475,27 +2658,52 @@ def info_lector(i):
 
 
 def parte_de_libro(i, interno, tam_letra=100, oscuro=False):
-    """A file inside an EPUB/CBZ. HTML gets styling added (font size, dark mode)."""
+    """A file inside an EPUB/CBZ/MOBI. HTML gets styling added (font size, dark mode)."""
     import zipfile
     ruta = ruta_de_id(i)
-    with zipfile.ZipFile(ruta) as z:
-        try:
-            datos = z.read(interno)
-        except KeyError:
+    es_mobi = False
+    if tipo_real(ruta) == "mobi":
+        es_mobi = True
+        doc = _mobi_documento(ruta)
+        if interno.startswith("_mobi/img/"):
+            try:
+                idx = int(interno.rsplit("/", 1)[-1])
+            except ValueError:
+                return None, None
+            return _mobi_imagen(ruta, idx)
+        if not interno.startswith("_mobi/"):
             return None, None
+        try:
+            n = int(interno.split("/", 1)[1])
+            datos = doc["capitulos"][n].encode("utf-8")
+        except (ValueError, IndexError):
+            return None, None
+        interno = "capitulo.xhtml"
+    else:
+        with zipfile.ZipFile(ruta) as z:
+            try:
+                datos = z.read(interno)
+            except KeyError:
+                return None, None
     ext = interno.rsplit(".", 1)[-1].lower()
     tipo = MIME.get(ext, "application/octet-stream")
     if ext in ("html", "htm", "xhtml"):
         estilo = (f"<style>html{{font-size:{int(tam_letra)}% !important}}body{{max-width:46em;margin:0 auto !important;"
                   "padding:1.2em 1.4em !important;line-height:1.6 !important;font-family:Georgia,'Times New Roman',serif}"
                   "img,svg{max-width:100% !important;height:auto !important}"
+                  "p{margin:0 0 1em}h1,h2,h3{line-height:1.25}font[size='7']{font-size:1.7em}font[size='6']{font-size:1.45em}"
                   + ("html,body{background:#15171c !important;color:#dcdcdc !important}a{color:#8ab4f8 !important}"
                      "*{background-color:transparent !important;color:inherit !important}" if oscuro else "") + "</style>")
         texto = datos.decode("utf-8", "replace")
-        m = re.search(r"</head\s*>", texto, re.I)
-        texto = texto[:m.start()] + estilo + texto[m.start():] if m else estilo + texto
+        if interno == "capitulo.xhtml":
+            texto = f"<!doctype html><html><head><meta charset='utf-8'>{estilo}</head><body>{texto}</body></html>"
+        else:
+            m = re.search(r"</head\s*>", texto, re.I)
+            texto = texto[:m.start()] + estilo + texto[m.start():] if m else estilo + texto
         datos = texto.encode("utf-8")
-        tipo += "; charset=utf-8"
+        # MOBI markup is HTML (often not well-formed XML): serve it as HTML so the
+        # browser doesn't reject the chapter with an XML parse error.
+        tipo = "text/html; charset=utf-8" if es_mobi else tipo + "; charset=utf-8"
     return datos, tipo
 
 

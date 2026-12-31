@@ -2978,7 +2978,7 @@ function sondearTarea(nombre, alAcabar) {
 }
 /* ================================================================ mis libros */
 let MIS = [], MIS_CARPETAS = [], VISTA_MIS = localStorage.getItem("vista_mis") || "estante";
-const LEGIBLE = new Set(["epub", "pdf", "cbz", "txt", "fb2", "html", "htm", "jpg", "jpeg", "png", "gif", "webp"]);
+const LEGIBLE = new Set(["epub", "mobi", "azw", "azw3", "prc", "pdf", "cbz", "txt", "fb2", "html", "htm", "jpg", "jpeg", "png", "gif", "webp"]);
 let MIS_V = null, MIS_L = null, MIS_N = 120, tMis = 0;
 async function cargarMis(fresca) {
   clearTimeout(tMis);
@@ -3129,12 +3129,12 @@ async function leer(id) {
 }
 function pintarLector() {
   const {info, id} = LEC, marco = $("#lec-marco"), img = $("#lec-img");
-  const n = info.tipo === "epub" ? info.capitulos.length : info.tipo === "cbz" ? info.paginas.length : 1;
+  const n = (info.tipo === "epub" || info.tipo === "mobi") ? info.capitulos.length : info.tipo === "cbz" ? info.paginas.length : 1;
   LEC.pos = Math.max(0, Math.min(LEC.pos, n - 1));
   localStorage.setItem("lec_pos_" + id, LEC.pos);
   const pag = n > 1;
   ["#lec-ant", "#lec-sig", "#lec-pos"].forEach(s => $(s).classList.toggle("oculto", !pag));
-  $(".lec-tam").classList.toggle("oculto", info.tipo !== "epub");
+  $(".lec-tam").classList.toggle("oculto", info.tipo !== "epub" && info.tipo !== "mobi");
   $("#lec-pos").textContent = ` ${LEC.pos + 1} / ${n} `;
   const oscuro = document.documentElement.dataset.tema === "oscuro" ? 1 : 0;
   const parte = p => "/read/" + id + "/" + p.split("/").map(encodeURIComponent).join("/");
@@ -3144,7 +3144,7 @@ function pintarLector() {
     img.classList.add("oculto"); marco.classList.remove("oculto");
     // isolated EPUB/TXT (no scripts); the browser PDF viewer does not work isolated.
     if (info.tipo === "pdf") marco.removeAttribute("sandbox"); else marco.setAttribute("sandbox", "");
-    marco.src = info.tipo === "epub" ? parte(info.capitulos[LEC.pos]) + `?t=${LEC.tam}&o=${oscuro}` : "/file/" + id;
+    marco.src = (info.tipo === "epub" || info.tipo === "mobi") ? parte(info.capitulos[LEC.pos]) + `?t=${LEC.tam}&o=${oscuro}` : "/file/" + id;
   }
 }
 function cerrarLector() { $("#lector").classList.add("oculto"); $("#lec-marco").src = "about:blank"; document.body.style.overflow = ""; }
