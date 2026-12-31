@@ -2736,7 +2736,7 @@ document.addEventListener("click", async e => {
       repintarBotones();
       aviso(t("aviso.descargando"));
       clearTimeout(tMarcas); tMarcas = setTimeout(() => { if (!$("#p-buscar").classList.contains("oculto")) cargarMarcas(); }, 2000);
-      sondearTarea("Descargar libro", async x => {
+      sondearTarea("Download book", async x => {
         if (x && x.fin === "error") { delete MARCAS[md5]; repintarBotones(); aviso(trMsg((x.log[x.log.length - 1] || "").replace(/^ERROR: /, ""))); }
         cargarMarcas();
       });
@@ -3232,7 +3232,7 @@ $("#vol-start")?.addEventListener("click", async () => {
     localStorage.setItem("vol_mode", VOL_MODE);
     await api("/api/donate", {gb, auto});
     msg.textContent = t("vol.wizard.saved"); aviso(t("vol.wizard.saved"));
-    sondearTarea("Donar espacio", () => { estadoMotor(); });
+    sondearTarea("Donate space", () => { estadoMotor(); });
   } catch (e) { msg.textContent = e.message; aviso(e.message); }
   finally { btn.disabled = false; }
 });

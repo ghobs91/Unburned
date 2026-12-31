@@ -288,6 +288,10 @@ class Motor:
             if nuevo:
                 self._choose_root(t)
                 self._anadir_handle(h)
+            else:
+                hd = self.handles.get(h)
+                if hd and hd.is_valid() and not self._es_voluntario(t):
+                    hd.unset_flags(lt.torrent_flags.auto_managed)
             self._hay_mas(h)
             self._priorizar_libros()
         self._guardar()
@@ -322,6 +326,10 @@ class Motor:
             self.no_estaba.discard(h)
             if nuevo:
                 self._anadir_handle(h)
+            else:
+                hd = self.handles.get(h)
+                if hd and hd.is_valid() and not self._es_voluntario(t):
+                    hd.unset_flags(lt.torrent_flags.auto_managed)
             self._hay_mas(h)
             self._priorizar_libros()
         self._guardar()
@@ -1157,9 +1165,33 @@ class Motor:
         return b"".join(partes)
 
     @staticmethod
-    def _es_voluntario(t):
+    def _libros_pendientes_usuario(t):
+        """Books the user asked for in this torrent that are still waiting or downloading."""
+        libros = t.get("libros") or {}
+        valores = libros.values() if isinstance(libros, dict) else libros
+        return any(isinstance(lb, dict) and not lb.get("regalo")
+                   and lb.get("estado") not in ("listo", "error")
+                   and not lb.get("ruta_local")
+                   for lb in valores)
+
+    @classmethod
+    def _es_voluntario(cls, t):
         """Voluntary archive or catalog: never competes ahead of the user's books."""
-        return bool(t.get("catalogo") or t.get("donado") or t.get("rangos"))
+        if t.get("catalogo"):
+            return True
+        if not (t.get("donado") or t.get("rangos")):
+            return False
+        # A donated torrent can also hold a book the user asked for: until that book
+        # (or the loose files the user picked from it) is done, it is the user's job.
+        if cls._libros_pendientes_usuario(t) or t.get("pedido"):
+            return False
+        archivos = t.get("archivos") or {}
+        valores = archivos.values() if isinstance(archivos, dict) else archivos
+        if any(isinstance(a, dict) and not a.get("extra")
+               and a.get("estado") not in ("listo", "borrado")
+               for a in valores):
+            return False
+        return True
 
     def _libro_pendiente(self, h, hd, st):
         """True if this torrent is one of your books that has not yet downloaded everything it needs."""
@@ -1418,7 +1450,7 @@ class Motor:
         out = []
         with self.lock:
             for h, t in self.trabajos.items():
-                if t.get("catalogo") or t.get("todo") or t.get("pedido") or t.get("rangos"):
+                if t.get("catalogo") or t.get("todo") or t.get("pedido"):
                     continue
                 hd = self.handles.get(h)
                 st = hd.status() if hd and hd.is_valid() else None

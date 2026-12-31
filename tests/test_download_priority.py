@@ -43,6 +43,34 @@ def test_volunteer_classification():
     assert not pe.Motor._es_voluntario({"todo": True})
 
 
+def test_range_torrent_with_pending_book_is_not_volunteer():
+    t = {"rangos": {"0": [0, 10]},
+         "libros": {"md5": {"md5": "md5", "estado": "bajando"}}}
+    assert not pe.Motor._es_voluntario(t)
+    t["libros"]["md5"]["estado"] = "listo"
+    assert pe.Motor._es_voluntario(t)
+
+
+def test_range_torrent_pending_book_is_listed_and_prioritized():
+    m = _motor()
+    h = "c" * 40
+    m.nombre_de = lambda lb: lb.get("archivo") or lb["md5"]
+    m.trabajos[h] = {"ruta": "range.torrent", "magnet": "m", "rangos": {"0": [0, 8]},
+                     "libros": {"x": {"md5": "x", "titulo": "Book", "archivo": "book.epub",
+                                      "estado": "bajando"}}}
+    m.handles = {}
+    pend = m.libros_pendientes()
+    assert len(pend) == 1
+    assert pend[0]["btih"] == h and pend[0]["archivo"] == "book.epub"
+
+    vol = "d" * 40
+    m.trabajos[vol] = {"ruta": "vol.torrent", "magnet": "m", "rangos": {"0": [0, 8]}}
+    m.handles = {h: _Handle(wanted=100, done=10), vol: _Handle(wanted=100, done=100)}
+    m._priorizar_libros()
+    assert m.handles[h].limits == []
+    assert m.handles[vol].limits == [pe.FONDO_BPS]
+
+
 def test_pending_book_throttles_volunteer_then_restores_it():
     m = _motor()
     book, vol = "a" * 40, "b" * 40
@@ -192,3 +220,20 @@ def test_delete_one_file_marks_it_and_last_file_removes_torrent(tmp_path):
     assert m.borrar(h, indice=1)
     assert h not in m.trabajos and h not in m.handles
     assert removed and removed[0][1] == pe.lt.session.delete_files
+
+
+def test_pending_book_added_to_donated_torrent_leaves_volunteer_queue():
+    m = _motor()
+    h = "e" * 40
+    hd = _CtlHandle()
+    m.trabajos[h] = {"ruta": "range.torrent", "magnet": "m",
+                     "libros": {}, "rangos": {"0": [0, 8]}}
+    m.handles[h] = hd
+    m.sucio = False
+    m._guardar = lambda: None
+    m._hay_mas = lambda hh: None
+    m._priorizar_libros = lambda: None
+    added = m.agregar({"ruta": "range.torrent", "magnet": "m", "btih": h,
+                       "libros": [{"md5": "x", "estado": "esperando"}]})
+    assert added == 1
+    assert pe.lt.torrent_flags.auto_managed in hd.unset
