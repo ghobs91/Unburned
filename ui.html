@@ -858,6 +858,7 @@ table.rayas tr:hover{background:var(--azul-claro)}
     <button class="icono-btn local" id="ayuda" type="button" data-tt="bv.ayuda">?</button>
     <button class="icono-btn" id="tema" type="button" data-tt="tema.etiqueta"></button>
     <button class="icono-btn instalar-btn oculto" id="instalar" type="button" data-tt="pwa.instalar" data-tip="pwa.instalar" aria-label="Install app"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 8v6"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5"/></svg></button>
+    <a class="icono-btn oculto" id="salir" href="/logout" title="Sign out" aria-label="Sign out">⎋</a>
     <select id="language" title="Language"><option value="en">English</option><option value="pt">Português</option></select>
   </div>
 </div></header>
@@ -2042,6 +2043,10 @@ function trMsg(line) {
 }
 async function api(ruta, cuerpo) {
   const r = await fetch(ruta, cuerpo === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
+  if (r.status === 401) {
+    location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash);
+    throw new Error(trMsg("login required"));
+  }
   const j = await r.json().catch(() => ({error: r.statusText || "?"}));
   if (!r.ok || j.error) throw new Error(trMsg(j.error || r.statusText));
   return j;
@@ -3583,6 +3588,7 @@ async function iniciar() {
   aplicarEnlacesSitio();
   pintarApoyo();
   document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));
+  { const s = $("#salir"); if (s) s.classList.toggle("oculto", !INFO.auth); }
   document.title = INFO.name || "The Unburned";
   { const m = document.title.match(/^(.*?)\s*\((.+)\)$/);  // “Name (sample)” -> name + small tag
     $("#nombre").innerHTML = m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(document.title); }

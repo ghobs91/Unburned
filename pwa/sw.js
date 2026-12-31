@@ -2,7 +2,7 @@
  * Offline shell only: the interface opens without a connection, while the API and
  * every file request stay live (never cached) so data is never stale or shared by mistake.
  */
-const CACHE = "unburned-shell-v2";
+const CACHE = "unburned-shell-v3";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -43,7 +43,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res && res.ok) {
+          // Never cache the login page under "/" (when a session is required).
+          if (res && res.ok && new URL(res.url).pathname === "/") {
             const copy = res.clone();
             caches.open(CACHE).then((cache) => cache.put("/", copy)).catch(() => {});
           }

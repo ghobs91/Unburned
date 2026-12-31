@@ -11,7 +11,9 @@ unburned.py - The program each user runs. Opens the interface in the browser.
   downloading only the chosen files and continuing to share them (seeding).
 """
 import argparse
+import base64
 import contextlib
+import hmac
 import html
 import csv
 import gzip
@@ -20,6 +22,7 @@ import ssl
 import socket
 import os
 import re
+import secrets
 import shutil
 import sys
 import threading
@@ -46,6 +49,42 @@ _DATOS_VIEJA = os.path.join(CASA, "mis_datos")  # versions up to 1.1: renamed au
 # the UNBURNED_USER / UNBURNED_PASSWORD environment variables.
 ACCESO = {"usuario": os.environ.get("UNBURNED_USER") or os.environ.get("UNBURNED_USUARIO", ""),
           "clave": os.environ.get("UNBURNED_PASSWORD") or os.environ.get("UNBURNED_CLAVE", "")}
+# Web login sessions (cookie based) live in memory: restarting the app signs everyone out.
+SESIONES = {}
+SESION_TTL = 30 * 86400
+COOKIE_SESION = "unburned_session"
+
+
+def _crear_sesion():
+    ahora = time.time()
+    for k in [k for k, v in SESIONES.items() if v < ahora]:
+        SESIONES.pop(k, None)
+    token = secrets.token_urlsafe(32)
+    SESIONES[token] = ahora + SESION_TTL
+    return token
+
+
+def _sesion_valida(token):
+    exp = SESIONES.get(token or "")
+    if not exp:
+        return False
+    if exp < time.time():
+        SESIONES.pop(token, None)
+        return False
+    return True
+
+
+def _credenciales_ok(usuario, clave):
+    return (hmac.compare_digest(str(usuario).encode(), ACCESO["usuario"].encode())
+            and hmac.compare_digest(str(clave).encode(), ACCESO["clave"].encode()))
+
+
+def _destino_seguro(destino):
+    """Only allow redirects inside this app (no //evil, no absolute URLs)."""
+    destino = str(destino or "/")
+    if not destino.startswith("/") or destino.startswith("//") or "\\" in destino:
+        return "/"
+    return destino
 CONFIG_DEF = {
     # No server by default: the catalog can be used decentralized
     # (Nostr + torrent) or point to your own server in Settings.
@@ -2445,20 +2484,103 @@ def abrir_archivo(ruta, carpeta):
 
 # ----------------------------------------------------------------------------- HTTP local
 
+_LOGO_SVG = ("%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E"
+             "%3Crect%20x%3D%2242%22%20y%3D%2241%22%20width%3D%2217%22%20height%3D%228%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E"
+             "%3Cg%20transform%3D%22rotate%28-20%2019%2049%29%22%3E%3Crect%20x%3D%2212%22%20y%3D%2223%22%20width%3D%2210%22%20height%3D%2226%22%20rx%3D%221.5%22%20fill%3D%22%233b82f6%22/%3E%3C/g%3E"
+             "%3Crect%20x%3D%2226%22%20y%3D%229%22%20width%3D%2213%22%20height%3D%2240%22%20rx%3D%221.8%22%20fill%3D%22%23f59e0b%22/%3E"
+             "%3Crect%20x%3D%224%22%20y%3D%2249%22%20width%3D%2256%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a16207%22/%3E%3C/svg%3E")
+
+
+def _pagina_login(error="", next_url="/", usuario="", codigo=200):
+    """Standalone login page (same glass look as the app, works on phones and as an installed PWA)."""
+    e = html.escape
+    error_html = f'<p class="err" role="alert">{e(error)}</p>' if error else ""
+    return f"""<!DOCTYPE html>
+<!-- The Unburned · SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in · The Unburned</title>
+<meta name="theme-color" content="#eef2fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#070b14" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Unburned">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/pwa/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/pwa/icon-192.png">
+<style>
+:root{{--fondo:#edf1f8;--papel:rgba(255,255,255,.72);--tinta:#162033;--suave:#586785;--linea:rgba(92,108,145,.16);
+ --campo:rgba(255,255,255,.72);--campo-borde:rgba(88,105,140,.22);--azul:#2f6fed;--rojo:#b91c1c;--rojo-claro:#fee2e2;
+ --sombra:0 18px 42px -20px rgba(31,49,95,.28),0 2px 8px rgba(31,49,95,.06)}}
+@media (prefers-color-scheme:dark){{:root{{--fondo:#070b14;--papel:rgba(20,27,44,.72);--tinta:#e7edf9;--suave:#94a3bd;
+ --linea:rgba(148,163,189,.16);--campo:rgba(20,27,44,.65);--campo-borde:rgba(148,163,189,.24);--azul:#5a91ff;
+ --rojo:#f87171;--rojo-claro:rgba(248,113,113,.12);--sombra:0 18px 42px -20px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.4)}}}}
+*{{box-sizing:border-box}}
+body{{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;
+ font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+ background:var(--fondo);color:var(--tinta);-webkit-font-smoothing:antialiased}}
+.tarjeta{{width:100%;max-width:380px;background:var(--papel);border:1px solid var(--linea);border-radius:20px;
+ padding:28px 26px 24px;box-shadow:var(--sombra);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%)}}
+.cab{{display:flex;align-items:center;gap:11px;margin-bottom:6px}}
+.cab i{{display:inline-block;width:36px;height:36px;flex:none;background:url("data:image/svg+xml,{_LOGO_SVG}") center/contain no-repeat}}
+h1{{margin:0;font-size:21px;letter-spacing:-.3px}}
+p.sub{{margin:0 0 18px;color:var(--suave);font-size:13.5px}}
+label{{display:block;font-size:13px;font-weight:600;color:var(--suave);margin:12px 0 5px}}
+input{{width:100%;padding:10px 12px;border:1px solid var(--campo-borde);border-radius:10px;background:var(--campo);
+ color:inherit;font:inherit;font-size:16px}}
+input:focus{{outline:none;border-color:var(--azul);box-shadow:0 0 0 4px rgba(47,111,237,.2)}}
+button{{width:100%;margin-top:18px;padding:11px 16px;border:0;border-radius:10px;background:var(--azul);color:#fff;
+ font:inherit;font-weight:700;font-size:15px;cursor:pointer}}
+button:hover{{filter:brightness(1.06)}}
+.err{{margin:14px 0 0;padding:9px 12px;border-radius:9px;background:var(--rojo-claro);color:var(--rojo);font-size:13.5px;font-weight:600}}
+.pie{{margin-top:16px;color:var(--suave);font-size:12.5px;text-align:center}}
+</style>
+</head>
+<body>
+<main class="tarjeta">
+  <div class="cab"><i aria-hidden="true"></i><h1>The Unburned</h1></div>
+  <p class="sub">Sign in to use this copy of the app.</p>
+  <form method="post" action="/login" autocomplete="on">
+    <input type="hidden" name="next" value="{e(next_url)}">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" value="{e(usuario)}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    {error_html}
+    <button type="submit">Sign in</button>
+  </form>
+  <p class="pie">Only on this app: there is no account system.</p>
+</main>
+</body>
+</html>""".encode("utf-8")
+
+
 class Local(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
         pass
 
-    def responder(self, obj, codigo=200, tipo="application/json; charset=utf-8"):
+    def responder(self, obj, codigo=200, tipo="application/json; charset=utf-8", cabeceras=None):
         datos = obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(datos)))
         self.send_header("Cache-Control", "private, max-age=600" if tipo.startswith("image/") else "no-store")
+        for k, v in (cabeceras or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(datos)
+
+    def redirigir(self, destino, cabeceras=None):
+        self.send_response(303)
+        self.send_header("Location", destino)
+        self.send_header("Content-Length", "0")
+        for k, v in (cabeceras or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
 
     def pwa(self, camino):
         """Manifest, service worker and icons (whitelist: nothing else is exposed)."""
@@ -2479,43 +2601,118 @@ class Local(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(datos)
 
+    def _cookie_sesion(self):
+        import http.cookies
+        crudo = self.headers.get("Cookie") or ""
+        if not crudo:
+            return ""
+        try:
+            c = http.cookies.SimpleCookie()
+            c.load(crudo)
+        except http.cookies.CookieError:
+            return ""
+        m = c.get(COOKIE_SESION)
+        return m.value if m else ""
+
+    def _host_permitido(self):
+        h = (self.headers.get("Host") or "").strip().lower()
+        h = h[1:].split("]")[0] if h.startswith("[") else h.rsplit(":", 1)[0]
+        return h in ("127.0.0.1", "localhost", "::1") or h in os.environ.get("UNBURNED_ALLOWED_HOSTS", "").lower().split()
+
+    def _basic_ok(self):
+        h = self.headers.get("Authorization") or ""
+        if not h.startswith("Basic "):
+            return False
+        try:
+            u, _, c = base64.b64decode(h[6:]).decode("utf-8").partition(":")
+        except Exception:  # noqa: BLE001
+            u = c = ""
+        return _credenciales_ok(u, c)
+
     def autorizado(self):
-        """Browser basic login, only if a username and password were configured."""
+        """Password check: web session cookie, or HTTP Basic for scripts. No popup dialog."""
         if not ACCESO["clave"]:
             # Without a password we only answer on this computer, and only when called by one of its names: a website
             # can point its own domain to 127.0.0.1 and use the app as if it were part of that site.
-            h = (self.headers.get("Host") or "").strip().lower()
-            h = h[1:].split("]")[0] if h.startswith("[") else h.rsplit(":", 1)[0]
-            if h in ("127.0.0.1", "localhost", "::1") or h in os.environ.get("UNBURNED_ALLOWED_HOSTS", "").lower().split():
+            if self._host_permitido():
                 return True
             self.close_connection = True
             self.responder({"error": "open the app at http://127.0.0.1"}, 403)
             return False
-        import base64
-        import hmac
-        h = self.headers.get("Authorization") or ""
-        if h.startswith("Basic "):
-            try:
-                u, _, c = base64.b64decode(h[6:]).decode("utf-8").partition(":")
-            except ValueError:
-                u = c = ""
-            if hmac.compare_digest(u.encode(), ACCESO["usuario"].encode()) and hmac.compare_digest(c.encode(), ACCESO["clave"].encode()):
-                return True
-        time.sleep(1)  # slows down anyone trying passwords
-        cuerpo = "A username and password are required.".encode("utf-8")
-        self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="The Unburned", charset="UTF-8"')
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
-        self.send_header("Content-Length", str(len(cuerpo)))
-        self.end_headers()
-        self.wfile.write(cuerpo)
+        if self._basic_ok():
+            return True
+        if _sesion_valida(self._cookie_sesion()):
+            return True
+        if (self.headers.get("Authorization") or "").startswith("Basic "):
+            time.sleep(1)  # slows down anyone trying passwords with Basic auth
         return False
+
+    def denegar(self):
+        """Send a browser without session to the login page (navigation) or 401 JSON (API)."""
+        if not ACCESO["clave"]:
+            return  # host check already answered 403
+        ruta = urllib.parse.urlparse(self.path).path
+        accept = self.headers.get("Accept") or ""
+        if "text/html" in accept or ruta in ("/", "/index.html"):
+            destino = _destino_seguro(self.path)
+            return self.redirigir("/login?next=" + urllib.parse.quote(destino, safe="/#?"))
+        return self.responder({"error": "login required", "login": "/login"}, 401)
+
+    def pagina_login(self, error="", next_url="/", usuario="", codigo=200):
+        return self.responder(_pagina_login(error=error, next_url=next_url, usuario=usuario),
+                              codigo=codigo, tipo="text/html; charset=utf-8")
+
+    def cerrar_sesion(self):
+        tok = self._cookie_sesion()
+        if tok:
+            SESIONES.pop(tok, None)
+        cookie = f"{COOKIE_SESION}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+        return self.redirigir("/login" if ACCESO["clave"] else "/", {"Set-Cookie": cookie})
+
+    def login_post(self, u):
+        n = int(self.headers.get("Content-Length") or 0)
+        crudo = self.rfile.read(n).decode("utf-8", "replace") if n > 0 else ""
+        ctype = (self.headers.get("Content-Type") or "").lower()
+        datos = {}
+        if "application/json" in ctype:
+            try:
+                datos = json.loads(crudo or "{}") or {}
+            except ValueError:
+                datos = {}
+        else:
+            datos = {k: v[0] for k, v in urllib.parse.parse_qs(crudo, keep_blank_values=True).items()}
+        usuario = str(datos.get("username") or datos.get("usuario") or "")
+        clave = str(datos.get("password") or datos.get("clave") or "")
+        next_url = _destino_seguro(datos.get("next") or "/")
+        if not ACCESO["clave"]:
+            return self.redirigir(next_url)
+        if _credenciales_ok(usuario, clave):
+            token = _crear_sesion()
+            cookie = f"{COOKIE_SESION}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESION_TTL}"
+            if "application/json" in ctype:
+                return self.responder({"ok": True}, cabeceras={"Set-Cookie": cookie})
+            return self.redirigir(next_url, {"Set-Cookie": cookie})
+        time.sleep(1)  # slows down anyone trying passwords
+        if "application/json" in ctype:
+            return self.responder({"error": "wrong username or password"}, 401)
+        return self.pagina_login(error="Wrong username or password.", next_url=next_url, usuario=usuario, codigo=401)
 
     def do_GET(self):
         self.path = ruta_interna(self.path)
-        if not self.autorizado():
-            return
         u = urllib.parse.urlparse(self.path)
+        # Public routes: apparatus needed to render the login page and to install the PWA.
+        if u.path == "/logout":
+            return self.cerrar_sesion()
+        if u.path in PWA_RUTAS or u.path.startswith("/pwa/"):
+            return self.pwa(u.path)
+        if u.path == "/login":
+            if not ACCESO["clave"]:
+                return self.redirigir(_destino_seguro((urllib.parse.parse_qs(u.query).get("next") or ["/"])[0]))
+            if self.autorizado():
+                return self.redirigir(_destino_seguro((urllib.parse.parse_qs(u.query).get("next") or ["/"])[0]))
+            return self.pagina_login(next_url=_destino_seguro((urllib.parse.parse_qs(u.query).get("next") or ["/"])[0]))
+        if not self.autorizado():
+            return self.denegar()
         try:
             if u.path in ("/", "/index.html"):
                 with open(os.path.join(AQUI, "ui.html"), "rb") as fh:
@@ -2529,6 +2726,7 @@ class Local(BaseHTTPRequestHandler):
                 except RuntimeError as e:
                     info = {"name": "The Unburned", "server_ok": False, "server_error": str(e)}
                 info["local"] = True
+                info["auth"] = bool(ACCESO["clave"])
                 info["covers"] = True  # local app serves own covers and proxies the optional server
                 info["remote_server"] = bool((config().get("server") or "").strip())
                 info["community"] = comunidad_local() or bool(info.get("server_ok") and info.get("remote_server"))
@@ -2723,11 +2921,17 @@ class Local(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.path = ruta_interna(self.path)
+        u = urllib.parse.urlparse(self.path)
+        if u.path == "/login":
+            return self.login_post(u)
+        if u.path == "/logout":
+            return self.cerrar_sesion()
         if not self.autorizado():
+            if ACCESO["clave"]:
+                return self.responder({"error": "login required", "login": "/login"}, 401)
             return
         if self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
             return self.responder({"error": "request from another page"}, 403)  # another open site can't control your program
-        u = urllib.parse.urlparse(self.path)
         try:
             n = int(self.headers.get("Content-Length") or 0)
             b = json.loads(self.rfile.read(n) or b"{}")
