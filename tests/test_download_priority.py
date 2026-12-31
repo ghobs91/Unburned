@@ -89,3 +89,91 @@ def test_catalog_is_throttled_with_volunteer():
     m._priorizar_libros()  # no user book pending
     assert m.handles[cat].limits == [0]
     assert m.handles[vol].limits == [0]
+
+
+class _CtlHandle(_Handle):
+    def __init__(self):
+        super().__init__()
+        self.paused = False
+        self.resumed = 0
+        self.unset = []
+
+    def pause(self):
+        self.paused = True
+
+    def resume(self):
+        self.paused = False
+        self.resumed += 1
+
+    def unset_flags(self, f):
+        self.unset.append(f)
+
+
+def test_pause_and_resume_persist_and_control_handle(tmp_path):
+    m = _motor()
+    m.aplicado = {"a" * 40}
+    m.sucio = False
+    m.dir_resume = str(tmp_path)
+    m._guardar = lambda: None
+    m._corto = lambda h: "book.torrent"
+    h = "a" * 40
+    hd = _CtlHandle()
+    m.trabajos[h] = {"ruta": "book.torrent", "magnet": "m", "libros": {}}
+    m.handles[h] = hd
+
+    assert m.pausar(h, True)
+    assert m.trabajos[h]["pausado"] is True and hd.paused
+    assert "Paused" in m.logs[-1]
+    # A paused torrent is not applied or counted as pending.
+    assert not m._aplicar(h)
+    assert not m._libro_pendiente(h, hd, hd.status())
+
+    assert m.pausar(h, False)
+    assert "pausado" not in m.trabajos[h]
+    assert hd.resumed == 1
+    assert h not in m.aplicado
+    assert m.logs[-1].startswith("Resumed")
+
+
+def test_delete_one_file_marks_it_and_last_file_removes_torrent(tmp_path):
+    m = _motor()
+    m.aplicado = set()
+    m.visto = {}
+    m.fallos = {}
+    m.espera = {}
+    m.revisado_regalos = {}
+    m.dir_resume = str(tmp_path)
+    m.carpeta = str(tmp_path)
+    m.mapas = {}
+    m.sucio = False
+    m._guardar = lambda: None
+    m._corto = lambda h: "two.torrent"
+    m.base = tmp_path / "t"
+    m.base.mkdir()
+    f1, f2 = m.base / "one.epub", m.base / "two.epub"
+    f1.write_bytes(b"1")
+    f2.write_bytes(b"2")
+    removed = []
+    m.ses = SimpleNamespace(remove_torrent=lambda hd, flags=None: removed.append((hd, flags)))
+    h = "b" * 40
+    hd = _CtlHandle()
+    m.handles[h] = hd
+    m.trabajos[h] = {"ruta": "two.torrent", "magnet": "m", "libros": {},
+                     "archivos": {
+                         "0": {"nombre": "one.epub", "tam": 1, "estado": "listo"},
+                         "1": {"nombre": "two.epub", "tam": 1, "estado": "listo"},
+                     }}
+    m.mapas[h] = [(0, 1, "one.epub"), (1, 1, "two.epub")]
+    m._base = lambda hh: str(m.base)
+
+    assert m.borrar(h, indice=0)
+    assert m.trabajos[h]["archivos"]["0"]["estado"] == "borrado"
+    assert h in m.trabajos and not removed
+    for _ in range(30):
+        if not f1.exists(): break
+        threading.Event().wait(0.1)
+    assert not f1.exists() and f2.exists()
+
+    assert m.borrar(h, indice=1)
+    assert h not in m.trabajos and h not in m.handles
+    assert removed and removed[0][1] == pe.lt.session.delete_files

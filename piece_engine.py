@@ -36,7 +36,7 @@ FONDO_BPS = 1  # speed the voluntary archive torrents stay at while one of your 
 #   destino   requested download folder; pedido: keys not yet looked up in the file list
 #   archivos  {index: {"clave","nombre","tam","estado": bajando|listo|borrado, "extra"}}
 #   todo      the whole torrent is wanted; donado: it is lent space; completo: it is already held whole
-EXTRA_ESTADO = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root", "catalogo", "catalogo_archivos")
+EXTRA_ESTADO = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root", "catalogo", "catalogo_archivos", "pausado")
 MOTIVOS = {112: "the disk is full", 28: "the disk is full", 39: "the disk is full",
            5: "no permission to write to that folder", 13: "no permission to write to that folder",
            2: "a file or the folder is missing", 3: "a file or the folder is missing",
@@ -269,6 +269,8 @@ class Motor:
         else:
             atp.flags &= ~lt.torrent_flags.auto_managed
         self.handles[h] = self.ses.add_torrent(atp)
+        if t.get("pausado"):
+            self.handles[h].pause()
 
     def agregar(self, torrent):
         """torrent: {"ruta","btih","magnet","libros":[{md5,inicio,fin,cab,archivo,tipo,tam,titulo,autor,extension}]}"""
@@ -549,6 +551,126 @@ class Motor:
             pass
         self._guardar()
         return quedo
+
+    def pausar(self, h, pausado=True):
+        """Pause or resume a torrent without forgetting it."""
+        h = (h or "").lower()
+        with self.lock:
+            t = self.trabajos.get(h)
+            if not t:
+                raise RuntimeError("torrent not found")
+            if pausado:
+                t["pausado"] = True
+                hd = self.handles.get(h)
+                if hd and hd.is_valid():
+                    hd.pause()
+                self.escribir(f"Paused: {self._corto(h)}")
+            else:
+                t.pop("pausado", None)
+                self.aplicado.discard(h)
+                hd = self.handles.get(h)
+                if hd and hd.is_valid():
+                    hd.resume()
+                    if not self._es_voluntario(t):
+                        hd.unset_flags(lt.torrent_flags.auto_managed)
+                elif h not in self.handles:
+                    self._anadir_handle(h)
+                self.escribir(f"Resumed: {self._corto(h)}")
+            self.sucio = True
+        self._guardar()
+        return True
+
+    def _quitar_entero(self, h):
+        """Remove a torrent and all its files from disk (also used when deleting a download)."""
+        h = (h or "").lower()
+        hd = self.handles.pop(h, None)
+        self.trabajos.pop(h, None)
+        self.mapas.pop(h, None)
+        self.aplicado.discard(h)
+        for d in (self.visto, self.fallos, self.espera, self.revisado_regalos):
+            d.pop(h, None)
+        if hd and hd.is_valid():
+            self.ses.remove_torrent(hd, lt.session.delete_files)
+        try:
+            os.remove(os.path.join(self.dir_resume, h + ".fastresume"))
+        except OSError:
+            pass
+        self._guardar()
+
+    def borrar(self, h, md5=None, indice=None):
+        """Delete a download, or one book/file inside it, and its files from disk."""
+        h = (h or "").lower()
+        rutas, entero = [], False
+        with self.lock:
+            t = self.trabajos.get(h)
+            if not t:
+                raise RuntimeError("torrent not found")
+            if md5:
+                key = str(md5).lower()
+                lb = t["libros"].pop(key, None)
+                if lb is None:
+                    for k in list(t["libros"]):
+                        if k.lower() == key:
+                            lb = t["libros"].pop(k)
+                            break
+                if lb is None:
+                    raise RuntimeError("book not found in that torrent")
+                if lb.get("ruta_local"):
+                    rutas.append(lb["ruta_local"])
+                entero = not (t.get("libros") or t.get("rangos") or t.get("todo") or
+                              any(a.get("estado") != "borrado" for a in (t.get("archivos") or {}).values()))
+            elif indice is not None:
+                a = (t.get("archivos") or {}).get(str(indice))
+                mapa = self.mapas.get(h) or []
+                if a is None:
+                    if t.get("todo") and 0 <= indice < len(mapa) and mapa[indice][2] is not None:
+                        _, tam, nombre = mapa[indice]
+                        a = {"clave": self.clave_de(nombre), "nombre": nombre, "tam": tam, "estado": "borrado"}
+                        t.setdefault("archivos", {})[str(indice)] = a
+                        rutas.append(os.path.join(self._base(h), nombre))
+                    elif t.get("todo") or not (t.get("archivos") or t.get("libros") or t.get("rangos")):
+                        entero = True
+                    else:
+                        raise RuntimeError("file not found in that torrent")
+                else:
+                    if a.get("copia"):
+                        rutas.append(a["copia"])
+                    rutas.append(os.path.join(self._base(h), a["nombre"]))
+                    a["estado"] = "borrado"
+                if a is not None and not entero:
+                    if t.get("todo"):
+                        arch = t.get("archivos") or {}
+                        restan = any(nombre is not None and tam and
+                                     (arch.get(str(i)) or {}).get("estado") != "borrado"
+                                     for i, (_, tam, nombre) in enumerate(mapa))
+                        if not mapa:
+                            restan = any(x.get("estado") != "borrado" for x in arch.values())
+                        entero = not (t.get("libros") or t.get("rangos") or restan)
+                    else:
+                        entero = not (t.get("libros") or t.get("rangos") or
+                                      any(x.get("estado") != "borrado" for x in (t.get("archivos") or {}).values()))
+            else:
+                entero = True
+            if entero:
+                for lb in t.get("libros", {}).values():
+                    if lb.get("ruta_local"):
+                        rutas.append(lb["ruta_local"])
+                for a in (t.get("archivos") or {}).values():
+                    if a.get("copia"):
+                        rutas.append(a["copia"])
+                    if a.get("estado") != "borrado":
+                        rutas.append(os.path.join(self._base(h), a["nombre"]))
+                self._quitar_entero(h)
+            else:
+                self.aplicado.discard(h)
+                self.visto.pop(h, None)
+                self.revisado_regalos.pop(h, None)
+                self.sucio = True
+        if not entero:
+            self._guardar()
+        if rutas:
+            threading.Thread(target=self._borrar, args=(list(dict.fromkeys(rutas)),), daemon=True).start()
+        return True
 
     @staticmethod
     def _conserva(t):
@@ -864,7 +986,8 @@ class Motor:
         hd.clear_error()
         if h in self.aplicado:
             hd.unset_flags(lt.torrent_flags.upload_mode)
-        hd.resume()
+        if not (self.trabajos.get(h) or {}).get("pausado"):
+            hd.resume()
         return True
 
     def _indice_archivo(self, fs, archivo):
@@ -892,13 +1015,16 @@ class Motor:
         hd = self.handles.get(h)
         if not hd or not hd.is_valid() or not hd.status().has_metadata:
             return False
-        ti = hd.torrent_file()
-        fs, plen = ti.files(), ti.piece_length()
-        prios = [0] * ti.num_pieces()
         with self.lock:
             t = self.trabajos.get(h)
             if t is None:
                 return False
+            if t.get("pausado"):
+                hd.pause()
+                return False
+            ti = hd.torrent_file()
+            fs, plen = ti.files(), ti.piece_length()
+            prios = [0] * ti.num_pieces()
             mapa = self._mapa(h, ti)
             if not self._resolver(h, mapa):
                 return False
@@ -1019,7 +1145,7 @@ class Motor:
     def _libro_pendiente(self, h, hd, st):
         """True if this torrent is one of your books that has not yet downloaded everything it needs."""
         t = self.trabajos.get(h) or {}
-        if self._es_voluntario(t):
+        if self._es_voluntario(t) or t.get("pausado"):
             return False
         if st is None or not st.has_metadata:
             return True  # still waiting for metadata: it is still your book and has priority
@@ -1037,7 +1163,7 @@ class Motor:
                 t = self.trabajos[h]
                 if self._es_voluntario(t):
                     voluntarios.append((h, hd))
-                else:
+                elif not t.get("pausado"):
                     try:
                         st = hd.status()
                     except Exception:  # noqa: BLE001 - the torrent was just removed
@@ -1247,6 +1373,7 @@ class Motor:
                     "metadatos": bool(st and st.has_metadata),
                     "tipo": "completo" if t.get("todo") else "archivos" if suelto else "paquete",
                     "donado": bool(t.get("donado")), "extras": extras, "conserva": self._conserva(t),
+                    "pausado": bool(t.get("pausado")),
                     "fallo": (self.fallos.get(h) or {}).get("motivo") or "",
                     "libros": len(libros) + quiero, "listos": sum(lb["estado"] == "listo" for lb in libros) + listos,
                     "bloques_donados": len(t.get("rangos") or {}),
@@ -1287,5 +1414,6 @@ class Motor:
                     out.append({"md5": lb["md5"], "titulo": lb.get("titulo") or lb["md5"],
                                 "autor": lb.get("autor") or "", "archivo": self.nombre_de(lb),
                                 "tam": lb.get("tam") or 0, "estado": lb["estado"],
-                                "error": lb.get("error") or "", "progreso": round(prog, 3), "btih": h})
+                                "error": lb.get("error") or "", "progreso": round(prog, 3), "btih": h,
+                                "pausado": bool(t.get("pausado"))})
         return out

@@ -92,6 +92,7 @@ h1{font-size:26px;margin:0 0 8px;font-weight:750;letter-spacing:-.3px} h2{font-s
 .dl-t{grid-template-columns:1fr minmax(180px, 300px)}
 .dl-prog{display:grid;gap:5px}
 .dl-prog .barra-prog{min-width:0}
+.dl-acc{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
 .dl-grupo-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}
 .dl-grupo-cab h2{margin:0 0 4px}.dl-grupo-cab p{margin:0}
 .dl-grupo .dl-sub{margin:18px 0 10px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--suave)}
@@ -1811,6 +1812,11 @@ Object.assign(TXT.en, {
   "dl.fallo":"failed: {e}",
   "dl.pct":"{p}%",
   "dl.sembrando":"sharing",
+  "dl.pausar":"Pause",
+  "dl.reanudar":"Resume",
+  "dl.borrar":"Delete",
+  "dl.pausado":"Paused",
+  "dl.borrar.conf":"Delete “{n}”?\n\nThe download and its files will be removed from disk. This can't be undone.",
   "dl.parcial":"{a} of {b}",
   "dl.bloques":"{n} blocks"
 });
@@ -1843,6 +1849,11 @@ Object.assign(TXT.pt, {
   "dl.fallo":"falhou: {e}",
   "dl.pct":"{p}%",
   "dl.sembrando":"compartilhando",
+  "dl.pausar":"Pausar",
+  "dl.reanudar":"Retomar",
+  "dl.borrar":"Excluir",
+  "dl.pausado":"Pausado",
+  "dl.borrar.conf":"Excluir «{n}»?\n\nO download e seus arquivos serão removidos do disco. Isso não pode ser desfeito.",
   "dl.parcial":"{a} de {b}",
   "dl.bloques":"{n} blocos"
 });
@@ -2656,16 +2667,25 @@ function dlItem(x, bajando) {
   const bloques = x.bloques_donados ? `<span class="gu-chip">${esc(t("dl.bloques", {n: miles(x.bloques_donados)}))}</span>` : "";
   const mal = x.estado === "error" || x.fallo || x.error;
   const err = mal ? `<div class="chip rojo" style="margin-top:4px;white-space:normal">⚠ ${esc(x.fallo ? trMsg(x.fallo) : x.error ? trMsg(x.error) : t("dl.error"))}</div>` : "";
+  const pausa = x.pausado ? `<span class="gu-chip pocos">${esc(t("dl.pausado"))}</span>` : "";
   const semilla = esc(t("dl.semilla", {n: miles(x.seeds || 0), m: miles(x.pares || 0)}));
   const extra = bajando && x.bajada ? ` · ${esc(t("dl.bajada", {v: humano(x.bajada)}))}` : (!bajando && x.subido ? ` · ${esc(t("dl.subido", {v: humano(x.subido)}))}` : "");
   const pie = bajando
     ? `${esc(t("dl.parcial", {a: humano((x.tam || 0) * p), b: humano(x.tam || 0)}))} · ${esc(t("dl.pct", {p: Math.round(p * 100)}))}`
     : `${esc(humano(x.tam || 0))} · ${esc(t("dl.sembrando"))}`;
+  const acciones = x.btih ? `<div class="dl-acc">
+      <button class="btn chico" data-dl-accion="${x.pausado ? "reanudar" : "pausar"}" data-dl-btih="${esc(x.btih)}">${esc(t(x.pausado ? "dl.reanudar" : "dl.pausar"))}</button>
+      <button class="btn chico no" data-dl-accion="borrar" data-dl-btih="${esc(x.btih)}" data-dl-nombre="${esc(x.nombre || "")}"${x.md5 ? ` data-dl-md5="${esc(x.md5)}"` : ""}${x.indice !== undefined && x.indice !== null ? ` data-dl-indice="${esc(x.indice)}"` : ""}>${esc(t("dl.borrar"))}</button>
+    </div>` : "";
+  const md5 = String(x.md5 || "").toLowerCase();
+  const c = {md5: /^[0-9a-f]{32}$/.test(md5) ? md5 : "", titulo: x.titulo || x.nombre || "",
+    autor: x.autor || "", isbn13: x.isbn13 || "", portada: x.portada || ""};
+  if (c.md5 && INFO.local) c._local = "/api/my-cover/" + c.md5;
   return `<div class="gu-t dl-t">
     <div><h3 title="${esc(x.nombre || "")}">${esc(x.nombre || "")}</h3>
-      <div class="meta">${tipo}${tor}${bloques}<span>${semilla}${extra}</span></div>${err}</div>
+      <div class="meta">${tipo}${tor}${bloques}${pausa}<span>${semilla}${extra}</span></div>${err}</div>
     <div class="dl-prog"><div class="barra-prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>
-      <div class="gris peq">${pie}</div></div>
+      <div class="gris peq">${pie}</div>${acciones}</div>
   </div>`;
 }
 function esVoluntario(x) { return !!(x && (typeof x.voluntario === "boolean" ? x.voluntario : (x.donado || (x.bloques_donados || 0) > 0))); }
@@ -2708,6 +2728,22 @@ async function pintarDescargas() {
   pintarGrupoDescargas("mios", b.filter(x => !esVoluntario(x)), c.filter(x => !esVoluntario(x)));
   pintarGrupoDescargas("vol", b.filter(esVoluntario), c.filter(esVoluntario));
 }
+document.addEventListener("click", async ev => {
+  const boton = ev.target.closest("[data-dl-accion]"); if (!boton) return;
+  const accion = boton.dataset.dlAccion, btih = boton.dataset.dlBtih;
+  if (accion === "borrar" && !confirm(t("dl.borrar.conf", {n: boton.dataset.dlNombre || ""}))) return;
+  boton.disabled = true;
+  const cuerpo = {btih, accion};
+  if (boton.dataset.dlMd5) cuerpo.md5 = boton.dataset.dlMd5;
+  if (boton.dataset.dlIndice !== undefined && boton.dataset.dlIndice !== "") cuerpo.indice = Number(boton.dataset.dlIndice);
+  try {
+    await api("/api/downloads/control", cuerpo);
+    await pintarDescargas();
+  } catch (e) {
+    aviso(e.message);
+    boton.disabled = false;
+  }
+});
 async function pintarCuentaAjustes() {
   const caja = $("#aj-com"); if (!caja || !INFO.local) return;
   const ico = `<div class="set-ico green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 8.6 8.6 0 0 1-3.8-.9L3 20l1.1-5.4a8.1 8.1 0 0 1-1.1-4A8.4 8.4 0 0 1 11.5 3 8.4 8.4 0 0 1 21 11.5Z"/><path d="M8.5 10.5h.01M12.5 10.5h.01M16.5 10.5h.01"/></svg></div>`;

@@ -282,6 +282,7 @@ RUTAS_EN = [
     ("/api/community/token", "/api/comunidad/token"),
     ("/api/community/join", "/api/comunidad/registro"),
     ("/api/pieces/remove", "/api/piezas/quitar"),
+    ("/api/downloads/control", "/api/descargas/control"),
     ("/api/catalog/status", "/api/catalogo/estado"),
     ("/api/catalog/check", "/api/catalogo/comprobar"),
     ("/api/catalog/refresh", "/api/catalogo/comprobar"),
@@ -1869,7 +1870,7 @@ def _descargas_motor():
                 "seeds": t.get("seeds", 0), "pares": t.get("pares", 0),
                 "subido_total": t.get("subido_total", 0), "tipo_torrente": t.get("tipo", ""),
                 "donado": bool(t.get("donado")), "bloques_donados": t.get("bloques_donados", 0),
-                "fallo": t.get("fallo") or ""}
+                "fallo": t.get("fallo") or "", "pausado": bool(t.get("pausado"))}
 
     vistos = set()
 
@@ -1880,7 +1881,7 @@ def _descargas_motor():
         prog = max(0.0, min(1.0, float(a.get("progreso") or 0)))
         h = str(a.get("btih") or "").lower()
         item = {"tipo": "archivo", "nombre": os.path.basename(a.get("nombre") or a.get("ruta") or ""),
-                "ruta": a.get("ruta") or "", "tam": a.get("tam") or 0,
+                "ruta": a.get("ruta") or "", "tam": a.get("tam") or 0, "indice": a.get("indice"),
                 "progreso": prog, "subido": a.get("subido") or 0,
                 "extra": bool(a.get("extra")), "donado": bool(a.get("donado"))}
         voluntario = bool(a.get("donado"))
@@ -1897,6 +1898,7 @@ def _descargas_motor():
         h = str(lb.get("btih") or "").lower()
         item = {"tipo": "libro", "nombre": lb.get("archivo") or lb.get("titulo") or lb.get("md5") or "",
                 "titulo": lb.get("titulo") or "", "autor": lb.get("autor") or "", "ruta": "",
+                "md5": str(lb.get("md5") or "").lower(),
                 "tam": lb.get("tam") or 0,
                 "progreso": max(0.0, min(1.0, float(lb.get("progreso") or 0))),
                 "subido": 0, "estado": lb.get("estado") or "downloading", "error": lb.get("error") or ""}
@@ -1908,6 +1910,7 @@ def _descargas_motor():
         r = lb.get("ruta_local") or ""
         item = {"tipo": "libro", "nombre": os.path.basename(r) or lb.get("titulo") or lb.get("md5") or "",
                 "titulo": lb.get("titulo") or "", "ruta": r, "tam": lb.get("tam") or 0,
+                "md5": str(lb.get("md5") or "").lower(),
                 "progreso": 1.0, "subido": 0, "extra": bool(lb.get("regalo")),
                 "existe": bool(r and os.path.exists(r))}
         item.update(de_torrente(h))
@@ -2847,6 +2850,17 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder({"ok": True})
             if u.path == "/api/abrir":
                 abrir_archivo(str(b.get("ruta") or ""), bool(b.get("carpeta")))
+                return self.responder({"ok": True})
+            if u.path == "/api/descargas/control":
+                accion = str(b.get("accion") or "")
+                h = str(b.get("btih") or "").lower()
+                if accion in ("pausar", "reanudar"):
+                    motor().pausar(h, accion == "pausar")
+                elif accion == "borrar":
+                    motor().borrar(h, md5=b.get("md5"), indice=b.get("indice"))
+                    _MIS_PIEZAS["t"] = 0
+                else:
+                    raise RuntimeError("unknown action")
                 return self.responder({"ok": True})
             if u.path == "/api/piezas/quitar":
                 if b.get("todo"):
