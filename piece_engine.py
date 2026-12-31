@@ -1001,8 +1001,17 @@ class Motor:
         # single-file package (or the largest one)
         return max(range(fs.num_files()), key=fs.file_size)
 
+    @staticmethod
+    def _es_libro_directo(lb, fs, i):
+        """True if the book is a whole file of the torrent (Anna's Archive data torrents),
+        not a slice inside a .tar/.zip package."""
+        return bool(lb.get("tam")) and lb.get("inicio") == fs.file_offset(i) \
+            and lb.get("tam") == fs.file_size(i)
+
     def _rango(self, lb):
         """Bytes (relative to the file inside the torrent) to download for this book."""
+        if lb.get("directo"):
+            return 0, lb.get("tam") or 0
         if lb.get("tipo") == "zip":
             s = lb["inicio"] - (lb.get("cab") or 30)
             e = lb.get("fin") or (lb["inicio"] + (lb.get("tam") or 0))
@@ -1033,15 +1042,23 @@ class Motor:
                     pass
                 if lb.get("global"):  # positions counted from the start of the torrent (scihub)
                     base = 0
+                    lb.pop("directo", None)
                 else:
                     i = self._indice_archivo(fs, lb.get("archivo"))
                     if i is None:
                         lb["estado"], lb["error"] = "error", f"can't find {lb.get('archivo')} in the torrent"
                         continue
                     base = fs.file_offset(i)
+                    if self._es_libro_directo(lb, fs, i):
+                        lb["directo"] = True
+                    else:
+                        lb.pop("directo", None)
                 s, e = self._rango(lb)
                 lb["_s"], lb["_e"] = base + s, base + e
                 lb["_p"] = list(range(lb["_s"] // plen, (max(lb["_e"], lb["_s"] + 1) - 1) // plen + 1))
+                if not lb["_p"] or any(p < 0 or p >= len(prios) for p in lb["_p"]):
+                    lb["estado"], lb["error"] = "error", "the book's positions are outside the torrent"
+                    continue
                 # pieces of already ready books stay so they can keep being shared
                 for p in lb["_p"]:
                     prios[p] = PRIO
@@ -1089,7 +1106,9 @@ class Motor:
         hd = self.handles[h]
         hd.flush_cache()
         datos = self._leer(h, hd.torrent_file().files(), lb["_s"], lb["_e"])
-        if lb.get("tipo") == "zip":
+        if lb.get("directo"):
+            cuerpo = datos
+        elif lb.get("tipo") == "zip":
             if datos[:4] != b"PK\x03\x04":
                 raise ValueError("the zip header is not where expected")
             metodo, = struct.unpack("<H", datos[8:10])

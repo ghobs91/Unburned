@@ -91,6 +91,21 @@ def test_catalog_is_throttled_with_volunteer():
     assert m.handles[vol].limits == [0]
 
 
+def test_direct_torrent_file_is_not_treated_as_a_tar_slice():
+    offset, tam = 73247569289, 210864
+    fs = SimpleNamespace(file_offset=lambda i: offset, file_size=lambda i: tam)
+    lb = {"tam": tam, "inicio": offset, "fin": offset + tam, "tipo": "bin"}
+    assert pe.Motor._es_libro_directo(lb, fs, 18084)
+    lb["directo"] = True
+    assert pe.Motor._rango(None, lb) == (0, tam)
+
+    # A real tar member is a slice inside the archive, not a whole file of the torrent.
+    archive = SimpleNamespace(file_offset=lambda i: 1000, file_size=lambda i: 50000)
+    member = {"tam": tam, "inicio": 5000, "fin": 5000 + tam, "tipo": "tar"}
+    assert not pe.Motor._es_libro_directo(member, archive, 0)
+    assert pe.Motor._rango(None, member) == (5000 - 512, 5000 + tam)
+
+
 class _CtlHandle(_Handle):
     def __init__(self):
         super().__init__()
